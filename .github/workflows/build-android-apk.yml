@@ -1,0 +1,122 @@
+name: Build Android APK (Yemen Drive)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: "4.3"
+      GODOT_RELEASE: "4.3-stable"
+      APK_NAME: "YemenDrive_Ibb_Badan.apk"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Download & install Godot 4.3 headless + Android export templates
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin" "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable" "$HOME/.config/godot" "$HOME/.android"
+
+          echo "Downloading Godot ${GODOT_RELEASE}..."
+          curl -fSL "https://github.com/godotengine/godot/releases/download/${GODOT_RELEASE}/Godot_v${GODOT_RELEASE}_linux.x86_64.zip" -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot_bin
+          mv /tmp/godot_bin/Godot_v${GODOT_RELEASE}_linux.x86_64 "$HOME/.local/bin/godot"
+          chmod +x "$HOME/.local/bin/godot"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+          echo "Downloading Godot ${GODOT_RELEASE} export templates..."
+          curl -fSL "https://github.com/godotengine/godot/releases/download/${GODOT_RELEASE}/Godot_v${GODOT_RELEASE}_export_templates.tpz" -o /tmp/templates.tpz
+          unzip -q /tmp/templates.tpz -d /tmp/templates_unpack
+          mv /tmp/templates_unpack/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
+          rm -rf /tmp/godot.zip /tmp/godot_bin /tmp/templates.tpz /tmp/templates_unpack
+
+      - name: Configure Android SDK & debug signing keystore for Godot
+        run: |
+          set -euo pipefail
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "Using Android SDK: $SDK_DIR"
+          ls -la "$SDK_DIR"
+
+          KEYSTORE="$HOME/.android/debug.keystore"
+          if [ ! -f "$KEYSTORE" ]; then
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE" \
+              -alias androiddebugkey \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass android -keypass android \
+              -dname "CN=YemenDrive,O=YemenDrive,C=YE"
+          fi
+
+          cat > "$HOME/.config/godot/editor_settings-${GODOT_VERSION}.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "${SDK_DIR}"
+          export/android/debug_keystore = "${KEYSTORE}"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          EOF
+
+      - name: Import assets & validate GDScript/shaders in Godot headless
+        run: |
+          set -euo pipefail
+          godot --version
+          godot --headless --path . --import --quit 2>&1 | tee /tmp/godot_import.log
+          # Fail fast if any GDScript parse error or shader syntax error occurred
+          if grep -E "SCRIPT ERROR:|Parse Error:|SHADER ERROR:" /tmp/godot_import.log; then
+            echo "Found script/shader errors during import!"
+            exit 1
+          fi
+
+      - name: Export signed Android APK
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          godot --headless --path . --export-debug "Android" "build/${APK_NAME}" 2>&1 | tee /tmp/godot_export.log
+          ls -lh "build/${APK_NAME}"
+          test -s "build/${APK_NAME}"
+          APK_BYTES=$(stat -c%s "build/${APK_NAME}")
+          echo "Exported APK size: ${APK_BYTES} bytes"
+          if [ "$APK_BYTES" -lt 10000000 ]; then
+            echo "APK unexpectedly small (<10MB)!"
+            exit 1
+          fi
+          unzip -t "build/${APK_NAME}" > /dev/null
+          echo "APK ZIP integrity verified!"
+
+      - name: Upload APK workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: YemenDrive-Ibb-Badan-APK
+          path: build/${{ env.APK_NAME }}
+          if-no-files-found: error
+
+      - name: Publish APK to GitHub Release (1-tap Android download)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="v1.0.0-ibb-badan"
+          NOTES="نسخة أندرويد جاهزة للتثبيت المباشر من لعبة **طرق اليمن: إب ← بعدان** (Godot 4.3 Vulkan + تضاريس حقيقية من الأقمار الصناعية)."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "build/${APK_NAME}" --clobber
+          else
+            gh release create "$TAG" "build/${APK_NAME}" \
+              --title "طرق اليمن: إب ← بعدان (v1.0.0 Android APK)" \
+              --notes "$NOTES"
+          fi

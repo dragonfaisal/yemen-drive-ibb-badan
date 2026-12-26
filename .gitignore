@@ -1,0 +1,7 @@
+# Godot 4 cache & local builds
+.godot/
+build/
+*.apk
+*.aab
+*.import.tmp
+.DS_Store
