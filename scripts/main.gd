@@ -1,7 +1,7 @@
 extends Node3D
 
-## Yemen Drive: Ibb -> Ba'dan (Godot 4.3 Mobile)
-## Orchestrates the real GIS terrain/road world, 4x4 Cruiser vehicle, AI traffic, audio, and Arabic mobile HUD.
+## Yemen Drive v2.0: Ibb -> Naqeel Ba'dan -> Hisan -> Shalal Al-Dawj -> Shawt Al-Faras -> Dalal (Ba'dan)
+## Orchestrates the 34.11 km real GIS world, 6-car Yemen Garage, Sim-Grade 4WD physics, AI traffic, audio & Arabic HUD.
 
 var world: YemenWorld
 var cruiser: YemenCruiser
@@ -12,33 +12,37 @@ var hud: HudController
 var _hud_timer: float = 0.0
 
 func _ready() -> void:
-	# 1. Build the real-world 8.26 km Ibb -> Ba'dan GIS mountain pass
+	# 1. Build the 34.11 km real GIS world (Ibb -> Al-Dawj -> Shawt Al-Faras -> Dalal)
 	world = YemenWorld.new()
 	world.name = "YemenWorld"
 	add_child(world)
 	world.build_world()
 
-	# 2. Spawn the player's 4x4 Yemeni Cruiser at the Ibb mountain pass entrance
+	# 2. Spawn the player's Shas 79 right at the iconic Al-Dawj entrance heading to Shawt Al-Faras -> Dalal!
 	cruiser = YemenCruiser.new()
 	cruiser.name = "YemenCruiser"
 	add_child(cruiser)
-	cruiser.place_on_road(world, 2)
+	var start_idx := maxi(0, world.get_landmark_index("dawj") - 16)
+	cruiser.place_on_road(world, start_idx)
 
-	# 3. Spawn lightweight AI mountain traffic along the highway lanes
+	# 3. Spawn 18 sculpted Yemeni AI traffic vehicles along the highway
 	traffic = TrafficManager.new()
 	traffic.name = "TrafficManager"
 	add_child(traffic)
 	traffic.setup(world)
 
-	# 4. Initialize distortion-free mobile audio & ambient soundtrack
+	# 4. Initialize distortion-free mobile audio & horn
 	audio_mgr = YemenAudio.new()
 	audio_mgr.name = "YemenAudio"
 	add_child(audio_mgr)
+	audio_mgr.set_vehicle_profile(float(cruiser.current_spec["engine_pitch"]), float(cruiser.current_spec["horn_freq"]))
 
-	# 5. Mount the Arabic multi-touch HUD & connect all actions
+	# 5. Mount the Arabic mobile HUD + live GPS minimap
 	hud = HudController.new()
 	hud.name = "HudController"
 	add_child(hud)
+	hud.minimap.setup_route(world.road_points, world.landmarks)
+	hud.set_car_title(str(cruiser.current_spec["name"]))
 	_connect_hud_signals()
 
 func _connect_hud_signals() -> void:
@@ -48,9 +52,19 @@ func _connect_hud_signals() -> void:
 	hud.weather_cycled.connect(func():
 		hud.set_weather_label(world.cycle_weather())
 	)
+	hud.time_cycled.connect(func():
+		var t_lbl := world.cycle_time_of_day()
+		hud.set_time_label(t_lbl)
+		# Auto-switch headlights ON at night for effortless driving!
+		if world.time_mode == 2:
+			hud.set_lights_state(cruiser.set_headlights(true))
+	)
 	hud.cruise_toggled.connect(func():
 		var active := cruiser.toggle_cruise()
 		hud.set_cruise_active(active, cruiser.cruise_target_kmh)
+	)
+	hud.low_range_toggled.connect(func():
+		hud.set_low_range_active(cruiser.toggle_low_range())
 	)
 	hud.headlights_toggled.connect(func():
 		hud.set_lights_state(cruiser.toggle_headlights())
@@ -65,6 +79,18 @@ func _connect_hud_signals() -> void:
 		cruiser.reset_to_nearest_road(world)
 		hud.set_cruise_active(false, 0.0)
 	)
+	hud.vehicle_selected.connect(func(idx: int):
+		var sp := cruiser.select_vehicle(idx)
+		hud.set_car_title(str(sp["name"]))
+		audio_mgr.set_vehicle_profile(float(sp["engine_pitch"]), float(sp["horn_freq"]))
+	)
+	hud.landmark_selected.connect(func(lm_id: String):
+		var target_idx := world.get_landmark_index(lm_id)
+		if lm_id == "dawj":
+			target_idx = maxi(0, target_idx - 16)
+		cruiser.place_on_road(world, target_idx)
+		hud.set_cruise_active(false, 0.0)
+	)
 	hud.orbit_dragged.connect(func(dx: float, dy: float):
 		cruiser.add_orbit_drag(dx, dy)
 	)
@@ -73,26 +99,25 @@ func _process(delta: float) -> void:
 	if cruiser == null or world == null or hud == null:
 		return
 
-	# Feed multi-touch / keyboard controls to vehicle
-	cruiser.set_controls(hud.throttle_output, hud.brake_output, hud.steer_output)
-
-	# Update Ibb atmosphere, clouds, rain & wet asphalt reflections
+	cruiser.set_controls(hud.throttle_output, hud.brake_output, hud.steer_output, hud.handbrake_output)
+	cruiser.set_road_wetness(world.get_current_wetness())
 	world.update_atmosphere(delta, cruiser.global_position)
 
-	# Update distortion-free engine purr & mountain ambience
 	if audio_mgr:
-		audio_mgr.update_vehicle_audio(cruiser.speed_kmh, cruiser.engine_rpm_norm, world.weather_mode)
+		audio_mgr.set_horn_active(hud.horn_output)
+		var wf_prox := world.get_waterfall_proximity(cruiser.global_position)
+		audio_mgr.update_vehicle_audio(cruiser.speed_kmh, cruiser.engine_rpm_norm, world.weather_mode, wf_prox)
 
-	# Auto-rescue if vehicle falls way off a deep cliff (>60m below nearest road)
-	if cruiser.global_position.y < -180.0:
+	if cruiser.global_position.y < -380.0:
 		cruiser.reset_to_nearest_road(world)
 
-	# Refresh HUD telemetry smoothly (~12 Hz to stay ultra-light on mobile CPU)
 	_hud_timer += delta
 	if _hud_timer >= 0.08:
 		_hud_timer = 0.0
 		var road_idx := world.find_nearest_road_index(cruiser.global_position)
 		var alt_m := world.base_altitude_m + cruiser.global_position.y
 		var rem_km := world.get_remaining_distance_km(road_idx)
-		hud.update_telemetry(cruiser.speed_kmh, cruiser.current_gear_label, alt_m, rem_km)
+		var zone := world.get_current_zone_name(road_idx)
+		hud.update_telemetry(cruiser.speed_kmh, cruiser.current_gear_label, cruiser.engine_rpm_norm, alt_m, zone, rem_km)
 		hud.set_cruise_active(cruiser.cruise_active, cruiser.cruise_target_kmh)
+		hud.minimap.update_player(cruiser.global_position, cruiser.global_transform.basis.z)

@@ -111,12 +111,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG="v1.0.0-ibb-badan"
-          NOTES="نسخة أندرويد جاهزة للتثبيت المباشر من لعبة **طرق اليمن: إب ← بعدان** (Godot 4.3 Vulkan + تضاريس حقيقية من الأقمار الصناعية)."
+          TAG="v2.0.0-aldawj-dalal"
+          NOTES="الإصدار 2.0 من لعبة **طرق اليمن: إب ← الضوج ← شوط الفرس ← دلال (بعدان)** — مجسمات 3D حقيقية لـ 6 سيارات يمنية، طريق إسفلتي واضح بطول 34 كم، شلال الضوج، فيزياء 6 سرعات + 4L، وخريطة GPS حية."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "build/${APK_NAME}" --clobber
           else
             gh release create "$TAG" "build/${APK_NAME}" \
-              --title "طرق اليمن: إب ← بعدان (v1.0.0 Android APK)" \
+              --title "طرق اليمن v2.0: الضوج ← شوط الفرس ← دلال (Android APK)" \
               --notes "$NOTES"
           fi

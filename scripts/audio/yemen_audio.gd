@@ -2,9 +2,9 @@ class_name YemenAudio
 extends Node
 
 ## Distortion-free mobile audio engine:
-## - Master bus AudioEffectLimiter prevents any speaker clipping on Android phones
-## - Real bundled CC0 ambient music + mountain wind + highland birds loops
-## - Silky warm procedural cruiser engine purr (pure low-frequency sine/triangle harmonics)
+## - Master bus AudioEffectLimiter prevents speaker clipping on Android phones
+## - Bundled CC0 music + mountain wind + highland birds + Shalal Al-Dawj waterfall boost
+## - Per-vehicle engine purr pitch (Shas V8/V6, Rube, Salon, Hilux, HiAce) + Toyota dual-tone Horn (بوري)!
 
 var music_enabled: bool = true
 var sfx_enabled: bool = true
@@ -17,8 +17,14 @@ var _engine_playback: AudioStreamGeneratorPlayback
 
 var _phase1: float = 0.0
 var _phase2: float = 0.0
+var _horn_p1: float = 0.0
+var _horn_p2: float = 0.0
+
 var _current_rpm: float = 0.16
-var _current_speed: float = 0.0
+var _engine_pitch_mult: float = 0.90
+var _horn_base_freq: float = 380.0
+var _horn_active: bool = false
+var _horn_env: float = 0.0
 
 func _ready() -> void:
 	_setup_master_limiter()
@@ -26,12 +32,11 @@ func _ready() -> void:
 	_setup_engine_synth()
 
 func _setup_master_limiter() -> void:
-	var bus_idx := 0 # Master bus
-	AudioServer.set_bus_volume_db(bus_idx, -2.5)
+	AudioServer.set_bus_volume_db(0, -2.5)
 	var limiter := AudioEffectLimiter.new()
 	limiter.ceiling_db = -1.5
 	limiter.threshold_db = -6.0
-	AudioServer.add_bus_effect(bus_idx, limiter)
+	AudioServer.add_bus_effect(0, limiter)
 
 func _setup_loops() -> void:
 	_music_player = AudioStreamPlayer.new()
@@ -39,7 +44,7 @@ func _setup_loops() -> void:
 	if m_stream is AudioStreamMP3:
 		m_stream.loop = true
 	_music_player.stream = m_stream
-	_music_player.volume_db = -11.0
+	_music_player.volume_db = -11.5
 	add_child(_music_player)
 	if m_stream != null and music_enabled:
 		_music_player.play()
@@ -70,11 +75,18 @@ func _setup_engine_synth() -> void:
 	gen.buffer_length = 0.12
 	_engine_player = AudioStreamPlayer.new()
 	_engine_player.stream = gen
-	_engine_player.volume_db = -16.0
+	_engine_player.volume_db = -14.5
 	add_child(_engine_player)
 	if sfx_enabled:
 		_engine_player.play()
 		_engine_playback = _engine_player.get_stream_playback() as AudioStreamGeneratorPlayback
+
+func set_vehicle_profile(engine_pitch: float, horn_freq: float) -> void:
+	_engine_pitch_mult = clampf(engine_pitch, 0.65, 1.35)
+	_horn_base_freq = clampf(horn_freq, 300.0, 520.0)
+
+func set_horn_active(active: bool) -> void:
+	_horn_active = active
 
 func toggle_music() -> bool:
 	music_enabled = not music_enabled
@@ -82,14 +94,15 @@ func toggle_music() -> bool:
 		if music_enabled:
 			if not _music_player.playing and _music_player.stream != null:
 				_music_player.play()
-			_music_player.volume_db = -11.0
+			_music_player.volume_db = -11.5
 		else:
 			_music_player.stop()
 	return music_enabled
 
 func toggle_sfx() -> bool:
 	sfx_enabled = not sfx_enabled
-	for p in [_wind_player, _birds_player, _engine_player]:
+	var players: Array[AudioStreamPlayer] = [_wind_player, _birds_player, _engine_player]
+	for p in players:
 		if p == null:
 			continue
 		if sfx_enabled:
@@ -101,37 +114,45 @@ func toggle_sfx() -> bool:
 		_engine_playback = _engine_player.get_stream_playback() as AudioStreamGeneratorPlayback
 	return sfx_enabled
 
-func update_vehicle_audio(speed_kmh: float, rpm_norm: float, weather_mode: int) -> void:
-	_current_speed = speed_kmh
+func update_vehicle_audio(speed_kmh: float, rpm_norm: float, weather_mode: int, waterfall_prox: float = 0.0) -> void:
 	_current_rpm = rpm_norm
-
 	if not sfx_enabled:
 		return
 
-	var spd_t := clampf(speed_kmh / 100.0, 0.0, 1.0)
+	var spd_t := clampf(speed_kmh / 110.0, 0.0, 1.0)
 	if _wind_player:
 		var weather_boost := 4.5 if weather_mode == 2 else (1.5 if weather_mode == 1 else 0.0)
-		_wind_player.volume_db = lerpf(-29.0, -13.0, spd_t) + weather_boost
+		var wf_boost := waterfall_prox * 10.5
+		_wind_player.volume_db = lerpf(-29.0, -13.0, spd_t) + weather_boost + wf_boost
 	if _birds_player:
-		# Quiet highland birds when speeding or during heavy rain
 		_birds_player.volume_db = -36.0 if weather_mode == 2 else lerpf(-18.0, -32.0, spd_t)
 
-	_fill_engine_buffer()
+	_fill_engine_and_horn_buffer()
 
-func _fill_engine_buffer() -> void:
+func _fill_engine_and_horn_buffer() -> void:
 	if _engine_playback == null:
 		return
 	var frames := _engine_playback.get_frames_available()
 	if frames <= 0:
 		return
 	var mix_rate := 22050.0
-	var base_freq := lerpf(52.0, 148.0, clampf(_current_rpm, 0.0, 1.0))
-	var amp := lerpf(0.14, 0.24, clampf(_current_rpm, 0.0, 1.0))
+	var base_freq := lerpf(48.0, 145.0, clampf(_current_rpm, 0.0, 1.0)) * _engine_pitch_mult
+	var amp := lerpf(0.13, 0.23, clampf(_current_rpm, 0.0, 1.0))
+	var horn_f1 := _horn_base_freq
+	var horn_f2 := _horn_base_freq * 1.25 # Classic warm Toyota major-third dual-tone horn!
+	var horn_target := 1.0 if _horn_active else 0.0
 
 	for _i in range(frames):
 		_phase1 = fmod(_phase1 + base_freq / mix_rate, 1.0)
 		_phase2 = fmod(_phase2 + (base_freq * 2.0) / mix_rate, 1.0)
-		# Pure warm cruiser purr: fundamental sine + soft warm 2nd harmonic (zero harsh buzz)
-		var s := sin(_phase1 * TAU) * 0.72 + sin(_phase2 * TAU) * 0.28
-		var sample := s * amp
+		var eng := (sin(_phase1 * TAU) * 0.72 + sin(_phase2 * TAU) * 0.28) * amp
+
+		_horn_env = lerpf(_horn_env, horn_target, 0.012)
+		var horn := 0.0
+		if _horn_env > 0.005:
+			_horn_p1 = fmod(_horn_p1 + horn_f1 / mix_rate, 1.0)
+			_horn_p2 = fmod(_horn_p2 + horn_f2 / mix_rate, 1.0)
+			horn = (sin(_horn_p1 * TAU) * 0.55 + sin(_horn_p2 * TAU) * 0.45) * 0.34 * _horn_env
+
+		var sample := clampf(eng + horn, -0.75, 0.75)
 		_engine_playback.push_frame(Vector2(sample, sample))

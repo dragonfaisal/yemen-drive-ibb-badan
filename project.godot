@@ -1,19 +1,19 @@
 ; Engine configuration file.
-; Yemen Drive: Ibb -> Ba'dan (Godot 4.3 Mobile Vulkan + GLES3 Fallback)
+; Yemen Drive: Ibb -> Al-Dawj -> Shawt Al-Faras -> Dalal (Godot 4.3 Mobile)
 
 config_version=5
 
 [application]
 
-config/name="Yemen Drive: Ibb to Ba'dan"
-config/description="Real-world 3D scenic driving simulator of Yemen's Ibb to Ba'dan mountain pass using Copernicus satellite DEM and OpenStreetMap road geometry."
+config/name="Yemen Drive: Ibb - Al-Dawj - Dalal"
+config/description="Real-world 3D driving simulator of Yemen's Ibb -> Al-Dawj -> Shawt Al-Faras -> Dalal (Ba'dan) pass with 6 iconic Yemeni vehicles."
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.3", "Mobile")
 config/icon="res://icon.svg"
 
 [display]
 
-window/size/viewport_width=1280
+window/size/viewport_width=1600
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
@@ -37,7 +37,8 @@ renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="mobile"
 rendering_device/fallback_to_opengl3=true
 textures/vram_compression/import_etc2_astc=true
-anti_aliasing/quality/msaa_3d=1
+textures/default_filters/anisotropic_filtering_level=3
+anti_aliasing/quality/msaa_3d=2
 lights_and_shadows/directional_shadow/size=2048
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
-environment/defaults/default_clear_color=Color(0.68, 0.78, 0.86, 1)
+environment/defaults/default_clear_color=Color(0.32, 0.56, 0.80, 1)
