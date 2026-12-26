@@ -279,14 +279,15 @@ func _build_road_and_walls() -> void:
 		var r0 := road_tangents[i].cross(Vector3.UP).normalized()
 		var r1 := road_tangents[i + 1].cross(Vector3.UP).normalized()
 
-		for side in [-1.0, 1.0]:
+		var sides: Array[float] = [-1.0, 1.0]
+		for side in sides:
 			# Place low stone retaining parapet on the cliff drop-off side (where hillside falls below road)
-			var probe := p0 + r0 * (side * 12.0)
+			var probe: Vector3 = p0 + r0 * (side * 12.0)
 			if sample_terrain_height(probe.x, probe.z) < p0.y - 1.5:
-				var in0 := p0 + r0 * (side * wall_offset)
-				var out0 := p0 + r0 * (side * (wall_offset + wall_w))
-				var in1 := p1 + r1 * (side * wall_offset)
-				var out1 := p1 + r1 * (side * (wall_offset + wall_w))
+				var in0: Vector3 = p0 + r0 * (side * wall_offset)
+				var out0: Vector3 = p0 + r0 * (side * (wall_offset + wall_w))
+				var in1: Vector3 = p1 + r1 * (side * wall_offset)
+				var out1: Vector3 = p1 + r1 * (side * (wall_offset + wall_w))
 				var top_off := Vector3(0, wall_h, 0)
 				var bot_off := Vector3(0, -1.6, 0)
 
