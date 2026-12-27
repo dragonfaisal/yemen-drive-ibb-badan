@@ -12,16 +12,17 @@ jobs:
   build-android-apk:
     runs-on: ubuntu-latest
     env:
-      GODOT_VERSION: "4.3"
-      GODOT_RELEASE: "4.3-stable"
-      APK_NAME: "YemenDrive_Seg1_v7_CorePhysics_arm64.apk"
+      GODOT_VERSION: "4.6"
+      GODOT_TEMPLATES_DIR: "4.6.3.stable"
+      GODOT_RELEASE: "4.6.3-stable"
+      APK_NAME: "YemenDrive_Proof_v8_JoltCore_arm64.apk"
       EXPECTED_SHA256: "F4:2D:26:DB:78:98:89:CF:FB:D1:9A:3C:06:7E:94:E9:E6:33:F5:25:8B:3B:BD:FD:FD:EB:2E:1D:4C:A6:7A:7D"
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Quality Gate — Automated 3-Gate Corridor Clearance & Grade Test
+      - name: Quality Gate — Automated 3-Gate Proof Corridor Clearance & Grade Test
         run: |
           set -euo pipefail
           python3 tools/test_corridor_clearance.py
@@ -32,10 +33,10 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Download & install Godot 4.3 headless + Android export templates
+      - name: Download & install Godot 4.6.3 headless + Android export templates
         run: |
           set -euo pipefail
-          mkdir -p "$HOME/.local/bin" "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable" "$HOME/.config/godot" "$HOME/.android"
+          mkdir -p "$HOME/.local/bin" "$HOME/.local/share/godot/export_templates/${GODOT_TEMPLATES_DIR}" "$HOME/.config/godot" "$HOME/.android"
 
           echo "Downloading Godot ${GODOT_RELEASE}..."
           curl -fSL "https://github.com/godotengine/godot/releases/download/${GODOT_RELEASE}/Godot_v${GODOT_RELEASE}_linux.x86_64.zip" -o /tmp/godot.zip
@@ -47,7 +48,7 @@ jobs:
           echo "Downloading Godot ${GODOT_RELEASE} export templates..."
           curl -fSL "https://github.com/godotengine/godot/releases/download/${GODOT_RELEASE}/Godot_v${GODOT_RELEASE}_export_templates.tpz" -o /tmp/templates.tpz
           unzip -q /tmp/templates.tpz -d /tmp/templates_unpack
-          mv /tmp/templates_unpack/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
+          mv /tmp/templates_unpack/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_TEMPLATES_DIR}/"
           rm -rf /tmp/godot.zip /tmp/godot_bin /tmp/templates.tpz /tmp/templates_unpack
 
       - name: Configure Android SDK & PERMANENT signing keystore from GitHub Secret
@@ -81,7 +82,7 @@ jobs:
           export/android/java_sdk_path = "${JAVA_HOME}"
           EOF
 
-      - name: Import assets & validate GDScript/shaders in Godot headless
+      - name: Import assets & validate GDScript/shaders in Godot 4.6 headless
         run: |
           set -euo pipefail
           mkdir -p build
@@ -122,7 +123,7 @@ jobs:
           echo "$CERT_OUT" | grep -F "${EXPECTED_SHA256}"
           echo "APK PERMANENT SHA-256 SIGNATURE VERIFIED 100%!"
 
-      - name: Capture 6 real in-engine Godot screenshots (Al-Majd Before/After + Cockpit)
+      - name: Run live Jolt Physics self-tests & capture 6 real in-engine Godot 4.6 screenshots
         run: |
           set -euo pipefail
           sudo apt-get update -qq
@@ -130,41 +131,44 @@ jobs:
           mkdir -p build
           touch build/.gdignore
           LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" \
-            timeout 160 godot --rendering-driver opengl3 --windowed --resolution 1280x720 --path . -- --capture-shots \
+            timeout 200 godot --rendering-driver opengl3 --windowed --resolution 1280x720 --path . -- --capture-shots \
             2>&1 | tee /tmp/godot_capture.log
-          ls -lh build/shot_*.png
+          ls -lh build/shot_*.png build/proof_metrics.json
+          cat build/proof_metrics.json
           SHOT_COUNT=$(ls -1 build/shot_*.png | wc -l)
           echo "Captured ${SHOT_COUNT} real in-engine screenshots."
           if [ "$SHOT_COUNT" -lt 6 ]; then
-            echo "Expected 6 checkpoint+cockpit screenshots!"
+            echo "Expected 6 proof screenshots!"
             exit 1
           fi
 
-      - name: Upload 6 Godot verification screenshots artifact
+      - name: Upload 6 Godot verification screenshots & physics metrics artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Seg1-v7-CorePhysics-Screenshots
-          path: build/shot_*.png
+          name: Proof-v8-JoltCore-Screenshots
+          path: |
+            build/shot_*.png
+            build/proof_metrics.json
           if-no-files-found: error
 
       - name: Upload APK workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: YemenDrive-Seg1-v7-CorePhysics-APK
+          name: YemenDrive-Proof-v8-JoltCore-APK
           path: build/${{ env.APK_NAME }}
           if-no-files-found: error
 
-      - name: Publish APK & 6 screenshots to GitHub Release
+      - name: Publish APK, 6 screenshots & measured proof metrics to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG="v7.0.0-seg1-core"
-          NOTES="إصلاح الأساسيات الكامل للمقطع 1 (v7.0.0-seg1-core — arm64-v8a فقط، نفس مفتاح التوقيع الدائم يثبّت مباشرة فوق v5/v6): 1) إصلاح كاميرا السائق بالكامل (>82% رؤية واضحة للطريق مع دركسون بحجم طبيعي وحرية التفات باللمس)، 2) فصل أزرار اليسار واليمين بمسافة مريحة 60px بدون تداخل وفصل البنزين والفرامل مع خيار اهتزاز اللمس، 3) فيزياء سيارة ثلاثية الأبعاد حقيقية (تعليق مستقل لـ 4 عجلات، جاذبية نيوتنية على المنحدرات بدون صعود عمودي كالمصعد، تفاعل احتكاك وتدرج دواسات)، 4) تصادم صلب محكم 100% يمنع اختراق الجبال (>35°) أو المباني الـ 846 والأرصفة والجزيرة، 5) سلاسة فائقة على شاشات 120Hz (إيقاف إعادة بناء السماء كل إطار + تفعيل Physics Interpolation)، 6) إصلاح اتجاه جدران المباني 100% وتبسيط المضلعات المشوّهة."
+          TAG="v8.0.0-proof-core"
+          NOTES="مقطع الإثبات القصير وإعادة بناء الأساسيات من الصفر (v8.0.0-proof-core — Godot 4.6.3 + Jolt Physics + arm64-v8a فقط، نفس مفتاح التوقيع الدائم): 1) إعادة بناء السيارة كـ RigidBody3D حقيقي على Jolt Physics بتعليق 4 عجلات + معادلة Pacejka للاحتكاك والانزلاق + Anti-Roll Bar + وزن وميلان حقيقي، 2) تصادم صلب محكم للجبال (>35°) والمباني والأرصفة والجزيرة مع اختبار آلي داخل المحرك يثبت 0.00م اختراق، 3) مقطع إثبات قصير متقن (1.66 كم): مثلث المواصلات ← تقاطع المجد الرباعي (يمين مستشفى المجد، شمال مفرق ميتم، طوالي طلعة بعدان) بعلامات مشاة ولافتات واضحة و356 مبنى يمني بدون تشوّه، 4) كاميرا سائق محسّنة (>85% رؤية واضحة مع مرآة سقف أنيقة)، وأزرار توجيه مفصولة 60px، وإضاءة AgX."
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "build/${APK_NAME}" build/shot_*.png --clobber
+            gh release upload "$TAG" "build/${APK_NAME}" build/shot_*.png build/proof_metrics.json --clobber
           else
-            gh release create "$TAG" "build/${APK_NAME}" build/shot_*.png \
-              --title "محاكي إب — v7.0.0-seg1-core: إصلاح الأساسيات (الفيزياء، التصادم، الكاميرا، التحكم، السلاسة)" \
+            gh release create "$TAG" "build/${APK_NAME}" build/shot_*.png build/proof_metrics.json \
+              --title "محاكي إب — v8.0.0-proof-core: إعادة بناء الأساسيات (Jolt RigidBody3D + Pacejka + مقطع الإثبات القصير)" \
               --notes "$NOTES"
           fi

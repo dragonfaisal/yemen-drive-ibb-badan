@@ -97,14 +97,14 @@ func resolve_building_collision(pos: Vector3, radius: float) -> Dictionary:
 	return {"hit": hit_any, "pos": out_pos, "normal": hit_normal}
 
 func _init_streaming_chunks(world: YemenWorld) -> void:
-	var n_chunks := int(world.total_distance_m / 400.0) + 1
+	var n_chunks := int(world.total_distance_m / 350.0) + 1
 	total_chunk_count = n_chunks
 	for ch in range(n_chunks):
 		var cnode := Node3D.new()
 		cnode.name = "CityChunk_%02d" % ch
 		add_child(cnode)
 		_chunk_nodes[ch] = cnode
-		var target_d := (float(ch) + 0.5) * 400.0
+		var target_d := (float(ch) + 0.5) * 350.0
 		var best_i := 0
 		for i in range(world.road_cum_dist.size()):
 			best_i = i
@@ -406,23 +406,23 @@ func _build_hero_landmarks(world: YemenWorld) -> void:
 	if world.road_points.size() < 40: return
 	var n := world.road_points.size()
 	var i_start := _find_straight_index(world, 34)
-	# Directional sign strictly IN FRONT of cp2_before_almajd (idx=229) and BEFORE Al-Majd 4-Way (idx=245)!
+	# Directional sign strictly IN FRONT of cp3_before_almajd (idx=229) and BEFORE Al-Majd 4-Way (idx=245)!
 	var i_before_majd := clampi(world.junction_index - 8, 12, n - 12)
 	var i_after_majd := _find_straight_index(world, world.junction_index + 42)
-	var i_end := _find_straight_index(world, n - 18)
+	var i_end := _find_straight_index(world, n - 14)
 
-	_build_overhead_gantry(world, i_start, "مثلث المواصلات • إب", "طوالي تقاطع المجد ← طلعة بعدان ← الميدان")
-	_build_overhead_gantry(world, i_before_majd, "تقاطع المجد • إب", "طلعة بعدان طوالي ↑  |  مستشفى المجد يمين →  |  مفرق ميتم شمال ←")
-	_build_overhead_gantry(world, i_after_majd, "طلعة بعدان • الشارع المزدوج", "فندق تاج إب ← شلال إب ← رأس النقيل ← الميدان")
-	_build_roadside_scenic_sign(world, clampi(world.waterfall_index - 6, 12, n - 12), "شلال إب • منتزه جبل بعدان", "منعطفات النقيل ← رأس النقيل ← الميدان")
-	_build_overhead_gantry(world, i_end, "الميدان • بعدان (نهاية المقطع 1)", "طبيع ← نجد العقماء ← الضوج ← شوط الفرس")
+	_build_overhead_gantry(world, i_start, "مثلث المواصلات • إب", "شارع مزدوج ← تقاطع المجد الرباعي ← طلعة بعدان")
+	_build_overhead_gantry(world, i_before_majd, "تقاطع المجد الرباعي • إب", "طلعة بعدان طوالي ↑  |  مستشفى المجد يمين →  |  مفرق ميتم شمال ←")
+	_build_overhead_gantry(world, i_after_majd, "بداية طلعة بعدان المزدوجة", "مقطع الإثبات القصير (1.66 كم) • طريق حقيقي")
+	if world.waterfall_index > 0 and world.waterfall_index < n - 12:
+		_build_roadside_scenic_sign(world, clampi(world.waterfall_index - 6, 12, n - 12), "شلال إب • منتزه جبل بعدان", "منعطفات النقيل ← رأس النقيل ← الميدان")
+	_build_overhead_gantry(world, i_end, "نهاية مقطع الإثبات القصير (1.66 كم)", "طلعة بعدان • التوسعة بعد اعتمادك للأساسيات")
 
 func _build_handcrafted_ibb_landmarks(world: YemenWorld, parsed: Dictionary) -> void:
 	# 1. HANDCRAFTED ICONIC LANDMARK: مستشفى المجد التخصصي (Al-Majd Specialist Hospital) on the right branch!
 	var sign_font: Font = load("res://assets/fonts/Cairo.ttf")
 	var hosp_mat := _load_pbr_facade("facade_hospital_modern", 0.72, 0.80)
 	var stone_mat := _load_pbr_facade("facade_ibb_stone_res", 0.90, 0.88)
-	var cream_trim := StandardMaterial3D.new(); cream_trim.albedo_color = Color(0.94, 0.93, 0.89); cream_trim.roughness = 0.65
 	var hosp_blue := StandardMaterial3D.new(); hosp_blue.albedo_color = Color(0.08, 0.32, 0.56); hosp_blue.roughness = 0.35
 	var red_glow := StandardMaterial3D.new(); red_glow.albedo_color = Color(0.92, 0.14, 0.14); red_glow.emission_enabled = true; red_glow.emission = Color(0.96, 0.16, 0.14); red_glow.emission_energy_multiplier = 2.4
 	var gold_mat := StandardMaterial3D.new(); gold_mat.albedo_color = Color(0.86, 0.68, 0.24); gold_mat.metallic = 0.68; gold_mat.roughness = 0.28
@@ -435,18 +435,17 @@ func _build_handcrafted_ibb_landmarks(world: YemenWorld, parsed: Dictionary) -> 
 		var b_pos := Vector3(float(hp_mid["x"]), float(hp_mid["y"]), float(hp_mid["z"]))
 		var b_dir := Vector3(float(hp_nxt["x"]) - b_pos.x, 0.0, float(hp_nxt["z"]) - b_pos.z).normalized()
 		var b_right := b_dir.cross(Vector3.UP).normalized()
-		var h_pos := b_pos + b_right * 26.0
+		var h_pos := b_pos + b_right * 24.0
 		h_pos.y = world.sample_terrain_height(h_pos.x, h_pos.z) - 1.2
 
 		var h_root := Node3D.new(); h_root.name = "HeroLandmark_AlMajdHospital"; h_root.position = h_pos
 		h_root.look_at(h_pos - b_right, Vector3.UP)
-		_get_chunk(int(world.road_cum_dist[world.junction_index] / 400.0)).add_child(h_root)
+		_get_chunk(int(world.road_cum_dist[world.junction_index] / 350.0)).add_child(h_root)
 
 		var main_b := MeshInstance3D.new(); var mbm := BoxMesh.new(); mbm.size = Vector3(28.0, 18.0, 15.0); mbm.material = hosp_mat
 		main_b.mesh = mbm; main_b.position = Vector3(0, 9.0, 0); h_root.add_child(main_b)
 		var wing_b := MeshInstance3D.new(); var wbm := BoxMesh.new(); wbm.size = Vector3(12.0, 14.0, 18.0); wbm.material = hosp_mat
 		wing_b.mesh = wbm; wing_b.position = Vector3(16.0, 7.0, 2.0); h_root.add_child(wing_b)
-		# Projecting ER ambulance canopy + blue medical roof crown + glowing red cross emblem
 		var er_canopy := MeshInstance3D.new(); var ecm := BoxMesh.new(); ecm.size = Vector3(12.0, 0.9, 6.2); ecm.material = hosp_blue
 		er_canopy.mesh = ecm; er_canopy.position = Vector3(0, 4.4, 9.8); h_root.add_child(er_canopy)
 		var crown := MeshInstance3D.new(); var crm := BoxMesh.new(); crm.size = Vector3(28.8, 1.8, 15.6); crm.material = hosp_blue
@@ -457,37 +456,75 @@ func _build_handcrafted_ibb_landmarks(world: YemenWorld, parsed: Dictionary) -> 
 		cr_h.mesh = chm; cr_h.position = Vector3(-9.5, 20.6, 7.9); h_root.add_child(cr_h)
 		var h_lbl := Label3D.new()
 		h_lbl.text = "مستشفى المجد التخصصي\nطوارئ 24 ساعة • إب"
-		h_lbl.font = sign_font; h_lbl.font_size = 54; h_lbl.pixel_size = 0.015
-		h_lbl.modulate = Color(0.98, 0.99, 1.0); h_lbl.outline_size = 9; h_lbl.outline_modulate = Color(0.04, 0.18, 0.38)
-		h_lbl.position = Vector3(2.0, 21.0, 8.0)
+		h_lbl.font = sign_font; h_lbl.font_size = 56; h_lbl.pixel_size = 0.016
+		h_lbl.modulate = Color(0.98, 0.99, 1.0); h_lbl.outline_size = 10; h_lbl.outline_modulate = Color(0.04, 0.18, 0.38)
+		h_lbl.position = Vector3(2.0, 21.5, 8.0); h_lbl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 		h_root.add_child(h_lbl)
 
-	# 2. HANDCRAFTED ICONIC LANDMARK: فندق ومنتزه تاج إب (Taj Ibb Hotel & Resort) near upper Tal'at Ba'dan merge!
-	var taj_idx := clampi(world.dual_end_index - 22, 20, world.road_points.size() - 20)
-	var trp := world.road_points[taj_idx]
-	var tfwd := world.road_tangents[taj_idx]
-	var tright := tfwd.cross(Vector3.UP).normalized()
-	var t_pos := trp + tright * 32.0
-	t_pos.y = maxf(trp.y + 1.5, world.sample_terrain_height(t_pos.x, t_pos.z)) - 1.5
+		# Clear directional roadside sign at the entrance of the Hospital Right arm
+		var hp_ent: Dictionary = hosp_pts[mini(6, hosp_pts.size() - 2)]
+		var hp_ent_n: Dictionary = hosp_pts[mini(7, hosp_pts.size() - 1)]
+		var e_pos := Vector3(float(hp_ent["x"]), float(hp_ent["y"]), float(hp_ent["z"]))
+		var e_dir := Vector3(float(hp_ent_n["x"]) - e_pos.x, 0.0, float(hp_ent_n["z"]) - e_pos.z).normalized()
+		_build_branch_sign(e_pos + e_dir.cross(Vector3.UP).normalized() * 9.5, e_dir, "مستشفى المجد التخصصي →", "طريق مستشفى المجد (يمين التقاطع)")
 
-	var t_root := Node3D.new(); t_root.name = "HeroLandmark_TajIbbHotel"; t_root.position = t_pos
-	t_root.look_at(trp, Vector3.UP)
-	_get_chunk(int(world.road_cum_dist[taj_idx] / 400.0)).add_child(t_root)
+	# Clear directional roadside sign on the Maytam North arm (مفرق ميتم ←)
+	var may_pts: Array = branches.get("maytamNorth", [])
+	if may_pts.size() >= 8:
+		var mp_ent: Dictionary = may_pts[mini(6, may_pts.size() - 2)]
+		var mp_ent_n: Dictionary = may_pts[mini(7, may_pts.size() - 1)]
+		var m_pos := Vector3(float(mp_ent["x"]), float(mp_ent["y"]), float(mp_ent["z"]))
+		var m_dir := Vector3(float(mp_ent_n["x"]) - m_pos.x, 0.0, float(mp_ent_n["z"]) - m_pos.z).normalized()
+		_build_branch_sign(m_pos - m_dir.cross(Vector3.UP).normalized() * 9.5, m_dir, "مفرق ميتم ←", "شمال تقاطع المجد الرباعي")
 
-	var t_base := MeshInstance3D.new(); var tbm := BoxMesh.new(); tbm.size = Vector3(32.0, 14.0, 16.0); tbm.material = stone_mat
-	t_base.mesh = tbm; t_base.position = Vector3(0, 7.0, 0); t_root.add_child(t_base)
-	var t_tower := MeshInstance3D.new(); var ttm := BoxMesh.new(); ttm.size = Vector3(14.0, 21.0, 14.0); ttm.material = stone_mat
-	t_tower.mesh = ttm; t_tower.position = Vector3(0, 10.5, -1.0); t_root.add_child(t_tower)
-	var t_crown := MeshInstance3D.new(); var tcm := BoxMesh.new(); tcm.size = Vector3(15.2, 1.2, 15.2); tcm.material = gold_mat
-	t_crown.mesh = tcm; t_crown.position = Vector3(0, 21.6, -1.0); t_root.add_child(t_crown)
-	var t_dome := MeshInstance3D.new(); var tdm := SphereMesh.new(); tdm.radius = 4.2; tdm.height = 5.4; tdm.material = gold_mat
-	t_dome.mesh = tdm; t_dome.position = Vector3(0, 23.8, -1.0); t_root.add_child(t_dome)
-	var t_lbl := Label3D.new()
-	t_lbl.text = "فندق ومنتزه تاج إب\nإطلالة جبل بعدان"
-	t_lbl.font = sign_font; t_lbl.font_size = 56; t_lbl.pixel_size = 0.015
-	t_lbl.modulate = Color(1.0, 0.94, 0.72); t_lbl.outline_size = 9; t_lbl.outline_modulate = Color(0.24, 0.14, 0.04)
-	t_lbl.position = Vector3(0, 23.0, 8.2); t_lbl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	t_root.add_child(t_lbl)
+	# 2. Taj Ibb Hotel ONLY when route reaches upper Tal'at Ba'dan (>500 pts)
+	if world.road_points.size() > 580:
+		var taj_idx := clampi(world.dual_end_index - 22, 20, world.road_points.size() - 20)
+		var trp := world.road_points[taj_idx]
+		var tfwd := world.road_tangents[taj_idx]
+		var tright := tfwd.cross(Vector3.UP).normalized()
+		var t_pos := trp + tright * 32.0
+		t_pos.y = maxf(trp.y + 1.5, world.sample_terrain_height(t_pos.x, t_pos.z)) - 1.5
+
+		var t_root := Node3D.new(); t_root.name = "HeroLandmark_TajIbbHotel"; t_root.position = t_pos
+		t_root.look_at(trp, Vector3.UP)
+		_get_chunk(int(world.road_cum_dist[taj_idx] / 350.0)).add_child(t_root)
+
+		var t_base := MeshInstance3D.new(); var tbm := BoxMesh.new(); tbm.size = Vector3(32.0, 14.0, 16.0); tbm.material = stone_mat
+		t_base.mesh = tbm; t_base.position = Vector3(0, 7.0, 0); t_root.add_child(t_base)
+		var t_tower := MeshInstance3D.new(); var ttm := BoxMesh.new(); ttm.size = Vector3(14.0, 21.0, 14.0); ttm.material = stone_mat
+		t_tower.mesh = ttm; t_tower.position = Vector3(0, 10.5, -1.0); t_root.add_child(t_tower)
+		var t_crown := MeshInstance3D.new(); var tcm := BoxMesh.new(); tcm.size = Vector3(15.2, 1.2, 15.2); tcm.material = gold_mat
+		t_crown.mesh = tcm; t_crown.position = Vector3(0, 21.6, -1.0); t_root.add_child(t_crown)
+		var t_dome := MeshInstance3D.new(); var tdm := SphereMesh.new(); tdm.radius = 4.2; tdm.height = 5.4; tdm.material = gold_mat
+		t_dome.mesh = tdm; t_dome.position = Vector3(0, 23.8, -1.0); t_root.add_child(t_dome)
+		var t_lbl := Label3D.new()
+		t_lbl.text = "فندق ومنتزه تاج إب\nإطلالة جبل بعدان"
+		t_lbl.font = sign_font; t_lbl.font_size = 56; t_lbl.pixel_size = 0.015
+		t_lbl.modulate = Color(1.0, 0.94, 0.72); t_lbl.outline_size = 9; t_lbl.outline_modulate = Color(0.24, 0.14, 0.04)
+		t_lbl.position = Vector3(0, 23.0, 8.2); t_lbl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		t_root.add_child(t_lbl)
+
+func _build_branch_sign(pos: Vector3, fwd_dir: Vector3, title_txt: String, sub_txt: String) -> void:
+	var s_root := Node3D.new(); s_root.position = pos; s_root.look_at(pos + fwd_dir, Vector3.UP); add_child(s_root)
+	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.58, 0.62, 0.66); steel.metallic = 0.65; steel.roughness = 0.42
+	var board_m := StandardMaterial3D.new(); board_m.albedo_color = Color(0.04, 0.30, 0.18); board_m.roughness = 0.55
+	var pxs: Array[float] = [-1.4, 1.4]
+	for px in pxs:
+		var pil := MeshInstance3D.new(); var pm := CylinderMesh.new(); pm.top_radius = 0.10; pm.bottom_radius = 0.12; pm.height = 4.6; pm.radial_segments = 8; pm.material = steel
+		pil.mesh = pm; pil.position = Vector3(px, 2.3, 0); s_root.add_child(pil)
+	var sb := MeshInstance3D.new(); var sbm := BoxMesh.new(); sbm.size = Vector3(5.8, 1.9, 0.18); sbm.material = board_m
+	sb.mesh = sbm; sb.position = Vector3(0, 4.15, 0); s_root.add_child(sb)
+	var sign_font: Font = load("res://assets/fonts/Cairo.ttf")
+	var szs: Array[float] = [1.0, -1.0]
+	for sz in szs:
+		var lbl := Label3D.new()
+		lbl.text = title_txt + "\n" + sub_txt
+		lbl.font = sign_font; lbl.font_size = 38; lbl.pixel_size = 0.0085
+		lbl.modulate = Color(1.0, 0.99, 0.94); lbl.outline_size = 7; lbl.outline_modulate = Color(0.01, 0.10, 0.06)
+		lbl.position = Vector3(0, 4.15, sz * 0.12)
+		if sz < 0.0: lbl.rotation_degrees = Vector3(0, 180.0, 0)
+		s_root.add_child(lbl)
 
 func _build_overhead_gantry(world: YemenWorld, road_idx: int, title_txt: String, sub_txt: String) -> void:
 	var idx := clampi(road_idx, 0, world.road_points.size() - 1)

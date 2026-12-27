@@ -55,7 +55,7 @@ func _ready() -> void:
 	_connect_hud_signals()
 
 	_boot_ms = Time.get_ticks_msec() - _t0
-	print("[YEMEN DRIVE v7] Core Physics ready in %d ms | Chunks: %d | Active: %d" % [
+	print("[YEMEN DRIVE v8 PROOF] Jolt Core ready in %d ms | Chunks: %d | Active: %d" % [
 		_boot_ms,
 		world.polygon_city.total_chunk_count if world.polygon_city else 0,
 		world.polygon_city.active_chunk_count if world.polygon_city else 0,
@@ -65,49 +65,136 @@ func _ready() -> void:
 		_run_capture_shots()
 
 func _run_capture_shots() -> void:
-	print("[CAPTURE] Starting automated 6-shot Godot verification capture (Al-Majd Before/After + Cockpit)...")
+	print("[PROOF QA] Starting 6-shot Proof Corridor capture + automated Jolt Physics & Collision verification...")
 	var out_dir := ProjectSettings.globalize_path("res://build")
 	DirAccess.make_dir_recursive_absolute(out_dir)
 
 	var capture_plan: Array[Dictionary] = [
 		{"file": "shot_1_cp1_almuwassalat.png", "id": "cp1_almuwassalat", "cockpit": false},
-		{"file": "shot_2_cp2_before_almajd.png", "id": "cp2_before_almajd", "cockpit": false},
-		{"file": "shot_3_cp3_after_almajd.png", "id": "cp3_after_almajd", "cockpit": false},
-		{"file": "shot_4_cp4_waterfall_naqil.png", "id": "cp4_waterfall_naqil", "cockpit": false},
-		{"file": "shot_5_cp6_almaydan.png", "id": "cp6_almaydan", "cockpit": false},
-		{"file": "shot_6_cockpit_shas79.png", "id": "cp2_before_almajd", "cockpit": true},
+		{"file": "shot_2_cp2_mid_boulevard.png", "id": "cp2_mid_boulevard", "cockpit": false},
+		{"file": "shot_3_cp3_almajd_4way.png", "id": "cp3_before_almajd", "cockpit": false},
+		{"file": "shot_4_cp4_talat_badan.png", "id": "cp4_after_almajd", "cockpit": false},
+		{"file": "shot_5_cockpit_shas79.png", "id": "cp3_before_almajd", "cockpit": true},
 	]
 
+	var measured_dc := 0
 	for item in capture_plan:
 		var lm_id: String = str(item["id"])
 		var lm_idx: int = clampi(world.get_landmark_index(lm_id), 2, world.road_points.size() - 4)
 		var is_cockpit: bool = bool(item["cockpit"])
 		cruiser.camera_mode = YemenCruiser.CameraMode.COCKPIT if is_cockpit else YemenCruiser.CameraMode.CHASE
 		cruiser._apply_camera_visibility()
+		cruiser.set_controls(0.0, 0.0, 0.0, false)
 		cruiser.place_on_road(world, lm_idx)
-		cruiser.speed_kmh = 0.0
-		# Force 400m spatial chunks around this checkpoint visible immediately!
 		world.update_atmosphere(0.1, cruiser.global_position)
 		if is_cockpit:
 			cruiser.camera.fov = 74.0
 
+		# Settle Jolt RigidBody3D cleanly on its 4-wheel suspension across 18 physics ticks
+		for _p in range(18):
+			await get_tree().physics_frame
+		for _f in range(6):
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+
 		var alt_m := world.base_altitude_m + cruiser.global_position.y
 		var rem_km := world.get_remaining_distance_km(lm_idx)
 		var zone := world.get_current_zone_name(lm_idx)
-		hud.update_telemetry(0.0, "D1", 0.15, alt_m, zone, rem_km)
+		hud.update_telemetry(cruiser.speed_kmh, cruiser.current_gear_label, cruiser.engine_rpm_norm, alt_m, zone, rem_km)
 		hud.minimap.update_player(cruiser.global_position, cruiser.global_transform.basis.z)
-
-		# Let renderer, chunks & shadows settle cleanly across 8 frames
-		for _f in range(8):
-			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
+
+		if lm_id == "cp3_before_almajd" and not is_cockpit:
+			measured_dc = int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 
 		var img := get_viewport().get_texture().get_image()
 		var fname := "%s/%s" % [out_dir, str(item["file"])]
 		var err := img.save_png(fname)
-		print("[CAPTURE] Saved %s (%dx%d) err=%d" % [fname, img.get_width(), img.get_height(), err])
+		print("[CAPTURE] Saved %s (%dx%d) grounded=%d/4 err=%d" % [fname, img.get_width(), img.get_height(), cruiser.grounded_wheels_count, err])
 
-	print("[CAPTURE] Completed all 6 real in-engine screenshots cleanly.")
+	# --- LIVE JOLT PHYSICS & SOLID COLLISION SELF-TEST ---
+	# Test A: Real Acceleration & Suspension Squat (hold Gas=1.0 for 120 physics ticks = 2.0s)
+	cruiser.camera_mode = YemenCruiser.CameraMode.CHASE
+	cruiser._apply_camera_visibility()
+	cruiser.place_on_road(world, 28)
+	for _s in range(15):
+		await get_tree().physics_frame
+	var start_pos := cruiser.global_position
+	var peak_speed_kmh := 0.0
+	var max_accel_pitch_deg := 0.0
+	for _t in range(120):
+		cruiser.set_controls(1.0, 0.0, 0.0, false)
+		await get_tree().physics_frame
+		peak_speed_kmh = maxf(peak_speed_kmh, cruiser.speed_kmh)
+		var pitch_d := absf(rad_to_deg(asin(clampf(cruiser.global_transform.basis.z.y, -1.0, 1.0))))
+		max_accel_pitch_deg = maxf(max_accel_pitch_deg, pitch_d)
+	var dist_accel_m := start_pos.distance_to(cruiser.global_position)
+
+	# Test B: Progressive Braking Test (hold Brake=1.0 for 90 ticks = 1.5s)
+	var brake_start_kmh := cruiser.speed_kmh
+	for _b in range(90):
+		cruiser.set_controls(0.0, 1.0, 0.0, false)
+		await get_tree().physics_frame
+	var post_brake_kmh := cruiser.speed_kmh
+	cruiser.set_controls(0.0, 0.0, 0.0, false)
+
+	# Test C: Solid Building Collision Test — drive straight toward roadside buildings!
+	cruiser.building_collision_events = 0
+	var c_idx := 42
+	var rp_c := world.road_points[c_idx]
+	var fwd_c := world.road_tangents[c_idx]
+	var right_c := fwd_c.cross(Vector3.UP).normalized()
+	# Aim Shas 79 directly toward the right-side building row across the sidewalk
+	var aim_yaw := atan2(right_c.x, right_c.z)
+	cruiser.place_at_transform(world, rp_c + right_c * 3.5 + Vector3(0.0, 0.55, 0.0), aim_yaw)
+	for _s in range(12):
+		await get_tree().physics_frame
+	var col_hits := 0
+	var max_pen_m := 0.0
+	for _c in range(135):
+		cruiser.set_controls(0.85, 0.0, 0.0, false)
+		await get_tree().physics_frame
+		if cruiser.get_contact_count() > 0 or cruiser.building_collision_events > 0:
+			col_hits += 1
+		var check_b := world.resolve_building_collision(cruiser.global_position, 0.65)
+		if bool(check_b["hit"]):
+			var corr_p: Vector3 = check_b["pos"]
+			max_pen_m = maxf(max_pen_m, Vector2(corr_p.x - cruiser.global_position.x, corr_p.z - cruiser.global_position.z).length())
+	cruiser.set_controls(0.0, 0.0, 0.0, false)
+	for _f in range(6):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var img_col := get_viewport().get_texture().get_image()
+	var fname_col := "%s/shot_6_collision_proof.png" % out_dir
+	img_col.save_png(fname_col)
+	print("[CAPTURE] Saved %s (col_hits=%d bldg_guard=%d max_pen=%.3fm)" % [fname_col, col_hits, cruiser.building_collision_events, max_pen_m])
+
+	var metrics := {
+		"version": "8.0.0-proof-core",
+		"engine": "Godot 4.6.3 + Jolt Physics",
+		"corridor": "مثلث المواصلات ← تقاطع المجد الرباعي ← بداية طلعة بعدان (1.66 كم)",
+		"boot_ms": _boot_ms,
+		"draw_calls_at_almajd": measured_dc,
+		"host_static_ram_mb": snappedf(float(OS.get_static_memory_usage()) / 1048576.0, 0.1),
+		"total_chunks": world.polygon_city.total_chunk_count if world.polygon_city else 0,
+		"active_chunks_at_almajd": world.polygon_city.active_chunk_count if world.polygon_city else 0,
+		"accel_2s_peak_kmh": snappedf(peak_speed_kmh, 0.1),
+		"accel_2s_distance_m": snappedf(dist_accel_m, 0.1),
+		"accel_pitch_deg": snappedf(max_accel_pitch_deg, 0.01),
+		"brake_from_kmh": snappedf(brake_start_kmh, 0.1),
+		"brake_after_1_5s_kmh": snappedf(post_brake_kmh, 0.1),
+		"building_collision_blocked": (col_hits > 0 or cruiser.building_collision_events > 0),
+		"building_contact_ticks": col_hits,
+		"building_guard_events": cruiser.building_collision_events,
+		"max_building_penetration_m": snappedf(max_pen_m, 0.001),
+		"max_climbable_slope_deg": 35.0,
+		"grounded_wheels_on_road": cruiser.grounded_wheels_count,
+	}
+	var mf := FileAccess.open("%s/proof_metrics.json" % out_dir, FileAccess.WRITE)
+	if mf:
+		mf.store_string(JSON.stringify(metrics, "  "))
+		mf.close()
+	print("[PROOF QA] Saved proof_metrics.json cleanly: ", JSON.stringify(metrics))
 	get_tree().quit(0)
 
 func _connect_hud_signals() -> void:

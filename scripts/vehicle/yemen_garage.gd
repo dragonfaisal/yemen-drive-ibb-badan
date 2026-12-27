@@ -16,7 +16,7 @@ static func get_specs() -> Array[Dictionary]:
 			"id": "shas79", "name": "تويوتا شاص 79", "subtitle": "ملك الجبال والنقيل • دبل 4L",
 			"body_type": "shas", "wheel_glb": "res://assets/models/cars/wheel_offroad.glb",
 			"paint": Color(0.84, 0.75, 0.58), "stripe": Color(0.76, 0.16, 0.14),
-			"max_speed_kmh": 132.0, "accel": 10.8, "brake_dec": 24.0, "grip": 9.5,
+			"mass_kg": 2150.0, "max_speed_kmh": 132.0, "accel": 10.8, "brake_dec": 24.0, "grip": 9.5,
 			"wheelbase_f": 1.56, "wheelbase_r": -1.52, "track_x": 0.96, "wheel_radius": 0.44,
 			"engine_pitch": 0.88, "horn_freq": 370.0,
 			"eye_offset": Vector3(0.42, 1.66, 0.24), "hood_offset": Vector3(0.0, 1.50, 1.05), "is_van": false,
@@ -25,7 +25,7 @@ static func get_specs() -> Array[Dictionary]:
 			"id": "rube70", "name": "تويوتا حبة وربع", "subtitle": "رشاقة أسطورية في منعطفات الضوج",
 			"body_type": "rube", "wheel_glb": "res://assets/models/cars/wheel_offroad.glb",
 			"paint": Color(0.96, 0.95, 0.92), "stripe": Color(0.82, 0.56, 0.16),
-			"max_speed_kmh": 138.0, "accel": 12.2, "brake_dec": 26.0, "grip": 10.5,
+			"mass_kg": 1950.0, "max_speed_kmh": 138.0, "accel": 12.2, "brake_dec": 26.0, "grip": 10.5,
 			"wheelbase_f": 1.28, "wheelbase_r": -1.26, "track_x": 0.94, "wheel_radius": 0.43,
 			"engine_pitch": 1.02, "horn_freq": 420.0,
 			"eye_offset": Vector3(0.42, 1.66, 0.24), "hood_offset": Vector3(0.0, 1.48, 0.88), "is_van": false,
@@ -34,7 +34,7 @@ static func get_specs() -> Array[Dictionary]:
 			"id": "salon_gxr", "name": "لاندكروزر صالون GXR", "subtitle": "فخامة وثبات عالي • محرك V8 ناعم",
 			"body_type": "salon", "wheel_glb": "res://assets/models/cars/wheel_sport.glb",
 			"paint": Color(0.95, 0.96, 0.98), "stripe": Color(0.72, 0.62, 0.36),
-			"max_speed_kmh": 156.0, "accel": 13.0, "brake_dec": 27.0, "grip": 11.0,
+			"mass_kg": 2450.0, "max_speed_kmh": 156.0, "accel": 13.0, "brake_dec": 27.0, "grip": 11.0,
 			"wheelbase_f": 1.50, "wheelbase_r": -1.48, "track_x": 1.00, "wheel_radius": 0.43,
 			"engine_pitch": 0.80, "horn_freq": 400.0,
 			"eye_offset": Vector3(0.42, 1.66, 0.24), "hood_offset": Vector3(0.0, 1.54, 1.00), "is_van": false,
@@ -43,7 +43,7 @@ static func get_specs() -> Array[Dictionary]:
 			"id": "hilux4x4", "name": "تويوتا هايلوكس دبل", "subtitle": "سريعة وعملية • نجمة طرق اليمن",
 			"body_type": "hilux", "wheel_glb": "res://assets/models/cars/wheel_offroad.glb",
 			"paint": Color(0.78, 0.81, 0.85), "stripe": Color(0.84, 0.20, 0.14),
-			"max_speed_kmh": 144.0, "accel": 11.8, "brake_dec": 26.0, "grip": 10.2,
+			"mass_kg": 1980.0, "max_speed_kmh": 144.0, "accel": 11.8, "brake_dec": 26.0, "grip": 10.2,
 			"wheelbase_f": 1.52, "wheelbase_r": -1.50, "track_x": 0.94, "wheel_radius": 0.41,
 			"engine_pitch": 1.08, "horn_freq": 445.0,
 			"eye_offset": Vector3(0.42, 1.66, 0.24), "hood_offset": Vector3(0.0, 1.44, 0.98), "is_van": false,
@@ -52,7 +52,7 @@ static func get_specs() -> Array[Dictionary]:
 			"id": "hiace_bus", "name": "باص هايس (الفرزة)", "subtitle": "خط إب - بعدان • رؤية بانورامية",
 			"body_type": "hiace", "wheel_glb": "res://assets/models/cars/wheel_sport.glb",
 			"paint": Color(0.95, 0.96, 0.97), "stripe": Color(0.14, 0.42, 0.68),
-			"max_speed_kmh": 122.0, "accel": 9.8, "brake_dec": 22.0, "grip": 9.2,
+			"mass_kg": 2300.0, "max_speed_kmh": 122.0, "accel": 9.8, "brake_dec": 22.0, "grip": 9.2,
 			"wheelbase_f": 1.44, "wheelbase_r": -1.44, "track_x": 0.92, "wheel_radius": 0.39,
 			"engine_pitch": 0.92, "horn_freq": 345.0,
 			"eye_offset": Vector3(0.42, 1.72, 1.05), "hood_offset": Vector3(0.0, 1.62, 2.02), "is_van": true,
@@ -61,7 +61,7 @@ static func get_specs() -> Array[Dictionary]:
 			"id": "corolla", "name": "تويوتا كورولا", "subtitle": "خفيفة وسلسة • قيادة هادئة وممتعة",
 			"body_type": "corolla", "wheel_glb": "res://assets/models/cars/wheel_sport.glb",
 			"paint": Color(0.90, 0.92, 0.94), "stripe": Color(0.22, 0.24, 0.28),
-			"max_speed_kmh": 160.0, "accel": 12.6, "brake_dec": 28.0, "grip": 11.4,
+			"mass_kg": 1380.0, "max_speed_kmh": 160.0, "accel": 12.6, "brake_dec": 28.0, "grip": 11.4,
 			"wheelbase_f": 1.34, "wheelbase_r": -1.34, "track_x": 0.88, "wheel_radius": 0.36,
 			"engine_pitch": 1.16, "horn_freq": 460.0,
 			"eye_offset": Vector3(0.42, 1.56, 0.22), "hood_offset": Vector3(0.0, 1.24, 0.92), "is_van": false,
@@ -381,15 +381,18 @@ static func build_interior(root: Node3D, spec: Dictionary) -> Node3D:
 		root.add_child(ring_d)
 		_box(root, Vector3(0.007, 0.028, 0.008), Vector3(dx, dash_y + 0.142, dash_z - 0.172), needle_glow)
 
-	# Ultra-slim wide A-pillars pushed to outer edges + high roof header -> >82% UNOBSTRUCTED SCENIC VIEW!
-	var a_xs: Array[float] = [-0.96, 0.96]
+	# Ultra-slim wide A-pillars pushed to outer viewport edges + high roof header -> >85% UNOBSTRUCTED SCENIC VIEW!
+	var a_xs: Array[float] = [-1.04, 1.04]
 	for sx in a_xs:
-		var p := _box(root, Vector3(0.032, 0.88, 0.042), Vector3(sx, dash_y + 0.56, dash_z - 0.16), dash_mat)
-		p.rotation_degrees = Vector3(-20.0, 0.0, 0.0)
-	_box(root, Vector3(1.98, 0.040, 0.08), Vector3(0.0, dash_y + 0.96, dash_z - 0.24), dash_mat)
-	# Compact rearview mirror tucked high against roof header (never blocks mountains or road!)
-	_box(root, Vector3(0.016, 0.06, 0.016), Vector3(0.0, dash_y + 0.92, dash_z - 0.20), dash_mat)
-	_box(root, Vector3(0.16, 0.038, 0.020), Vector3(0.0, dash_y + 0.88, dash_z - 0.20), dash_mat)
+		var p := _box(root, Vector3(0.026, 0.90, 0.036), Vector3(sx, dash_y + 0.56, dash_z - 0.14), dash_mat)
+		p.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	_box(root, Vector3(2.14, 0.034, 0.07), Vector3(0.0, dash_y + 0.99, dash_z - 0.22), dash_mat)
+	# Sleek ultra-thin dark rearview mirror tucked flush against roof header (never blocks sky or road!)
+	var mirror_glass := StandardMaterial3D.new()
+	mirror_glass.albedo_color = Color(0.16, 0.22, 0.28); mirror_glass.metallic = 0.85; mirror_glass.roughness = 0.08
+	_box(root, Vector3(0.012, 0.035, 0.012), Vector3(0.0, dash_y + 0.96, dash_z - 0.18), dash_mat)
+	_box(root, Vector3(0.145, 0.028, 0.014), Vector3(0.0, dash_y + 0.935, dash_z - 0.18), dash_mat)
+	_box(root, Vector3(0.135, 0.022, 0.004), Vector3(0.0, dash_y + 0.935, dash_z - 0.188), mirror_glass)
 
 	# Realistic Compact 3D Leather Steering Wheel tucked neatly in the bottom ~19% of driver view!
 	var pivot := Node3D.new()

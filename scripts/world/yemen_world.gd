@@ -62,7 +62,7 @@ var _target_sky_top: Color = Color(0.14, 0.42, 0.78)
 var _target_sky_horizon: Color = Color(0.64, 0.82, 0.94)
 
 func build_world() -> void:
-	var raw_text := FileAccess.get_file_as_string("res://data/seg1_almuwassalat_almaydan.json")
+	var raw_text := FileAccess.get_file_as_string("res://data/proof_almuwassalat_almajd.json")
 	var parsed: Dictionary = JSON.parse_string(raw_text)
 	_load_segment1_data(parsed)
 	_setup_atmosphere()
@@ -106,9 +106,9 @@ func _load_segment1_data(parsed: Dictionary) -> void:
 	var meta: Dictionary = parsed["meta"]
 	base_altitude_m = float(meta["baseAltitudeMeters"])
 	total_distance_m = float(meta["totalDistanceMeters"])
-	dual_end_index = int(meta.get("dualEndIndex", 609))
-	junction_index = int(meta.get("junctionIndex", 230))
-	waterfall_index = int(meta.get("waterfallIndex", 960))
+	dual_end_index = int(meta.get("dualEndIndex", 420))
+	junction_index = int(meta.get("junctionIndex", 245))
+	waterfall_index = int(meta.get("waterfallIndex", -1))
 	var jc: Array = meta.get("junctionCenter", [0.0, 0.0, 0.0])
 	junction_center = Vector3(float(jc[0]), float(jc[1]), float(jc[2]))
 
@@ -182,8 +182,8 @@ func _setup_atmosphere() -> void:
 	env.ambient_light_sky_contribution = 0.85
 	env.ambient_light_energy = _target_ambient_energy
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.02
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 1.04
 	env.tonemap_white = 4.5
 
 	# Crisp color grading (no expensive mobile full-screen bloom pass -> locked 60 FPS!)
@@ -622,13 +622,30 @@ func _build_almajd_4way_intersection(branches: Dictionary) -> void:
 		m_mat.roughness = 0.92; m_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		mm.surface_set_material(0, m_mat)
 		var mmi := MeshInstance3D.new(); mmi.name = "AlMajdBranchMedians"; mmi.mesh = mm
+		var bm_body := StaticBody3D.new(); bm_body.collision_layer = 2
+		var bm_shape := mm.create_trimesh_shape()
+		if bm_shape is ConcavePolygonShape3D:
+			(bm_shape as ConcavePolygonShape3D).backface_collision = true
+		var bm_cs := CollisionShape3D.new(); bm_cs.shape = bm_shape
+		bm_body.add_child(bm_cs); mmi.add_child(bm_body)
 		add_child(mmi)
 
-	# Clean traffic signal gantries on corners of Al-Majd 4-Way Intersection
+	# Clean traffic signal gantries & painted 4-way crosswalk zebra stripes on Al-Majd 4-Way Intersection (NOT a roundabout!)
 	var j_root := Node3D.new(); j_root.name = "AlMajd4WaySignals"; j_root.position = junction_center
 	var fwd := road_tangents[clampi(junction_index, 0, road_tangents.size() - 1)]
 	j_root.look_at(junction_center + fwd, Vector3.UP)
 	add_child(j_root)
+
+	var white_paint := StandardMaterial3D.new()
+	white_paint.albedo_color = Color(0.94, 0.94, 0.92); white_paint.roughness = 0.72
+	var stripe_m := BoxMesh.new(); stripe_m.size = Vector3(0.58, 0.03, 2.8); stripe_m.material = white_paint
+	var stop_m := BoxMesh.new(); stop_m.size = Vector3(13.6, 0.03, 0.45); stop_m.material = white_paint
+	var arm_rots: Array[float] = [0.0, 90.0, 180.0, 270.0]
+	for deg in arm_rots:
+		var arm_n := Node3D.new(); arm_n.rotation_degrees = Vector3(0, deg, 0); j_root.add_child(arm_n)
+		var sb := MeshInstance3D.new(); sb.mesh = stop_m; sb.position = Vector3(0.0, 0.31, -13.6); arm_n.add_child(sb)
+		for k in range(-5, 6):
+			var zb := MeshInstance3D.new(); zb.mesh = stripe_m; zb.position = Vector3(float(k) * 1.22, 0.31, -11.4); arm_n.add_child(zb)
 
 	var pole_m := StandardMaterial3D.new(); pole_m.albedo_color = Color(0.24, 0.27, 0.30); pole_m.metallic = 0.72; pole_m.roughness = 0.35
 	var green_glow := StandardMaterial3D.new(); green_glow.albedo_color = Color(0.15, 0.95, 0.35); green_glow.emission_enabled = true; green_glow.emission = Color(0.15, 0.95, 0.35); green_glow.emission_energy_multiplier = 3.2

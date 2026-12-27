@@ -5,10 +5,10 @@ config_version=5
 
 [application]
 
-config/name="Yemen Drive: Ibb - Al-Dawj - Dalal"
-config/description="Real-world 3D driving simulator of Yemen's Ibb -> Al-Dawj -> Shawt Al-Faras -> Dalal (Ba'dan) pass with 6 iconic Yemeni vehicles."
+config/name="محاكي إب: مثلث المواصلات - تقاطع المجد"
+config/description="Real-world 3D driving simulator (Godot 4.6 + Jolt Physics): Al-Muwassalat Triangle -> Al-Majd 4-Way Intersection -> Tal'at Ba'dan."
 run/main_scene="res://scenes/main.tscn"
-config/features=PackedStringArray("4.3", "Mobile")
+config/features=PackedStringArray("4.6", "Mobile")
 config/icon="res://icon.svg"
 
 [display]
@@ -31,6 +31,7 @@ pointing/emulate_touch_from_mouse=true
 
 common/physics_ticks_per_second=60
 common/physics_interpolation=true
+3d/physics_engine="Jolt Physics"
 
 [rendering]
 
