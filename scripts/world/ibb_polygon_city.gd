@@ -235,17 +235,19 @@ func _build_extruded_osm_buildings(raw_blds: Array) -> void:
 	var f_mi := MeshInstance3D.new(); f_mi.name = "OSMStoneFoundations"; f_mi.mesh = f_mesh
 	add_child(f_mi)
 
-	# Commit 4 Authentic Ibb Architectural Wall Meshes
+	# Commit 4 Authentic Warm Sunlit Ibb Architectural Wall Meshes (matte Yemeni stone — zero icy glare!)
 	var wall_mats: Array[StandardMaterial3D] = [
-		_make_ibb_facade_mat(Color(0.84, 0.77, 0.66), Color(0.32, 0.29, 0.27), true, false),   # 0: Taiz St Commercial Shops
-		_make_ibb_facade_mat(Color(0.87, 0.81, 0.70), Color(0.34, 0.30, 0.28), false, false),  # 1: Warm Ochre Limestone Ibb House
-		_make_ibb_facade_mat(Color(0.76, 0.72, 0.66), Color(0.28, 0.26, 0.25), false, false),  # 2: Grey-Basalt Traditional House
-		_make_ibb_facade_mat(Color(0.86, 0.86, 0.84), Color(0.26, 0.38, 0.48), true, true),    # 3: Modern Ibb Concrete / Clinic
+		_make_ibb_facade_mat(Color(0.74, 0.65, 0.53), Color(0.28, 0.25, 0.23), true, false),   # 0: Al-Majd/Taiz Commercial Shops
+		_make_ibb_facade_mat(Color(0.78, 0.70, 0.57), Color(0.30, 0.26, 0.23), false, false),  # 1: Warm Ochre Limestone Ibb House
+		_make_ibb_facade_mat(Color(0.62, 0.57, 0.50), Color(0.24, 0.22, 0.20), false, false),  # 2: Grey-Basalt Traditional House
+		_make_ibb_facade_mat(Color(0.76, 0.74, 0.69), Color(0.24, 0.34, 0.42), true, true),    # 3: Modern Ibb Concrete / Clinic
 	]
 	for k in range(4):
 		st_walls[k].generate_normals()
 		var wm := st_walls[k].commit()
 		if wm.get_surface_count() > 0:
+			wall_mats[k].roughness = 0.94
+			wall_mats[k].metallic_specular = 0.12
 			wall_mats[k].cull_mode = BaseMaterial3D.CULL_DISABLED
 			wm.surface_set_material(0, wall_mats[k])
 			var mi := MeshInstance3D.new()
@@ -258,8 +260,9 @@ func _build_extruded_osm_buildings(raw_blds: Array) -> void:
 	var r_mesh := st_roof.commit()
 	var r_mat := StandardMaterial3D.new()
 	r_mat.albedo_texture = load("res://assets/textures/rock_diff.jpg")
-	r_mat.albedo_color = Color(0.66, 0.62, 0.56)
-	r_mat.roughness = 0.90
+	r_mat.albedo_color = Color(0.56, 0.52, 0.47)
+	r_mat.roughness = 0.95
+	r_mat.metallic_specular = 0.08
 	r_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	r_mesh.surface_set_material(0, r_mat)
 	var r_mi := MeshInstance3D.new(); r_mi.name = "OSMPolygonRoofs"; r_mi.mesh = r_mesh
@@ -324,16 +327,19 @@ func _build_side_streets(side_streets: Array) -> void:
 		add_child(mi)
 
 func _build_continuous_sidewalks_and_lamps(world: YemenWorld) -> void:
-	# Continuous striped black-and-white Yemeni sidewalks along the ENTIRE 3.54 km Segment 1!
+	# Warm matte city sidewalks inside Ibb (i < 310), and authentic narrow basalt mountain shoulders on Tal'at Ba'dan!
 	var count := world.road_points.size()
 	if count < 2:
 		return
 
 	var sw_st := SurfaceTool.new()
 	sw_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var mtn_st := SurfaceTool.new()
+	mtn_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var inner_off := YemenWorld.ROAD_HALF_WIDTH + 0.02
-	var outer_off := YemenWorld.ROAD_HALF_WIDTH + 2.65
-	var sw_h := 0.28
+	var sw_h := 0.44 # 10cm curb above raised +0.34m asphalt
+	var has_sw := false
+	var has_mtn := false
 
 	for i in range(count - 1):
 		var p0 := world.road_points[i]
@@ -343,67 +349,113 @@ func _build_continuous_sidewalks_and_lamps(world: YemenWorld) -> void:
 		var v0 := world.road_cum_dist[i] / 5.5
 		var v1 := world.road_cum_dist[i + 1] / 5.5
 
-		# Left continuous sidewalk + curb drop
-		var li0 := p0 - r0 * inner_off + Vector3(0, sw_h, 0)
-		var lo0 := p0 - r0 * outer_off + Vector3(0, sw_h, 0)
-		var li1 := p1 - r1 * inner_off + Vector3(0, sw_h, 0)
-		var lo1 := p1 - r1 * outer_off + Vector3(0, sw_h, 0)
-		sw_st.set_uv(Vector2(0, v0)); sw_st.add_vertex(lo0)
-		sw_st.set_uv(Vector2(0, v1)); sw_st.add_vertex(lo1)
-		sw_st.set_uv(Vector2(1, v0)); sw_st.add_vertex(li0)
-		sw_st.set_uv(Vector2(1, v0)); sw_st.add_vertex(li0)
-		sw_st.set_uv(Vector2(0, v1)); sw_st.add_vertex(lo1)
-		sw_st.set_uv(Vector2(1, v1)); sw_st.add_vertex(li1)
+		if i < 310:
+			var outer_off := YemenWorld.ROAD_HALF_WIDTH + 2.55
+			var li0 := p0 - r0 * inner_off + Vector3(0, sw_h, 0)
+			var lo0 := p0 - r0 * outer_off + Vector3(0, sw_h, 0)
+			var li1 := p1 - r1 * inner_off + Vector3(0, sw_h, 0)
+			var lo1 := p1 - r1 * outer_off + Vector3(0, sw_h, 0)
+			sw_st.set_uv(Vector2(0, v0)); sw_st.add_vertex(lo0)
+			sw_st.set_uv(Vector2(0, v1)); sw_st.add_vertex(lo1)
+			sw_st.set_uv(Vector2(1, v0)); sw_st.add_vertex(li0)
+			sw_st.set_uv(Vector2(1, v0)); sw_st.add_vertex(li0)
+			sw_st.set_uv(Vector2(0, v1)); sw_st.add_vertex(lo1)
+			sw_st.set_uv(Vector2(1, v1)); sw_st.add_vertex(li1)
 
-		# Right continuous sidewalk
-		var ri0 := p0 + r0 * inner_off + Vector3(0, sw_h, 0)
-		var ro0 := p0 + r0 * outer_off + Vector3(0, sw_h, 0)
-		var ri1 := p1 + r1 * inner_off + Vector3(0, sw_h, 0)
-		var ro1 := p1 + r1 * outer_off + Vector3(0, sw_h, 0)
-		sw_st.set_uv(Vector2(1, v0)); sw_st.add_vertex(ri0)
-		sw_st.set_uv(Vector2(1, v1)); sw_st.add_vertex(ri1)
-		sw_st.set_uv(Vector2(0, v0)); sw_st.add_vertex(ro0)
-		sw_st.set_uv(Vector2(0, v0)); sw_st.add_vertex(ro0)
-		sw_st.set_uv(Vector2(1, v1)); sw_st.add_vertex(ri1)
-		sw_st.set_uv(Vector2(0, v1)); sw_st.add_vertex(ro1)
+			var ri0 := p0 + r0 * inner_off + Vector3(0, sw_h, 0)
+			var ro0 := p0 + r0 * outer_off + Vector3(0, sw_h, 0)
+			var ri1 := p1 + r1 * inner_off + Vector3(0, sw_h, 0)
+			var ro1 := p1 + r1 * outer_off + Vector3(0, sw_h, 0)
+			sw_st.set_uv(Vector2(1, v0)); sw_st.add_vertex(ri0)
+			sw_st.set_uv(Vector2(1, v1)); sw_st.add_vertex(ri1)
+			sw_st.set_uv(Vector2(0, v0)); sw_st.add_vertex(ro0)
+			sw_st.set_uv(Vector2(0, v0)); sw_st.add_vertex(ro0)
+			sw_st.set_uv(Vector2(1, v1)); sw_st.add_vertex(ri1)
+			sw_st.set_uv(Vector2(0, v1)); sw_st.add_vertex(ro1)
+			has_sw = true
+		else:
+			var outer_m := YemenWorld.ROAD_HALF_WIDTH + 1.15
+			var li0 := p0 - r0 * inner_off + Vector3(0, 0.34, 0)
+			var lo0 := p0 - r0 * outer_m + Vector3(0, 0.24, 0)
+			var li1 := p1 - r1 * inner_off + Vector3(0, 0.34, 0)
+			var lo1 := p1 - r1 * outer_m + Vector3(0, 0.24, 0)
+			mtn_st.set_uv(Vector2(0, v0)); mtn_st.add_vertex(lo0)
+			mtn_st.set_uv(Vector2(0, v1)); mtn_st.add_vertex(lo1)
+			mtn_st.set_uv(Vector2(1, v0)); mtn_st.add_vertex(li0)
+			mtn_st.set_uv(Vector2(1, v0)); mtn_st.add_vertex(li0)
+			mtn_st.set_uv(Vector2(0, v1)); mtn_st.add_vertex(lo1)
+			mtn_st.set_uv(Vector2(1, v1)); mtn_st.add_vertex(li1)
 
-	sw_st.generate_normals()
-	var sw_mesh := sw_st.commit()
+			var ri0 := p0 + r0 * inner_off + Vector3(0, 0.34, 0)
+			var ro0 := p0 + r0 * outer_m + Vector3(0, 0.24, 0)
+			var ri1 := p1 + r1 * inner_off + Vector3(0, 0.34, 0)
+			var ro1 := p1 + r1 * outer_m + Vector3(0, 0.24, 0)
+			mtn_st.set_uv(Vector2(1, v0)); mtn_st.add_vertex(ri0)
+			mtn_st.set_uv(Vector2(1, v1)); mtn_st.add_vertex(ri1)
+			mtn_st.set_uv(Vector2(0, v0)); mtn_st.add_vertex(ro0)
+			mtn_st.set_uv(Vector2(0, v0)); mtn_st.add_vertex(ro0)
+			mtn_st.set_uv(Vector2(1, v1)); mtn_st.add_vertex(ri1)
+			mtn_st.set_uv(Vector2(0, v1)); mtn_st.add_vertex(ro1)
+			has_mtn = true
 
-	var curb_img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
-	curb_img.fill(Color(0.64, 0.62, 0.59))
-	for y in range(128):
-		var is_w := ((y / 32) % 2 == 0)
-		for x in range(106, 128):
-			curb_img.set_pixel(x, y, Color(0.95, 0.95, 0.93) if is_w else Color(0.14, 0.14, 0.15))
-		if y % 32 == 0:
-			for x in range(106): curb_img.set_pixel(x, y, Color(0.50, 0.49, 0.47))
-	curb_img.generate_mipmaps()
-	var sw_mat := StandardMaterial3D.new()
-	sw_mat.albedo_texture = ImageTexture.create_from_image(curb_img)
-	sw_mat.roughness = 0.88
-	sw_mesh.surface_set_material(0, sw_mat)
+	if has_sw:
+		sw_st.generate_normals()
+		var sw_mesh := sw_st.commit()
+		var curb_img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+		curb_img.fill(Color(0.39, 0.36, 0.32))
+		for y in range(128):
+			var is_w := ((y / 32) % 2 == 0)
+			for x in range(106, 128):
+				curb_img.set_pixel(x, y, Color(0.76, 0.73, 0.67) if is_w else Color(0.14, 0.14, 0.14))
+			if y % 32 == 0:
+				for x in range(106): curb_img.set_pixel(x, y, Color(0.31, 0.29, 0.26))
+		curb_img.generate_mipmaps()
+		var sw_mat := StandardMaterial3D.new()
+		sw_mat.albedo_texture = ImageTexture.create_from_image(curb_img)
+		sw_mat.roughness = 0.96
+		sw_mat.metallic_specular = 0.08
+		sw_mesh.surface_set_material(0, sw_mat)
 
-	var sw_mi := MeshInstance3D.new()
-	sw_mi.name = "ContinuousIbbSidewalks"
-	sw_mi.mesh = sw_mesh
-	sw_mi.create_trimesh_collision()
-	add_child(sw_mi)
+		var sw_mi := MeshInstance3D.new()
+		sw_mi.name = "ContinuousIbbSidewalks"
+		sw_mi.mesh = sw_mesh
+		sw_mi.create_trimesh_collision()
+		add_child(sw_mi)
 
-	# Street light poles spaced cleanly every ~30m inside Ibb city (i < 310) & every ~90m on mountain pass!
+	if has_mtn:
+		mtn_st.generate_normals()
+		var mm_mesh := mtn_st.commit()
+		var m_mat := StandardMaterial3D.new()
+		m_mat.albedo_texture = load("res://assets/textures/rock_diff.jpg")
+		m_mat.albedo_color = Color(0.42, 0.39, 0.34)
+		m_mat.roughness = 0.96
+		m_mat.metallic_specular = 0.06
+		mm_mesh.surface_set_material(0, m_mat)
+		var m_mi := MeshInstance3D.new()
+		m_mi.name = "MountainRoadShoulders"
+		m_mi.mesh = mm_mesh
+		m_mi.create_trimesh_collision()
+		add_child(m_mi)
+
+	# Street light poles inside Ibb city (i < 310) + concrete mountain road bollards along Tal'at Ba'dan!
 	var pole_xfs: Array[Transform3D] = []
 	var bulb_xfs: Array[Transform3D] = []
+	var bollard_xfs: Array[Transform3D] = []
 	for i in range(3, count - 2, 3):
-		if i >= 310 and (i % 9 != 0):
-			continue
 		var rp := world.road_points[i]
 		var fwd := world.road_tangents[i]
 		var right := fwd.cross(Vector3.UP).normalized()
 		var side := 1.0 if ((i / 3) % 2 == 0) else -1.0
-		var base := rp + right * (side * (YemenWorld.ROAD_HALF_WIDTH + 1.45))
 		var yaw := atan2(fwd.x, fwd.z)
-		pole_xfs.append(Transform3D(Basis(Vector3.UP, yaw), base + Vector3(0, 3.8, 0)))
-		bulb_xfs.append(Transform3D(Basis(Vector3.UP, yaw), base + Vector3(0, 7.5, 0) - right * (side * 1.15)))
+		if i < 310:
+			var base := rp + right * (side * (YemenWorld.ROAD_HALF_WIDTH + 1.45))
+			pole_xfs.append(Transform3D(Basis(Vector3.UP, yaw), base + Vector3(0, 3.8, 0)))
+			bulb_xfs.append(Transform3D(Basis(Vector3.UP, yaw), base + Vector3(0, 7.5, 0) - right * (side * 1.15)))
+		else:
+			var b_sides: Array[float] = [-1.0, 1.0]
+			for bs in b_sides:
+				var bp := rp + right * (bs * (YemenWorld.ROAD_HALF_WIDTH + 0.72)) + Vector3(0, 0.72, 0)
+				bollard_xfs.append(Transform3D(Basis(Vector3.UP, yaw), bp))
 
 	var pole_mat := StandardMaterial3D.new(); pole_mat.albedo_color = Color(0.30, 0.33, 0.36); pole_mat.metallic = 0.65; pole_mat.roughness = 0.40
 	var pole_m := CylinderMesh.new(); pole_m.top_radius = 0.08; pole_m.bottom_radius = 0.14; pole_m.height = 7.6; pole_m.radial_segments = 8; pole_m.material = pole_mat
@@ -412,16 +464,20 @@ func _build_continuous_sidewalks_and_lamps(world: YemenWorld) -> void:
 	var bulb_m := BoxMesh.new(); bulb_m.size = Vector3(0.95, 0.16, 0.34); bulb_m.material = _lamp_bulb_mat
 	_spawn_mm("IbbStreetLampBulbs", bulb_m, bulb_xfs)
 
+	var bol_mat := StandardMaterial3D.new(); bol_mat.albedo_color = Color(0.76, 0.73, 0.66); bol_mat.roughness = 0.92; bol_mat.metallic_specular = 0.08
+	var bol_m := BoxMesh.new(); bol_m.size = Vector3(0.28, 0.92, 0.28); bol_m.material = bol_mat
+	_spawn_mm("MountainRoadBollards", bol_m, bollard_xfs)
+
 func _build_hero_landmarks(world: YemenWorld) -> void:
 	# 4 Handcrafted Yemeni highway gantries at the exact 4 Segment 1 checkpoints!
 	if world.road_points.size() < 20:
 		return
 	var i_majd := maxi(15, world.get_landmark_index("cp2_almajd") + 4)
 	var i_naqil := maxi(50, world.get_landmark_index("cp3_ras_alnaqil") + 4)
-	_build_overhead_gantry(world, 9, "مثلث المواصلات • إب", "طوالي جولة المجد ← طلعة بعدان والنقيل ← الميدان (8.9 كم)")
-	_build_overhead_gantry(world, i_majd, "جولة المجد • مستشفى المجد", "بداية طلعة بعدان والنقيل ← شلال إب ← رأس النقيل ← الميدان")
-	_build_overhead_gantry(world, i_naqil, "طلعة بعدان • رأس النقيل", "أعلى جبل بعدان ← الوجرة ← الميدان ← طبيع ← الضوج")
-	_build_overhead_gantry(world, world.road_points.size() - 5, "الميدان • بعدان (نهاية المقطع 1)", "سوق الميدان ← طبيع ← سوق نجد العقماء ← الضوج ← شوط الفرس")
+	_build_overhead_gantry(world, 9, "مثلث المواصلات • إب", "طوالي جولة المجد ← طلعة بعدان ← الميدان")
+	_build_overhead_gantry(world, i_majd, "جولة المجد • مستشفى المجد", "طلعة بعدان والنقيل ← رأس النقيل ← الميدان")
+	_build_overhead_gantry(world, i_naqil, "طلعة بعدان • رأس النقيل", "الوجرة ← الميدان ← طبيع ← شوط الفرس")
+	_build_overhead_gantry(world, world.road_points.size() - 5, "الميدان • بعدان (نهاية المقطع 1)", "طبيع ← نجد العقماء ← الضوج ← شوط الفرس")
 
 func _build_overhead_gantry(world: YemenWorld, road_idx: int, title_txt: String, sub_txt: String) -> void:
 	var idx := clampi(road_idx, 0, world.road_points.size() - 1)
@@ -432,31 +488,31 @@ func _build_overhead_gantry(world: YemenWorld, road_idx: int, title_txt: String,
 	g_root.look_at(rp + fwd, Vector3.UP) # +Z faces approaching driver cleanly!
 	add_child(g_root)
 
-	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.68, 0.72, 0.76); steel.metallic = 0.78; steel.roughness = 0.32
-	var board_m := StandardMaterial3D.new(); board_m.albedo_color = Color(0.05, 0.32, 0.20); board_m.roughness = 0.38
-	var trim_gold := StandardMaterial3D.new(); trim_gold.albedo_color = Color(0.92, 0.76, 0.28); trim_gold.roughness = 0.35
+	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.62, 0.66, 0.70); steel.metallic = 0.75; steel.roughness = 0.35
+	var board_m := StandardMaterial3D.new(); board_m.albedo_color = Color(0.04, 0.30, 0.18); board_m.roughness = 0.42
+	var trim_gold := StandardMaterial3D.new(); trim_gold.albedo_color = Color(0.90, 0.74, 0.26); trim_gold.roughness = 0.38
 
 	var span := YemenWorld.ROAD_HALF_WIDTH + 1.85
 	var pxs: Array[float] = [-span, span]
 	for sx in pxs:
 		var pil := MeshInstance3D.new()
-		var pm := CylinderMesh.new(); pm.top_radius = 0.20; pm.bottom_radius = 0.24; pm.height = 7.4; pm.radial_segments = 10; pm.material = steel
-		pil.mesh = pm; pil.position = Vector3(sx, 3.7, 0)
+		var pm := CylinderMesh.new(); pm.top_radius = 0.20; pm.bottom_radius = 0.24; pm.height = 8.0; pm.radial_segments = 10; pm.material = steel
+		pil.mesh = pm; pil.position = Vector3(sx, 4.0, 0)
 		g_root.add_child(pil)
 
 	var beam := MeshInstance3D.new()
-	var bm := BoxMesh.new(); bm.size = Vector3(span * 2.0 + 0.5, 0.35, 0.35); bm.material = steel
-	beam.mesh = bm; beam.position = Vector3(0, 7.1, 0)
+	var bm := BoxMesh.new(); bm.size = Vector3(span * 2.0 + 0.5, 0.32, 0.32); bm.material = steel
+	beam.mesh = bm; beam.position = Vector3(0, 7.65, -0.22)
 	g_root.add_child(beam)
 
 	var sign_b := MeshInstance3D.new()
-	var sbm := BoxMesh.new(); sbm.size = Vector3(10.6, 2.05, 0.18); sbm.material = board_m
-	sign_b.mesh = sbm; sign_b.position = Vector3(0, 6.7, 0)
+	var sbm := BoxMesh.new(); sbm.size = Vector3(13.2, 2.55, 0.22); sbm.material = board_m
+	sign_b.mesh = sbm; sign_b.position = Vector3(0, 6.85, 0)
 	g_root.add_child(sign_b)
 
 	var border_top := MeshInstance3D.new()
-	var btm := BoxMesh.new(); btm.size = Vector3(10.8, 0.14, 0.22); btm.material = trim_gold
-	border_top.mesh = btm; border_top.position = Vector3(0, 7.75, 0)
+	var btm := BoxMesh.new(); btm.size = Vector3(13.4, 0.14, 0.26); btm.material = trim_gold
+	border_top.mesh = btm; border_top.position = Vector3(0, 8.15, 0)
 	g_root.add_child(border_top)
 
 	var sign_font: Font = load("res://assets/fonts/Cairo.ttf")
@@ -465,12 +521,12 @@ func _build_overhead_gantry(world: YemenWorld, road_idx: int, title_txt: String,
 		var lbl := Label3D.new()
 		lbl.text = title_txt + "\n" + sub_txt
 		lbl.font = sign_font
-		lbl.font_size = 48
-		lbl.pixel_size = 0.0105
+		lbl.font_size = 38
+		lbl.pixel_size = 0.010
 		lbl.modulate = Color(1.0, 0.99, 0.94)
-		lbl.outline_size = 6
+		lbl.outline_size = 5
 		lbl.outline_modulate = Color(0.02, 0.12, 0.08)
-		lbl.position = Vector3(0, 6.7, sz * 0.12)
+		lbl.position = Vector3(0, 6.85, sz * 0.14)
 		if sz < 0.0:
 			lbl.rotation_degrees = Vector3(0, 180.0, 0)
 		g_root.add_child(lbl)

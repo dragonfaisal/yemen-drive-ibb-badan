@@ -216,6 +216,8 @@ func _build_terrain_mesh() -> void:
 func _build_main_highway() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var skirt_st := SurfaceTool.new()
+	skirt_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var count := road_points.size()
 
 	for i in range(count - 1):
@@ -224,10 +226,10 @@ func _build_main_highway() -> void:
 		var r0 := road_tangents[i].cross(Vector3.UP).normalized()
 		var r1 := road_tangents[i + 1].cross(Vector3.UP).normalized()
 
-		var l0 := p0 - r0 * ROAD_HALF_WIDTH + Vector3(0, 0.16, 0)
-		var ri0 := p0 + r0 * ROAD_HALF_WIDTH + Vector3(0, 0.16, 0)
-		var l1 := p1 - r1 * ROAD_HALF_WIDTH + Vector3(0, 0.16, 0)
-		var ri1 := p1 + r1 * ROAD_HALF_WIDTH + Vector3(0, 0.16, 0)
+		var l0 := p0 - r0 * ROAD_HALF_WIDTH + Vector3(0, 0.34, 0)
+		var ri0 := p0 + r0 * ROAD_HALF_WIDTH + Vector3(0, 0.34, 0)
+		var l1 := p1 - r1 * ROAD_HALF_WIDTH + Vector3(0, 0.34, 0)
+		var ri1 := p1 + r1 * ROAD_HALF_WIDTH + Vector3(0, 0.34, 0)
 
 		var v0 := road_cum_dist[i] / 14.0
 		var v1 := road_cum_dist[i + 1] / 14.0
@@ -238,6 +240,26 @@ func _build_main_highway() -> void:
 		st.set_uv(Vector2(1.0, v0)); st.add_vertex(ri0)
 		st.set_uv(Vector2(0.0, v1)); st.add_vertex(l1)
 		st.set_uv(Vector2(1.0, v1)); st.add_vertex(ri1)
+
+		# Solid basalt retaining embankment skirts down into hillside (-3.2m) on both road edges
+		var lb0 := p0 - r0 * (ROAD_HALF_WIDTH + 1.4) + Vector3(0, -3.2, 0)
+		var lb1 := p1 - r1 * (ROAD_HALF_WIDTH + 1.4) + Vector3(0, -3.2, 0)
+		var rb0 := p0 + r0 * (ROAD_HALF_WIDTH + 1.4) + Vector3(0, -3.2, 0)
+		var rb1 := p1 + r1 * (ROAD_HALF_WIDTH + 1.4) + Vector3(0, -3.2, 0)
+
+		skirt_st.set_uv(Vector2(0, v0)); skirt_st.add_vertex(lb0)
+		skirt_st.set_uv(Vector2(0, v1)); skirt_st.add_vertex(lb1)
+		skirt_st.set_uv(Vector2(1, v0)); skirt_st.add_vertex(l0)
+		skirt_st.set_uv(Vector2(1, v0)); skirt_st.add_vertex(l0)
+		skirt_st.set_uv(Vector2(0, v1)); skirt_st.add_vertex(lb1)
+		skirt_st.set_uv(Vector2(1, v1)); skirt_st.add_vertex(l1)
+
+		skirt_st.set_uv(Vector2(0, v0)); skirt_st.add_vertex(ri0)
+		skirt_st.set_uv(Vector2(0, v1)); skirt_st.add_vertex(ri1)
+		skirt_st.set_uv(Vector2(1, v0)); skirt_st.add_vertex(rb0)
+		skirt_st.set_uv(Vector2(1, v0)); skirt_st.add_vertex(rb0)
+		skirt_st.set_uv(Vector2(0, v1)); skirt_st.add_vertex(ri1)
+		skirt_st.set_uv(Vector2(1, v1)); skirt_st.add_vertex(rb1)
 
 	st.generate_normals()
 	var road_mesh := st.commit()
@@ -257,6 +279,20 @@ func _build_main_highway() -> void:
 	road_mi.mesh = road_mesh
 	road_mi.create_trimesh_collision()
 	add_child(road_mi)
+
+	skirt_st.generate_normals()
+	var sk_mesh := skirt_st.commit()
+	var sk_mat := StandardMaterial3D.new()
+	sk_mat.albedo_texture = load("res://assets/textures/rock_diff.jpg")
+	sk_mat.albedo_color = Color(0.36, 0.34, 0.31)
+	sk_mat.roughness = 0.96
+	sk_mat.metallic_specular = 0.08
+	sk_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	sk_mesh.surface_set_material(0, sk_mat)
+	var sk_mi := MeshInstance3D.new()
+	sk_mi.name = "HighwayStoneEmbankment"
+	sk_mi.mesh = sk_mesh
+	add_child(sk_mi)
 
 func _create_painted_asphalt_texture() -> Texture2D:
 	var base_tex: Texture2D = load("res://assets/textures/asphalt_diff.jpg")
