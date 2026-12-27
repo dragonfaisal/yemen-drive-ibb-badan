@@ -666,7 +666,7 @@ func _build_outer_hillside_trees() -> void:
 
 	var tree_scene = load("res://assets/models/yemen_tree.glb")
 	if tree_scene is PackedScene and not transforms.is_empty():
-		var inst := tree_scene.instantiate()
+		var inst: Node = (tree_scene as PackedScene).instantiate()
 		var meshes := _extract_mesh_pairs(inst)
 		inst.queue_free()
 		for k in range(meshes.size()):
