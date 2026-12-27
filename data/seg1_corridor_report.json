@@ -1,5 +1,5 @@
 {
-  "extractedAtUTC": "2026-12-27T08:44:12Z",
+  "extractedAtUTC": "2026-12-27T14:25:42Z",
   "license": "OpenStreetMap data © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)",
   "segmentLengthMeters": 8910.8,
   "roadPointCount": 2249,
@@ -57,7 +57,7 @@
     }
   ],
   "rawOsmBuildingsInBbox": 7882,
-  "buildingsOutside165m": 6775,
+  "buildingsOutside165m": 6772,
   "buildingsRemovedMainAndBranchOverlap": 67,
   "buildingsRemovedAlMajdJunction": 1,
   "buildingsRemovedSideRoadOverlap": 193,

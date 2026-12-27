@@ -383,18 +383,53 @@ def signed_polygon_area(poly):
     return a * 0.5
 
 
+def polygon_self_intersects(poly):
+    n = len(poly)
+    if n < 4:
+        return False
+    for i in range(n):
+        a0, a1 = poly[i], poly[(i + 1) % n]
+        for j in range(i + 2, n):
+            if i == 0 and j == n - 1:
+                continue
+            b0, b1 = poly[j], poly[(j + 1) % n]
+            if segments_intersect(a0[0], a0[1], a1[0], a1[1], b0[0], b0[1], b1[0], b1[1]):
+                return True
+    return False
+
+
 def simplify_polygon(poly):
+    # 1. Remove micro-jogs (< 1.25m) that cause warped/sliced facades in 3D
     cleaned = []
     for p in poly:
-        if not cleaned or math.hypot(p[0] - cleaned[-1][0], p[1] - cleaned[-1][1]) > 0.25:
+        if not cleaned or math.hypot(p[0] - cleaned[-1][0], p[1] - cleaned[-1][1]) >= 1.25:
             cleaned.append(p)
-    if len(cleaned) >= 2 and math.hypot(cleaned[0][0] - cleaned[-1][0], cleaned[0][1] - cleaned[-1][1]) <= 0.25:
+    while len(cleaned) >= 3 and math.hypot(cleaned[0][0] - cleaned[-1][0], cleaned[0][1] - cleaned[-1][1]) < 1.25:
         cleaned.pop()
     if len(cleaned) < 3:
         return []
-    if signed_polygon_area(cleaned) < 0:
-        cleaned.reverse()
-    return [(round(p[0], 2), round(p[1], 2)) for p in cleaned]
+    # 2. Remove nearly collinear intermediate vertices
+    filtered = []
+    n = len(cleaned)
+    for i in range(n):
+        prev_p = cleaned[(i - 1) % n]
+        cur_p = cleaned[i]
+        next_p = cleaned[(i + 1) % n]
+        v1x, v1z = cur_p[0] - prev_p[0], cur_p[1] - prev_p[1]
+        v2x, v2z = next_p[0] - cur_p[0], next_p[1] - cur_p[1]
+        l1, l2 = math.hypot(v1x, v1z), math.hypot(v2x, v2z)
+        if l1 < 0.5 or l2 < 0.5:
+            continue
+        cos_a = (v1x * v2x + v1z * v2z) / (l1 * l2)
+        if cos_a < 0.992:
+            filtered.append(cur_p)
+    if len(filtered) < 3:
+        filtered = cleaned
+    if signed_polygon_area(filtered) < 0:
+        filtered.reverse()
+    if polygon_self_intersects(filtered):
+        return []
+    return [(round(p[0], 2), round(p[1], 2)) for p in filtered]
 
 
 def main():
@@ -700,7 +735,7 @@ out center tags geom;
             continue
         raw_b += 1
         poly = simplify_polygon([latlon_to_xz(g["lat"], g["lon"]) for g in el["geometry"]])
-        if len(poly) < 3 or abs(signed_polygon_area(poly)) < 10.0:
+        if len(poly) < 3 or abs(signed_polygon_area(poly)) < 16.0:
             continue
 
         cx = sum(p[0] for p in poly) / len(poly)
@@ -747,6 +782,7 @@ out center tags geom;
         is_mountain = near_ri > dual_end_idx + 40
 
         v_heights = [sample_flattened_terrain(px, pz) for px, pz in poly]
+        c_height = sample_flattened_terrain(cx, cz)
         levels = 0
         try:
             levels = int(float(tags.get("building:levels", 0)))
@@ -756,10 +792,10 @@ out center tags geom;
             if is_mountain:
                 levels = 2 + (el["id"] % 2) # 2-3 floors in mountain villages
             elif d_main < 38.0:
-                levels = 3 + (el["id"] % 4) # 3-6 floors along main Ibb boulevard
+                levels = 3 + (el["id"] % 3) # 3-5 clean floors along main Ibb boulevard
             else:
                 levels = 2 + (el["id"] % 3) # 2-4 floors in side neighborhoods
-        height_m = round(levels * 3.25 + 1.0, 1)
+        height_m = round(levels * 3.3 + 0.8, 1)
 
         btype = "rural" if is_mountain else ("shop" if d_main < 34.0 else "house")
         if tags.get("amenity") == "place_of_worship" or tags.get("building") == "mosque":
@@ -772,9 +808,10 @@ out center tags geom;
             "poly": [[p[0], p[1]] for p in poly],
             "minY": round(min(v_heights), 2),
             "maxY": round(max(v_heights), 2),
+            "cY": round(c_height, 2),
             "h": height_m,
             "k": btype,
-            "s": el["id"] % 5, # 5 diverse Yemeni stone/shop/modern/rural styles!
+            "s": el["id"] % 5,
             "rd": round(d_main, 2),
             "ch": chunk_id,
         })

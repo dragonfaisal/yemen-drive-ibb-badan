@@ -172,7 +172,8 @@ func _setup_atmosphere() -> void:
 		sky_mat.panorama = hdr_tex
 	sky_mat.energy_multiplier = _target_sky_energy
 	sky.sky_material = sky_mat
-	sky.process_mode = Sky.PROCESS_MODE_REALTIME
+	# CRITICAL FOR 60 FPS ON MOBILE: compute HDRI cubemap radiance ONCE (NEVER PROCESS_MODE_REALTIME!)
+	sky.process_mode = Sky.PROCESS_MODE_QUALITY
 
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
@@ -185,15 +186,12 @@ func _setup_atmosphere() -> void:
 	env.tonemap_exposure = 1.02
 	env.tonemap_white = 4.5
 
-	# Subtle cinematic glow & warm Yemeni highland color grading
-	env.glow_enabled = true
-	env.glow_intensity = 0.35
-	env.glow_bloom = 0.08
-	env.glow_hdr_threshold = 1.15
+	# Crisp color grading (no expensive mobile full-screen bloom pass -> locked 60 FPS!)
+	env.glow_enabled = false
 	env.adjustment_enabled = true
 	env.adjustment_brightness = 1.02
-	env.adjustment_contrast = 1.08
-	env.adjustment_saturation = 1.06
+	env.adjustment_contrast = 1.07
+	env.adjustment_saturation = 1.05
 
 	# Authentic misty Jabal Ba'dan atmospheric aerial-perspective haze (balanced so lush green mountains stay rich!)
 	env.fog_enabled = true
@@ -211,13 +209,18 @@ func _setup_atmosphere() -> void:
 	sun_light.light_color = _target_sun_color
 	sun_light.light_energy = _target_sun_energy
 	sun_light.shadow_enabled = true
-	sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun_light.directional_shadow_max_distance = 160.0
-	sun_light.directional_shadow_blend_splits = true
-	sun_light.shadow_blur = 1.6
+	sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun_light.directional_shadow_max_distance = 125.0
+	sun_light.directional_shadow_blend_splits = false
+	sun_light.shadow_blur = 1.2
 	sun_light.shadow_bias = 0.04
 	sun_light.rotation_degrees = Vector3(_target_sun_pitch, -42.0, 0.0)
 	add_child(sun_light)
+
+func resolve_building_collision(pos: Vector3, radius: float) -> Dictionary:
+	if polygon_city:
+		return polygon_city.resolve_building_collision(pos, radius)
+	return {"hit": false, "pos": pos, "normal": Vector3.ZERO}
 
 func sample_terrain_height(wx: float, wz: float) -> float:
 	var u := clampf((wx - min_x) / maxf(1.0, max_x - min_x), 0.0, 1.0) * float(grid_size - 1)
@@ -474,7 +477,10 @@ func _build_dual_and_mountain_highway() -> void:
 		med_m.surface_set_material(0, med_mat)
 		var med_mi := MeshInstance3D.new(); med_mi.name = "CentralMedianIsland"; med_mi.mesh = med_m
 		var med_body := StaticBody3D.new(); med_body.collision_layer = 2
-		var mcs := CollisionShape3D.new(); mcs.shape = med_m.create_trimesh_shape()
+		var m_shape := med_m.create_trimesh_shape()
+		if m_shape is ConcavePolygonShape3D:
+			(m_shape as ConcavePolygonShape3D).backface_collision = true
+		var mcs := CollisionShape3D.new(); mcs.shape = m_shape
 		med_body.add_child(mcs); med_mi.add_child(med_body); add_child(med_mi)
 
 	var basalt_mat := StandardMaterial3D.new()
@@ -491,7 +497,10 @@ func _build_dual_and_mountain_highway() -> void:
 		wm.surface_set_material(0, basalt_mat)
 		var w_mi := MeshInstance3D.new(); w_mi.name = "MountainStoneParapetWall"; w_mi.mesh = wm
 		var w_body := StaticBody3D.new(); w_body.collision_layer = 2
-		var wcs := CollisionShape3D.new(); wcs.shape = wm.create_trimesh_shape()
+		var w_shape := wm.create_trimesh_shape()
+		if w_shape is ConcavePolygonShape3D:
+			(w_shape as ConcavePolygonShape3D).backface_collision = true
+		var wcs := CollisionShape3D.new(); wcs.shape = w_shape
 		w_body.add_child(wcs); w_mi.add_child(w_body); add_child(w_mi)
 
 	apron_st.generate_normals()

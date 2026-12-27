@@ -19,7 +19,7 @@ static func get_specs() -> Array[Dictionary]:
 			"max_speed_kmh": 132.0, "accel": 10.8, "brake_dec": 24.0, "grip": 9.5,
 			"wheelbase_f": 1.56, "wheelbase_r": -1.52, "track_x": 0.96, "wheel_radius": 0.44,
 			"engine_pitch": 0.88, "horn_freq": 370.0,
-			"eye_offset": Vector3(0.44, 1.52, -0.02), "hood_offset": Vector3(0.0, 1.50, 1.05), "is_van": false,
+			"eye_offset": Vector3(0.42, 1.66, 0.24), "hood_offset": Vector3(0.0, 1.50, 1.05), "is_van": false,
 		},
 		{
 			"id": "rube70", "name": "تويوتا حبة وربع", "subtitle": "رشاقة أسطورية في منعطفات الضوج",
@@ -28,7 +28,7 @@ static func get_specs() -> Array[Dictionary]:
 			"max_speed_kmh": 138.0, "accel": 12.2, "brake_dec": 26.0, "grip": 10.5,
 			"wheelbase_f": 1.28, "wheelbase_r": -1.26, "track_x": 0.94, "wheel_radius": 0.43,
 			"engine_pitch": 1.02, "horn_freq": 420.0,
-			"eye_offset": Vector3(0.44, 1.52, -0.02), "hood_offset": Vector3(0.0, 1.48, 0.88), "is_van": false,
+			"eye_offset": Vector3(0.42, 1.66, 0.24), "hood_offset": Vector3(0.0, 1.48, 0.88), "is_van": false,
 		},
 		{
 			"id": "salon_gxr", "name": "لاندكروزر صالون GXR", "subtitle": "فخامة وثبات عالي • محرك V8 ناعم",
@@ -37,7 +37,7 @@ static func get_specs() -> Array[Dictionary]:
 			"max_speed_kmh": 156.0, "accel": 13.0, "brake_dec": 27.0, "grip": 11.0,
 			"wheelbase_f": 1.50, "wheelbase_r": -1.48, "track_x": 1.00, "wheel_radius": 0.43,
 			"engine_pitch": 0.80, "horn_freq": 400.0,
-			"eye_offset": Vector3(0.44, 1.52, -0.02), "hood_offset": Vector3(0.0, 1.54, 1.00), "is_van": false,
+			"eye_offset": Vector3(0.42, 1.66, 0.24), "hood_offset": Vector3(0.0, 1.54, 1.00), "is_van": false,
 		},
 		{
 			"id": "hilux4x4", "name": "تويوتا هايلوكس دبل", "subtitle": "سريعة وعملية • نجمة طرق اليمن",
@@ -46,7 +46,7 @@ static func get_specs() -> Array[Dictionary]:
 			"max_speed_kmh": 144.0, "accel": 11.8, "brake_dec": 26.0, "grip": 10.2,
 			"wheelbase_f": 1.52, "wheelbase_r": -1.50, "track_x": 0.94, "wheel_radius": 0.41,
 			"engine_pitch": 1.08, "horn_freq": 445.0,
-			"eye_offset": Vector3(0.44, 1.52, -0.02), "hood_offset": Vector3(0.0, 1.44, 0.98), "is_van": false,
+			"eye_offset": Vector3(0.42, 1.66, 0.24), "hood_offset": Vector3(0.0, 1.44, 0.98), "is_van": false,
 		},
 		{
 			"id": "hiace_bus", "name": "باص هايس (الفرزة)", "subtitle": "خط إب - بعدان • رؤية بانورامية",
@@ -55,7 +55,7 @@ static func get_specs() -> Array[Dictionary]:
 			"max_speed_kmh": 122.0, "accel": 9.8, "brake_dec": 22.0, "grip": 9.2,
 			"wheelbase_f": 1.44, "wheelbase_r": -1.44, "track_x": 0.92, "wheel_radius": 0.39,
 			"engine_pitch": 0.92, "horn_freq": 345.0,
-			"eye_offset": Vector3(0.44, 1.60, 0.78), "hood_offset": Vector3(0.0, 1.62, 2.02), "is_van": true,
+			"eye_offset": Vector3(0.42, 1.72, 1.05), "hood_offset": Vector3(0.0, 1.62, 2.02), "is_van": true,
 		},
 		{
 			"id": "corolla", "name": "تويوتا كورولا", "subtitle": "خفيفة وسلسة • قيادة هادئة وممتعة",
@@ -64,7 +64,7 @@ static func get_specs() -> Array[Dictionary]:
 			"max_speed_kmh": 160.0, "accel": 12.6, "brake_dec": 28.0, "grip": 11.4,
 			"wheelbase_f": 1.34, "wheelbase_r": -1.34, "track_x": 0.88, "wheel_radius": 0.36,
 			"engine_pitch": 1.16, "horn_freq": 460.0,
-			"eye_offset": Vector3(0.44, 1.50, -0.02), "hood_offset": Vector3(0.0, 1.24, 0.92), "is_van": false,
+			"eye_offset": Vector3(0.42, 1.56, 0.22), "hood_offset": Vector3(0.0, 1.24, 0.92), "is_van": false,
 		},
 	]
 
@@ -331,11 +331,11 @@ static func build_interior(root: Node3D, spec: Dictionary) -> Node3D:
 	for c in root.get_children():
 		c.queue_free()
 	var is_van := bool(spec.get("is_van", false))
-	var dash_z := 1.72 if is_van else 0.94
-	var dash_y := 1.24 if is_van else 1.16
+	var dash_z := 1.78 if is_van else 0.98
+	var dash_y := 1.18 if is_van else 1.08
 
-	var dash_mat := StandardMaterial3D.new(); dash_mat.albedo_color = Color(0.12, 0.11, 0.11); dash_mat.roughness = 0.78
-	var leather_mat := StandardMaterial3D.new(); leather_mat.albedo_color = Color(0.16, 0.15, 0.14); leather_mat.roughness = 0.52
+	var dash_mat := StandardMaterial3D.new(); dash_mat.albedo_color = Color(0.11, 0.11, 0.12); dash_mat.roughness = 0.78
+	var leather_mat := StandardMaterial3D.new(); leather_mat.albedo_color = Color(0.15, 0.14, 0.14); leather_mat.roughness = 0.50
 	var wood_mat := StandardMaterial3D.new(); wood_mat.albedo_color = Color(0.42, 0.21, 0.10); wood_mat.roughness = 0.24; wood_mat.clearcoat_enabled = true; wood_mat.clearcoat = 0.75
 	var chrome_mat := StandardMaterial3D.new(); chrome_mat.albedo_color = Color(0.88, 0.90, 0.92); chrome_mat.metallic = 0.94; chrome_mat.roughness = 0.14
 	var hood_mat := StandardMaterial3D.new(); hood_mat.albedo_color = (spec["paint"] as Color).darkened(0.06); hood_mat.metallic = 0.28; hood_mat.roughness = 0.24; hood_mat.clearcoat_enabled = true; hood_mat.clearcoat = 0.85
@@ -343,69 +343,72 @@ static func build_interior(root: Node3D, spec: Dictionary) -> Node3D:
 	var dial_glow := StandardMaterial3D.new(); dial_glow.albedo_color = Color(0.18, 0.88, 0.64); dial_glow.emission_enabled = true; dial_glow.emission = Color(0.24, 0.92, 0.68); dial_glow.emission_energy_multiplier = 1.6
 	var needle_glow := StandardMaterial3D.new(); needle_glow.albedo_color = Color(1.0, 0.32, 0.14); needle_glow.emission_enabled = true; needle_glow.emission = Color(1.0, 0.36, 0.14); needle_glow.emission_energy_multiplier = 2.0
 
-	# Visible painted front hood ("الكبوت") with sculpted creases + visible right-side snorkel!
+	# Sculpted slightly-sloped front hood ("الكبوت") clearly visible ahead without blocking road horizon
 	if not is_van:
-		_box(root, Vector3(1.74, 0.10, 1.38), Vector3(0.0, dash_y + 0.05, dash_z + 0.88), hood_mat)
-		_box(root, Vector3(0.84, 0.045, 1.26), Vector3(0.0, dash_y + 0.11, dash_z + 0.86), hood_mat) # Sculpted Shas hood bulge
-		# Windshield wipers resting at base of glass
-		_box(root, Vector3(0.56, 0.018, 0.022), Vector3(0.28, dash_y + 0.15, dash_z + 0.22), dash_mat)
-		_box(root, Vector3(0.54, 0.018, 0.022), Vector3(-0.34, dash_y + 0.15, dash_z + 0.22), dash_mat)
-		# Sleek exterior side mirrors + snorkel visible out right window
-		var m_xs: Array[float] = [-1.06, 1.06]
+		var hood_main := _box(root, Vector3(1.74, 0.09, 1.32), Vector3(0.0, dash_y + 0.08, dash_z + 0.84), hood_mat)
+		hood_main.rotation_degrees = Vector3(2.8, 0.0, 0.0)
+		var hood_bulge := _box(root, Vector3(0.80, 0.04, 1.18), Vector3(0.0, dash_y + 0.13, dash_z + 0.82), hood_mat)
+		hood_bulge.rotation_degrees = Vector3(2.8, 0.0, 0.0)
+		# Low-profile windshield wipers resting cleanly at glass base
+		_box(root, Vector3(0.54, 0.015, 0.018), Vector3(0.28, dash_y + 0.14, dash_z + 0.24), dash_mat)
+		_box(root, Vector3(0.52, 0.015, 0.018), Vector3(-0.34, dash_y + 0.14, dash_z + 0.24), dash_mat)
+		# Exterior side mirrors + Shas snorkel visible cleanly near right A-pillar
+		var m_xs: Array[float] = [-1.08, 1.08]
 		for sx in m_xs:
-			_box(root, Vector3(0.14, 0.09, 0.06), Vector3(sx, dash_y + 0.18, dash_z + 0.08), chrome_mat)
+			_box(root, Vector3(0.13, 0.085, 0.055), Vector3(sx, dash_y + 0.24, dash_z + 0.08), chrome_mat)
 		if str(spec.get("body_type", "")) == "shas":
-			var sn := _cyl(root, 0.044, 0.66, Vector3(-0.96, dash_y + 0.44, dash_z - 0.14), Vector3(-22, 0, 0), dash_mat)
+			var sn := _cyl(root, 0.040, 0.72, Vector3(-1.02, dash_y + 0.56, dash_z - 0.12), Vector3(-22, 0, 0), dash_mat)
 			sn.name = "CockpitSnorkel"
 
-	# Main sculpted dashboard + closed lower footwell panel + Land Cruiser mahogany wood strip + AC vents
-	_box(root, Vector3(1.78, 0.24, 0.56), Vector3(0.0, dash_y, dash_z), dash_mat)
-	_box(root, Vector3(1.82, 0.58, 0.42), Vector3(0.0, dash_y - 0.36, dash_z - 0.06), dash_mat)
-	_box(root, Vector3(1.68, 0.048, 0.05), Vector3(0.0, dash_y + 0.06, dash_z - 0.27), wood_mat)
-	_box(root, Vector3(0.32, 0.14, 0.04), Vector3(0.0, dash_y + 0.01, dash_z - 0.28), cluster_bg) # Center multimedia screen
+	# Sleek low-profile dashboard + mahogany trim strip + center screen
+	_box(root, Vector3(1.86, 0.22, 0.54), Vector3(0.0, dash_y, dash_z), dash_mat)
+	_box(root, Vector3(1.88, 0.54, 0.40), Vector3(0.0, dash_y - 0.34, dash_z - 0.06), dash_mat)
+	_box(root, Vector3(1.74, 0.042, 0.045), Vector3(0.0, dash_y + 0.05, dash_z - 0.26), wood_mat)
+	_box(root, Vector3(0.30, 0.12, 0.036), Vector3(0.0, dash_y + 0.01, dash_z - 0.27), cluster_bg)
 	var v_xs: Array[float] = [-0.24, 0.12]
 	for vx in v_xs:
-		_box(root, Vector3(0.09, 0.07, 0.04), Vector3(vx, dash_y + 0.08, dash_z - 0.275), cluster_bg)
+		_box(root, Vector3(0.085, 0.06, 0.036), Vector3(vx, dash_y + 0.075, dash_z - 0.265), cluster_bg)
 
-	# Hooded Instrument Cluster directly behind steering wheel (twin glowing speedometer + RPM dials!)
-	_box(root, Vector3(0.46, 0.16, 0.14), Vector3(0.44, dash_y + 0.15, dash_z - 0.14), dash_mat)
-	_box(root, Vector3(0.40, 0.12, 0.03), Vector3(0.44, dash_y + 0.14, dash_z - 0.20), cluster_bg)
-	var d_xs: Array[float] = [0.34, 0.54]
+	# Compact Hooded Instrument Cluster behind steering wheel (visible right through upper wheel arc!)
+	var drv_x := 0.42
+	_box(root, Vector3(0.40, 0.13, 0.12), Vector3(drv_x, dash_y + 0.14, dash_z - 0.10), dash_mat)
+	_box(root, Vector3(0.34, 0.10, 0.025), Vector3(drv_x, dash_y + 0.135, dash_z - 0.155), cluster_bg)
+	var d_xs: Array[float] = [drv_x - 0.085, drv_x + 0.085]
 	for dx in d_xs:
 		var ring_d := MeshInstance3D.new()
-		var td := TorusMesh.new(); td.inner_radius = 0.036; td.outer_radius = 0.046; td.rings = 18; td.ring_segments = 8; td.material = dial_glow
-		ring_d.mesh = td; ring_d.position = Vector3(dx, dash_y + 0.14, dash_z - 0.215); ring_d.rotation_degrees = Vector3(90, 0, 0)
+		var td := TorusMesh.new(); td.inner_radius = 0.030; td.outer_radius = 0.038; td.rings = 18; td.ring_segments = 8; td.material = dial_glow
+		ring_d.mesh = td; ring_d.position = Vector3(dx, dash_y + 0.135, dash_z - 0.168); ring_d.rotation_degrees = Vector3(90, 0, 0)
 		root.add_child(ring_d)
-		_box(root, Vector3(0.008, 0.036, 0.01), Vector3(dx, dash_y + 0.15, dash_z - 0.22), needle_glow)
+		_box(root, Vector3(0.007, 0.028, 0.008), Vector3(dx, dash_y + 0.142, dash_z - 0.172), needle_glow)
 
-	# Slim wide A-pillars & high roof header (>82% unobstructed scenic windshield!)
-	var a_xs: Array[float] = [-0.88, 0.88]
+	# Ultra-slim wide A-pillars pushed to outer edges + high roof header -> >82% UNOBSTRUCTED SCENIC VIEW!
+	var a_xs: Array[float] = [-0.96, 0.96]
 	for sx in a_xs:
-		var p := _box(root, Vector3(0.042, 0.72, 0.048), Vector3(sx, dash_y + 0.44, dash_z - 0.16), dash_mat)
-		p.rotation_degrees = Vector3(-22.0, 0.0, 0.0)
-	_box(root, Vector3(1.82, 0.045, 0.08), Vector3(0.0, dash_y + 0.76, dash_z - 0.30), dash_mat)
-	# Sleek realistic thin rearview mirror tucked high near roof (never blocks road!)
-	_box(root, Vector3(0.02, 0.08, 0.02), Vector3(0.0, dash_y + 0.71, dash_z - 0.24), dash_mat)
-	_box(root, Vector3(0.20, 0.048, 0.022), Vector3(0.0, dash_y + 0.66, dash_z - 0.24), dash_mat)
+		var p := _box(root, Vector3(0.032, 0.88, 0.042), Vector3(sx, dash_y + 0.56, dash_z - 0.16), dash_mat)
+		p.rotation_degrees = Vector3(-20.0, 0.0, 0.0)
+	_box(root, Vector3(1.98, 0.040, 0.08), Vector3(0.0, dash_y + 0.96, dash_z - 0.24), dash_mat)
+	# Compact rearview mirror tucked high against roof header (never blocks mountains or road!)
+	_box(root, Vector3(0.016, 0.06, 0.016), Vector3(0.0, dash_y + 0.92, dash_z - 0.20), dash_mat)
+	_box(root, Vector3(0.16, 0.038, 0.020), Vector3(0.0, dash_y + 0.88, dash_z - 0.20), dash_mat)
 
-	# Clearly Visible Rotating 3D Leather Land Cruiser Steering Wheel with brushed metallic spoke trim
+	# Realistic Compact 3D Leather Steering Wheel tucked neatly in the bottom ~19% of driver view!
 	var pivot := Node3D.new()
-	pivot.position = Vector3(0.44, dash_y + 0.16, dash_z - 0.38)
-	pivot.rotation_degrees = Vector3(22.0, 0.0, 0.0)
+	pivot.position = Vector3(drv_x, dash_y + 0.23, dash_z - 0.26)
+	pivot.rotation_degrees = Vector3(18.0, 0.0, 0.0)
 	root.add_child(pivot)
 
 	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new(); torus.inner_radius = 0.165; torus.outer_radius = 0.195; torus.rings = 30; torus.ring_segments = 14; torus.material = leather_mat
+	var torus := TorusMesh.new(); torus.inner_radius = 0.116; torus.outer_radius = 0.138; torus.rings = 28; torus.ring_segments = 12; torus.material = leather_mat
 	ring.mesh = torus; ring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	pivot.add_child(ring)
 
-	# 3 ergonomic spokes with brushed silver accent + chrome hub emblem
-	_box(pivot, Vector3(0.32, 0.032, 0.024), Vector3(0.0, -0.015, 0.0), leather_mat)
-	_box(pivot, Vector3(0.24, 0.014, 0.027), Vector3(0.0, -0.015, 0.0), chrome_mat)
-	_box(pivot, Vector3(0.040, 0.15, 0.024), Vector3(0.0, -0.095, 0.0), leather_mat)
-	_box(pivot, Vector3(0.018, 0.10, 0.027), Vector3(0.0, -0.095, 0.0), chrome_mat)
-	_cyl(pivot, 0.062, 0.040, Vector3(0.0, 0.0, 0.0), Vector3(90.0, 0.0, 0.0), leather_mat)
-	_cyl(pivot, 0.024, 0.046, Vector3(0.0, 0.0, -0.005), Vector3(90.0, 0.0, 0.0), chrome_mat)
+	# 3 ergonomic spokes + brushed silver trim + center chrome emblem
+	_box(pivot, Vector3(0.23, 0.024, 0.020), Vector3(0.0, -0.010, 0.0), leather_mat)
+	_box(pivot, Vector3(0.17, 0.010, 0.022), Vector3(0.0, -0.010, 0.0), chrome_mat)
+	_box(pivot, Vector3(0.030, 0.11, 0.020), Vector3(0.0, -0.068, 0.0), leather_mat)
+	_box(pivot, Vector3(0.014, 0.075, 0.022), Vector3(0.0, -0.068, 0.0), chrome_mat)
+	_cyl(pivot, 0.044, 0.032, Vector3(0.0, 0.0, 0.0), Vector3(90.0, 0.0, 0.0), leather_mat)
+	_cyl(pivot, 0.017, 0.036, Vector3(0.0, 0.0, -0.004), Vector3(90.0, 0.0, 0.0), chrome_mat)
 	return pivot
 
 static func _box(parent: Node3D, sz: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:

@@ -55,7 +55,7 @@ func _ready() -> void:
 	_connect_hud_signals()
 
 	_boot_ms = Time.get_ticks_msec() - _t0
-	print("[YEMEN DRIVE v5] World ready in %d ms | Chunks: %d | Active: %d" % [
+	print("[YEMEN DRIVE v7] Core Physics ready in %d ms | Chunks: %d | Active: %d" % [
 		_boot_ms,
 		world.polygon_city.total_chunk_count if world.polygon_city else 0,
 		world.polygon_city.active_chunk_count if world.polygon_city else 0,
@@ -89,7 +89,7 @@ func _run_capture_shots() -> void:
 		# Force 400m spatial chunks around this checkpoint visible immediately!
 		world.update_atmosphere(0.1, cruiser.global_position)
 		if is_cockpit:
-			cruiser.camera.fov = 72.0
+			cruiser.camera.fov = 74.0
 
 		var alt_m := world.base_altitude_m + cruiser.global_position.y
 		var rem_km := world.get_remaining_distance_km(lm_idx)
@@ -111,6 +111,10 @@ func _run_capture_shots() -> void:
 	get_tree().quit(0)
 
 func _connect_hud_signals() -> void:
+	cruiser.impact_occurred.connect(func(strength: float):
+		if audio_mgr:
+			audio_mgr.play_impact(strength)
+	)
 	hud.camera_cycled.connect(func():
 		hud.set_camera_label(cruiser.cycle_camera())
 	)
@@ -138,6 +142,10 @@ func _connect_hud_signals() -> void:
 	)
 	hud.sfx_toggled.connect(func():
 		hud.set_sfx_state(audio_mgr.toggle_sfx())
+	)
+	hud.haptics_toggled.connect(func():
+		cruiser.haptics_enabled = not cruiser.haptics_enabled
+		hud.set_haptics_state(cruiser.haptics_enabled)
 	)
 	hud.reset_requested.connect(func():
 		cruiser.reset_to_nearest_road(world)

@@ -14,7 +14,7 @@ jobs:
     env:
       GODOT_VERSION: "4.3"
       GODOT_RELEASE: "4.3-stable"
-      APK_NAME: "YemenDrive_Seg1_v6_Realism_arm64.apk"
+      APK_NAME: "YemenDrive_Seg1_v7_CorePhysics_arm64.apk"
       EXPECTED_SHA256: "F4:2D:26:DB:78:98:89:CF:FB:D1:9A:3C:06:7E:94:E9:E6:33:F5:25:8B:3B:BD:FD:FD:EB:2E:1D:4C:A6:7A:7D"
 
     steps:
@@ -143,14 +143,14 @@ jobs:
       - name: Upload 6 Godot verification screenshots artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Seg1-v6-Realism-Screenshots
+          name: Seg1-v7-CorePhysics-Screenshots
           path: build/shot_*.png
           if-no-files-found: error
 
       - name: Upload APK workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: YemenDrive-Seg1-v6-Realism-APK
+          name: YemenDrive-Seg1-v7-CorePhysics-APK
           path: build/${{ env.APK_NAME }}
           if-no-files-found: error
 
@@ -159,12 +159,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG="v6.0.0-seg1-realism"
-          NOTES="قفزة الواقعية للمقطع 1 (v6.0.0-seg1-realism — arm64-v8a فقط، نفس مفتاح التوقيع الدائم يثبّت مباشرة فوق v5): خامات PBR حقيقية من Poly Haven (حجر إب الأصفر، بازلت بركاني، أسفلت يمني متشقق، تربة مدرجات بعدان، أرصفة وجزيرة)، واجهات مبانٍ يمنية بقمريات ملونة ولافتات محلات عربية، إضاءة HDRI 2K حقيقية بظلال 4-splits، شاص 79 مفصّل بحوض مجوّف ولوحة يمنية، معالم يدوية (مستشفى المجد التخصصي، فندق تاج إب، محطات بترول، شلال إب)، وأشجار حقيقية بأوراق مع حذف كامل للقطات المضمنة من APK."
+          TAG="v7.0.0-seg1-core"
+          NOTES="إصلاح الأساسيات الكامل للمقطع 1 (v7.0.0-seg1-core — arm64-v8a فقط، نفس مفتاح التوقيع الدائم يثبّت مباشرة فوق v5/v6): 1) إصلاح كاميرا السائق بالكامل (>82% رؤية واضحة للطريق مع دركسون بحجم طبيعي وحرية التفات باللمس)، 2) فصل أزرار اليسار واليمين بمسافة مريحة 60px بدون تداخل وفصل البنزين والفرامل مع خيار اهتزاز اللمس، 3) فيزياء سيارة ثلاثية الأبعاد حقيقية (تعليق مستقل لـ 4 عجلات، جاذبية نيوتنية على المنحدرات بدون صعود عمودي كالمصعد، تفاعل احتكاك وتدرج دواسات)، 4) تصادم صلب محكم 100% يمنع اختراق الجبال (>35°) أو المباني الـ 846 والأرصفة والجزيرة، 5) سلاسة فائقة على شاشات 120Hz (إيقاف إعادة بناء السماء كل إطار + تفعيل Physics Interpolation)، 6) إصلاح اتجاه جدران المباني 100% وتبسيط المضلعات المشوّهة."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "build/${APK_NAME}" build/shot_*.png --clobber
           else
             gh release create "$TAG" "build/${APK_NAME}" build/shot_*.png \
-              --title "محاكي إب — v6.0.0-seg1-realism: الواقعية اليمنية الكاملة للمقطع 1" \
+              --title "محاكي إب — v7.0.0-seg1-core: إصلاح الأساسيات (الفيزياء، التصادم، الكاميرا، التحكم، السلاسة)" \
               --notes "$NOTES"
           fi

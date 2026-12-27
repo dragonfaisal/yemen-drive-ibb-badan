@@ -25,6 +25,8 @@ var _engine_pitch_mult: float = 0.90
 var _horn_base_freq: float = 380.0
 var _horn_active: bool = false
 var _horn_env: float = 0.0
+var _impact_env: float = 0.0
+var _impact_phase: float = 0.0
 
 func _ready() -> void:
 	_setup_master_limiter()
@@ -87,6 +89,11 @@ func set_vehicle_profile(engine_pitch: float, horn_freq: float) -> void:
 
 func set_horn_active(active: bool) -> void:
 	_horn_active = active
+
+func play_impact(strength: float) -> void:
+	if not sfx_enabled:
+		return
+	_impact_env = maxf(_impact_env, clampf(strength, 0.2, 1.0))
 
 func toggle_music() -> bool:
 	music_enabled = not music_enabled
@@ -154,5 +161,12 @@ func _fill_engine_and_horn_buffer() -> void:
 			_horn_p2 = fmod(_horn_p2 + horn_f2 / mix_rate, 1.0)
 			horn = (sin(_horn_p1 * TAU) * 0.55 + sin(_horn_p2 * TAU) * 0.45) * 0.34 * _horn_env
 
-		var sample := clampf(eng + horn, -0.75, 0.75)
+		var thud := 0.0
+		if _impact_env > 0.004:
+			var imp_f := lerpf(42.0, 88.0, _impact_env)
+			_impact_phase = fmod(_impact_phase + imp_f / mix_rate, 1.0)
+			thud = sin(_impact_phase * TAU) * _impact_env * 0.48
+			_impact_env *= 0.9991
+
+		var sample := clampf(eng + horn + thud, -0.78, 0.78)
 		_engine_playback.push_frame(Vector2(sample, sample))

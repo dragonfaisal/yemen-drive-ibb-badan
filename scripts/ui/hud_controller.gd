@@ -15,6 +15,7 @@ signal low_range_toggled()
 signal headlights_toggled()
 signal music_toggled()
 signal sfx_toggled()
+signal haptics_toggled()
 signal reset_requested()
 signal vehicle_selected(idx: int)
 signal landmark_selected(lm_id: String)
@@ -68,6 +69,7 @@ var _time_btn: Button
 var _lights_btn: Button
 var _music_btn: Button
 var _sfx_btn: Button
+var _haptics_btn: Button
 var _zen_restore_btn: Button
 
 var _steer_pad: Panel
@@ -300,18 +302,18 @@ func _build_ui() -> void:
 	_steer_thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_steer_pad.add_child(_steer_thumb)
 
-	# Default Press-Button Steering (◀ ▶) — ergonomic, crisp, responsive!
-	_btn_left_panel = _make_touch_pad("◀", Vector2(24, -148), Vector2(158, -28), Color(0.06, 0.10, 0.15, 0.76), false, 34)
-	_btn_right_panel = _make_touch_pad("▶", Vector2(174, -148), Vector2(308, -28), Color(0.06, 0.10, 0.15, 0.76), false, 34)
+	# Default Press-Button Steering (◀ ▶) — wide 60px thumb gap so Left/Right NEVER feel stuck or overlap!
+	_btn_left_panel = _make_touch_pad("◀", Vector2(24, -148), Vector2(148, -30), Color(0.06, 0.10, 0.15, 0.78), false, 34)
+	_btn_right_panel = _make_touch_pad("▶", Vector2(208, -148), Vector2(332, -30), Color(0.06, 0.10, 0.15, 0.78), false, 34)
 	_btn_left_panel.visible = true
 	_btn_right_panel.visible = true
 
-	# 4. Bottom-Right Clean Zero-Overlap Driving Strip + Pedals
-	# Upper auxiliary strip (well above pedals with clean 22px gap!)
+	# 4. Bottom-Right Clean Zero-Overlap Driving Strip + Pedals (wide 34px Brake/Gas gap!)
+	# Upper auxiliary strip (well above pedals with clean 24px gap!)
 	_cruise_btn = Button.new()
 	_cruise_btn.text = "مثبت"
 	_cruise_btn.anchor_left = 1.0; _cruise_btn.anchor_right = 1.0; _cruise_btn.anchor_top = 1.0; _cruise_btn.anchor_bottom = 1.0
-	_cruise_btn.offset_left = -296; _cruise_btn.offset_right = -216; _cruise_btn.offset_top = -244; _cruise_btn.offset_bottom = -196
+	_cruise_btn.offset_left = -326; _cruise_btn.offset_right = -244; _cruise_btn.offset_top = -238; _cruise_btn.offset_bottom = -190
 	_style_btn(_cruise_btn, Color(0.06, 0.10, 0.15, 0.76), 15)
 	_cruise_btn.pressed.connect(func(): emit_signal("cruise_toggled"))
 	_hud_root.add_child(_cruise_btn)
@@ -319,17 +321,17 @@ func _build_ui() -> void:
 	_low4l_btn = Button.new()
 	_low4l_btn.text = "4L"
 	_low4l_btn.anchor_left = 1.0; _low4l_btn.anchor_right = 1.0; _low4l_btn.anchor_top = 1.0; _low4l_btn.anchor_bottom = 1.0
-	_low4l_btn.offset_left = -206; _low4l_btn.offset_right = -148; _low4l_btn.offset_top = -244; _low4l_btn.offset_bottom = -196
+	_low4l_btn.offset_left = -232; _low4l_btn.offset_right = -170; _low4l_btn.offset_top = -238; _low4l_btn.offset_bottom = -190
 	_style_btn(_low4l_btn, Color(0.06, 0.10, 0.15, 0.76), 16)
 	_low4l_btn.pressed.connect(func(): emit_signal("low_range_toggled"))
 	_hud_root.add_child(_low4l_btn)
 
-	_horn_panel = _make_touch_pad("بوري", Vector2(-138, -244), Vector2(-82, -196), Color(0.32, 0.24, 0.08, 0.78), true, 15)
-	_hb_panel = _make_touch_pad("جلنط", Vector2(-74, -244), Vector2(-20, -196), Color(0.46, 0.14, 0.14, 0.78), true, 15)
+	_horn_panel = _make_touch_pad("بوري", Vector2(-156, -238), Vector2(-94, -190), Color(0.32, 0.24, 0.08, 0.78), true, 15)
+	_hb_panel = _make_touch_pad("جلنط", Vector2(-84, -238), Vector2(-24, -190), Color(0.46, 0.14, 0.14, 0.78), true, 15)
 
-	# Large ergonomic Gas & Brake Pedals
-	_brake_panel = _make_touch_pad("فرامل\nR", Vector2(-296, -172), Vector2(-164, -28), Color(0.60, 0.14, 0.14, 0.74), true, 22)
-	_gas_panel = _make_touch_pad("بنزين\n▲", Vector2(-150, -172), Vector2(-20, -28), Color(0.10, 0.52, 0.28, 0.78), true, 22)
+	# Large ergonomic Gas & Brake Pedals with clear 34px separation
+	_brake_panel = _make_touch_pad("فرامل\nR", Vector2(-326, -166), Vector2(-190, -30), Color(0.60, 0.14, 0.14, 0.76), true, 22)
+	_gas_panel = _make_touch_pad("بنزين\n▲", Vector2(-156, -166), Vector2(-24, -30), Color(0.10, 0.52, 0.28, 0.80), true, 22)
 
 	# Subtle Zen Restore Button
 	_zen_restore_btn = Button.new()
@@ -344,7 +346,7 @@ func _build_ui() -> void:
 func _build_settings_drawer() -> void:
 	_drawer_panel = PanelContainer.new()
 	_drawer_panel.anchor_left = 1.0; _drawer_panel.anchor_right = 1.0
-	_drawer_panel.offset_left = -265; _drawer_panel.offset_right = -18; _drawer_panel.offset_top = 70; _drawer_panel.offset_bottom = 415
+	_drawer_panel.offset_left = -265; _drawer_panel.offset_right = -18; _drawer_panel.offset_top = 70; _drawer_panel.offset_bottom = 460
 	_drawer_panel.visible = false
 	_drawer_panel.add_theme_stylebox_override("panel", _make_glass(Color(0.05, 0.08, 0.12, 0.90), 16))
 	_hud_root.add_child(_drawer_panel)
@@ -382,6 +384,12 @@ func _build_settings_drawer() -> void:
 	_style_btn(_sfx_btn, Color(0.10, 0.28, 0.20, 0.85), 15)
 	_sfx_btn.pressed.connect(func(): emit_signal("sfx_toggled"))
 	dv.add_child(_sfx_btn)
+
+	_haptics_btn = Button.new()
+	_haptics_btn.text = "اهتزاز اللمس: تشغيل"
+	_style_btn(_haptics_btn, Color(0.10, 0.28, 0.20, 0.85), 15)
+	_haptics_btn.pressed.connect(func(): emit_signal("haptics_toggled"))
+	dv.add_child(_haptics_btn)
 
 	var reset_btn := Button.new()
 	reset_btn.text = "إعادة السيارة للطريق"
@@ -586,6 +594,9 @@ func set_music_state(on: bool) -> void:
 func set_sfx_state(on: bool) -> void:
 	if _sfx_btn: _sfx_btn.text = "الأصوات: تشغيل" if on else "الأصوات: إيقاف"
 
+func set_haptics_state(on: bool) -> void:
+	if _haptics_btn: _haptics_btn.text = "اهتزاز اللمس: تشغيل" if on else "اهتزاز اللمس: إيقاف"
+
 func update_telemetry(speed_kmh: float, gear: String, rpm_norm: float, altitude_m: float, zone_name: String, remain_km: float) -> void:
 	if _speed_lbl: _speed_lbl.text = "%d كم/س" % int(round(speed_kmh))
 	if _gear_lbl: _gear_lbl.text = gear
@@ -622,20 +633,20 @@ func _input(event: InputEvent) -> void:
 		var pos: Vector2 = event.position
 		if event.pressed:
 			if not zen_mode and not _is_modal_open():
-				if _gas_panel.get_global_rect().grow(10.0).has_point(pos):
+				if _gas_panel.get_global_rect().grow(4.0).has_point(pos):
 					_gas_finger = idx; _touch_gas = 1.0; _gas_panel.modulate = Color(1.25, 1.25, 1.25); return
-				if _brake_panel.get_global_rect().grow(10.0).has_point(pos):
+				if _brake_panel.get_global_rect().grow(4.0).has_point(pos):
 					_brake_finger = idx; _touch_brake = 1.0; _brake_panel.modulate = Color(1.25, 1.25, 1.25); return
-				if _hb_panel.get_global_rect().grow(6.0).has_point(pos):
+				if _hb_panel.get_global_rect().grow(4.0).has_point(pos):
 					_hb_finger = idx; _hb_panel.modulate = Color(1.3, 1.3, 1.3); return
-				if _horn_panel.get_global_rect().grow(6.0).has_point(pos):
+				if _horn_panel.get_global_rect().grow(4.0).has_point(pos):
 					_horn_finger = idx; _horn_panel.modulate = Color(1.3, 1.3, 1.3); return
-				if steer_mode == 0 and _steer_pad.get_global_rect().grow(14.0).has_point(pos):
+				if steer_mode == 0 and _steer_pad.get_global_rect().grow(10.0).has_point(pos):
 					_steer_finger = idx; _update_slider_from_x(pos.x); return
 				if steer_mode == 1:
-					if _btn_left_panel.get_global_rect().grow(10.0).has_point(pos):
+					if _btn_left_panel.get_global_rect().grow(4.0).has_point(pos):
 						_btn_left_finger = idx; _btn_left_panel.modulate = Color(1.3, 1.3, 1.3); return
-					if _btn_right_panel.get_global_rect().grow(10.0).has_point(pos):
+					if _btn_right_panel.get_global_rect().grow(4.0).has_point(pos):
 						_btn_right_finger = idx; _btn_right_panel.modulate = Color(1.3, 1.3, 1.3); return
 
 			if _orbit_finger == -1 and pos.y > 72.0 and not _is_modal_open():
@@ -679,10 +690,10 @@ func _process(delta: float) -> void:
 	if _btn_right_finger != -1 or kb_right > 0.5: btn_target += 1.0
 
 	if absf(btn_target) > 0.1:
-		_btn_steer_ramp = move_toward(_btn_steer_ramp, btn_target, delta * 2.8)
+		_btn_steer_ramp = move_toward(_btn_steer_ramp, btn_target, delta * 2.1)
 	else:
-		_btn_steer_ramp = move_toward(_btn_steer_ramp, 0.0, delta * 5.4)
-	var eased_btn := signf(_btn_steer_ramp) * (_btn_steer_ramp * _btn_steer_ramp)
+		_btn_steer_ramp = move_toward(_btn_steer_ramp, 0.0, delta * 5.6)
+	var eased_btn := signf(_btn_steer_ramp) * pow(absf(_btn_steer_ramp), 1.85)
 
 	if steer_mode == 2:
 		# Smooth Android landscape tilt steering via gravity/accelerometer

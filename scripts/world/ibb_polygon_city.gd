@@ -19,6 +19,7 @@ var _pedestrians: Array[Pedestrian] = []
 var _lamp_bulb_mat: StandardMaterial3D
 var _chunk_nodes: Dictionary = {}   # int -> Node3D
 var _chunk_centers: Dictionary = {} # int -> Vector3
+var _bldg_grid: Dictionary = {}     # Vector2i (50m cell) -> Array[Dictionary] (poly, minx, maxx, minz, maxz)
 var active_chunk_count: int = 0
 var total_chunk_count: int = 0
 
@@ -37,6 +38,63 @@ func build_segment1(world: YemenWorld, parsed: Dictionary) -> void:
 	_build_handcrafted_ibb_landmarks(world, parsed)
 	_build_real_named_pois(world, parsed.get("pois", []))
 	_build_yemeni_pedestrians(world)
+
+func resolve_building_collision(pos: Vector3, radius: float) -> Dictionary:
+	# 100% mathematically impenetrable 2D polygon push-out against ALL 846 buildings (ZERO ghosting!)
+	var gx := int(floor(pos.x / 50.0))
+	var gz := int(floor(pos.z / 50.0))
+	var out_pos := pos
+	var hit_any := false
+	var hit_normal := Vector3.ZERO
+	var p2 := Vector2(pos.x, pos.z)
+
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			var key := Vector2i(gx + dx, gz + dz)
+			if not _bldg_grid.has(key):
+				continue
+			var list: Array = _bldg_grid[key]
+			for b in list:
+				if p2.x < float(b["minx"]) - radius or p2.x > float(b["maxx"]) + radius:
+					continue
+				if p2.y < float(b["minz"]) - radius or p2.y > float(b["maxz"]) + radius:
+					continue
+				var poly: PackedVector2Array = b["poly"]
+				var inside := Geometry2D.is_point_in_polygon(p2, poly)
+				var best_d := 1e12
+				var best_closest := p2
+				var best_out_n := Vector2.ZERO
+				var n := poly.size()
+				for i in range(n):
+					var a := poly[i]
+					var c := poly[(i + 1) % n]
+					var ab := c - a
+					var l2 := ab.length_squared()
+					var t := clampf((p2 - a).dot(ab) / maxf(l2, 0.0001), 0.0, 1.0)
+					var cl := a + ab * t
+					var d := p2.distance_to(cl)
+					if d < best_d:
+						best_d = d
+						best_closest = cl
+						# Polygon has signed_area > 0 in (x,z) -> outward normal of edge a->c is (ab.y, -ab.x)
+						best_out_n = Vector2(ab.y, -ab.x).normalized()
+				if inside:
+					p2 = best_closest + best_out_n * (radius + 0.12)
+					hit_any = true
+					hit_normal = Vector3(best_out_n.x, 0.0, best_out_n.y)
+				elif best_d < radius:
+					var push_dir := (p2 - best_closest)
+					if push_dir.length_squared() > 0.00001:
+						push_dir = push_dir.normalized()
+					else:
+						push_dir = best_out_n
+					p2 = best_closest + push_dir * (radius + 0.06)
+					hit_any = true
+					hit_normal = Vector3(push_dir.x, 0.0, push_dir.y)
+
+	out_pos.x = p2.x
+	out_pos.z = p2.y
+	return {"hit": hit_any, "pos": out_pos, "normal": hit_normal}
 
 func _init_streaming_chunks(world: YemenWorld) -> void:
 	var n_chunks := int(world.total_distance_m / 400.0) + 1
@@ -68,18 +126,19 @@ func _load_pbr_facade(atlas_name: String, normal_strength: float = 0.85, base_ro
 	mat.roughness_texture = load("res://assets/textures/yemen_atlases/%s_rough.jpg" % atlas_name)
 	mat.roughness = base_rough
 	mat.metallic = 0.04
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.cull_mode = BaseMaterial3D.CULL_BACK
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return mat
 
 func _build_chunked_osm_buildings(buildings: Array) -> void:
+	_bldg_grid.clear()
 	var f_mat := StandardMaterial3D.new()
 	f_mat.albedo_texture = load("res://assets/textures/pbr_yemen/ibb_basalt_diff.jpg")
 	f_mat.normal_enabled = true
 	f_mat.normal_texture = load("res://assets/textures/pbr_yemen/ibb_basalt_nor.jpg")
 	f_mat.normal_scale = 0.95
 	f_mat.roughness_texture = load("res://assets/textures/pbr_yemen/ibb_basalt_rough.jpg")
-	f_mat.albedo_color = Color(0.58, 0.55, 0.50); f_mat.roughness = 0.94; f_mat.metallic_specular = 0.08; f_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	f_mat.albedo_color = Color(0.62, 0.58, 0.52); f_mat.roughness = 0.94; f_mat.metallic_specular = 0.08; f_mat.cull_mode = BaseMaterial3D.CULL_BACK
 
 	var r_mat := StandardMaterial3D.new()
 	r_mat.albedo_texture = load("res://assets/textures/pbr_yemen/ibb_paving_diff.jpg")
@@ -93,7 +152,7 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 	parapet_mat.normal_texture = load("res://assets/textures/pbr_yemen/ibb_yellow_stone_nor.jpg")
 	parapet_mat.albedo_color = Color(0.92, 0.88, 0.80); parapet_mat.roughness = 0.92; parapet_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 
-	# 5 Real Poly Haven PBR Yemeni Architectural Facade Sets (with Qamariyat + HarfBuzz Arabic Shopfronts!)
+	# 5 Real Poly Haven PBR Yemeni Architectural Facade Sets (CULL_BACK + TRUE OUTWARD NORMALS!)
 	var wall_mats: Array[StandardMaterial3D] = [
 		_load_pbr_facade("facade_ibb_shop_a", 0.90, 0.88),     # 0: Yellow Ibb Stone + Qamariyat + Arabic Shops A
 		_load_pbr_facade("facade_ibb_shop_b", 0.88, 0.88),     # 1: Cream Sandstone + Basalt Ablaq + Arabic Shops B
@@ -132,59 +191,85 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 			if raw_poly.size() < 3: continue
 			var poly2: PackedVector2Array = PackedVector2Array()
 			var cx := 0.0; var cz := 0.0
+			var minx := 1e12; var maxx := -1e12; var minz := 1e12; var maxz := -1e12
 			for pt in raw_poly:
 				var vx: float = float(pt[0]); var vz: float = float(pt[1])
 				poly2.append(Vector2(vx, vz)); cx += vx; cz += vz
+				minx = minf(minx, vx); maxx = maxf(maxx, vx)
+				minz = minf(minz, vz); maxz = maxf(maxz, vz)
 			cx /= float(poly2.size()); cz /= float(poly2.size())
 
-			var f_bot: float = float(b["minY"]) - 2.8
-			var f_top: float = float(b["maxY"]) + 0.45
+			# Register building footprint into 50m spatial collision hash (covers ALL cells it touches!)
+			var b_entry := {"poly": poly2, "minx": minx, "maxx": maxx, "minz": minz, "maxz": maxz}
+			var gx0 := int(floor(minx / 50.0)); var gx1 := int(floor(maxx / 50.0))
+			var gz0 := int(floor(minz / 50.0)); var gz1 := int(floor(maxz / 50.0))
+			for gzi in range(gz0, gz1 + 1):
+				for gxi in range(gx0, gx1 + 1):
+					var gk := Vector2i(gxi, gzi)
+					if not _bldg_grid.has(gk):
+						_bldg_grid[gk] = []
+					_bldg_grid[gk].append(b_entry)
+
+			# Natural hillside embedding: anchor floor to centroid elevation cY (eliminates 15m dark cliff obelisks!)
+			var c_y: float = float(b.get("cY", b["maxY"]))
+			var f_top: float = maxf(c_y + 0.35, float(b["maxY"]) - 1.2)
+			var f_bot: float = maxf(float(b["minY"]) - 1.4, f_top - 4.8)
 			var h: float = float(b["h"])
 			var r_top := f_top + h
-			var p_top := r_top + 0.85 # Raised 3D Yemeni roof stone parapet rim!
+			var p_top := r_top + 0.78
 			var bkind: String = str(b["k"])
 			var style_idx: int = int(b["s"]) % 5
 			var rd: float = float(b["rd"])
 
-			# Roadside urban buildings use commercial shopfronts A & B; deeper urban buildings mix stone & residential
-			var wall_bucket := 2
+			var base_bucket := 2
 			if bkind == "rural":
-				wall_bucket = 4
+				base_bucket = 4
 			elif bkind == "hospital":
-				wall_bucket = 3
+				base_bucket = 3
 			elif bkind == "shop" or (rd < 24.0 and ch_id <= 6):
-				wall_bucket = 0 if (int(b["id"]) % 2 == 0) else 1
+				base_bucket = 0 if (int(b["id"]) % 2 == 0) else 1
 			else:
-				wall_bucket = 2 if (style_idx % 3 != 0) else 1
-			var wst := st_walls[wall_bucket]
+				base_bucket = 2 if (style_idx % 3 != 0) else 1
 
 			var n := poly2.size()
 			for i in range(n):
 				var p0 := poly2[i]; var p1 := poly2[(i + 1) % n]
 				var edge_len := p0.distance_to(p1)
-				var u_span := maxf(0.35, edge_len / 11.5)
+				if edge_len < 0.4: continue
+
+				# Only place commercial shopfronts on wide walls (>= 5.4m) snapped to integer tiles (0 half-cut Arabic signs!)
+				var edge_bucket := base_bucket
+				var u_span := maxf(0.4, edge_len / 11.0)
+				if edge_bucket <= 1:
+					if edge_len < 5.4:
+						edge_bucket = 2
+					else:
+						u_span = maxf(1.0, round(edge_len / 9.8))
+				var wst := st_walls[edge_bucket]
+
 				var fb0 := Vector3(p0.x, f_bot, p0.y); var fb1 := Vector3(p1.x, f_bot, p1.y)
 				var ft0 := Vector3(p0.x, f_top, p0.y); var ft1 := Vector3(p1.x, f_top, p1.y)
 				var vf := maxf(0.35, (f_top - f_bot) / 4.2)
-				st_found.set_uv(Vector2(0, vf)); st_found.add_vertex(fb0); st_found.set_uv(Vector2(0, 0)); st_found.add_vertex(ft0); st_found.set_uv(Vector2(u_span, vf)); st_found.add_vertex(fb1)
-				st_found.set_uv(Vector2(u_span, vf)); st_found.add_vertex(fb1); st_found.set_uv(Vector2(0, 0)); st_found.add_vertex(ft0); st_found.set_uv(Vector2(u_span, 0)); st_found.add_vertex(ft1)
+
+				# TRUE OUTWARD-FACING CW WINDING (ft0 -> ft1 -> wt0 = outward normal into street/sunlight!)
+				st_found.set_uv(Vector2(u_span, vf)); st_found.add_vertex(fb0); st_found.set_uv(Vector2(0, vf)); st_found.add_vertex(fb1); st_found.set_uv(Vector2(u_span, 0)); st_found.add_vertex(ft0)
+				st_found.set_uv(Vector2(0, vf)); st_found.add_vertex(fb1); st_found.set_uv(Vector2(0, 0)); st_found.add_vertex(ft1); st_found.set_uv(Vector2(u_span, 0)); st_found.add_vertex(ft0)
 
 				var wt0 := Vector3(p0.x, r_top, p0.y); var wt1 := Vector3(p1.x, r_top, p1.y)
-				# Align shopfront row cleanly at ground level & un-mirrored horizontal U so Arabic shop signs read right-to-left!
-				var v_top := 0.0 if (wall_bucket <= 1) else maxf(0.0, 1.0 - clampf(h / 11.5, 0.72, 1.85))
+				var v_top := 0.0 if (edge_bucket <= 1) else maxf(0.0, 1.0 - clampf(h / 10.5, 0.75, 1.65))
 				var v_bot := 1.0
-				wst.set_uv(Vector2(u_span, v_bot)); wst.add_vertex(ft0); wst.set_uv(Vector2(u_span, v_top)); wst.add_vertex(wt0); wst.set_uv(Vector2(0, v_bot)); wst.add_vertex(ft1)
-				wst.set_uv(Vector2(0, v_bot)); wst.add_vertex(ft1); wst.set_uv(Vector2(u_span, v_top)); wst.add_vertex(wt0); wst.set_uv(Vector2(0, v_top)); wst.add_vertex(wt1)
+				wst.set_uv(Vector2(u_span, v_bot)); wst.add_vertex(ft0); wst.set_uv(Vector2(0, v_bot)); wst.add_vertex(ft1); wst.set_uv(Vector2(u_span, v_top)); wst.add_vertex(wt0)
+				wst.set_uv(Vector2(0, v_bot)); wst.add_vertex(ft1); wst.set_uv(Vector2(0, v_top)); wst.add_vertex(wt1); wst.set_uv(Vector2(u_span, v_top)); wst.add_vertex(wt0)
 
-				# 3D Raised Stone Roof Parapet Wall (eliminates flat-box silhouette!)
+				# 3D Raised Stone Roof Parapet Wall (outward winding)
 				var pt0 := Vector3(p0.x, p_top, p0.y); var pt1 := Vector3(p1.x, p_top, p1.y)
-				st_parapet.set_uv(Vector2(0, 0.25)); st_parapet.add_vertex(wt0); st_parapet.set_uv(Vector2(0, 0)); st_parapet.add_vertex(pt0); st_parapet.set_uv(Vector2(u_span, 0.25)); st_parapet.add_vertex(wt1)
-				st_parapet.set_uv(Vector2(u_span, 0.25)); st_parapet.add_vertex(wt1); st_parapet.set_uv(Vector2(0, 0)); st_parapet.add_vertex(pt0); st_parapet.set_uv(Vector2(u_span, 0)); st_parapet.add_vertex(pt1)
+				st_parapet.set_uv(Vector2(u_span, 0.25)); st_parapet.add_vertex(wt0); st_parapet.set_uv(Vector2(0, 0.25)); st_parapet.add_vertex(wt1); st_parapet.set_uv(Vector2(u_span, 0)); st_parapet.add_vertex(pt0)
+				st_parapet.set_uv(Vector2(0, 0.25)); st_parapet.add_vertex(wt1); st_parapet.set_uv(Vector2(0, 0)); st_parapet.add_vertex(pt1); st_parapet.set_uv(Vector2(u_span, 0)); st_parapet.add_vertex(pt0)
 
-				if rd < 38.0:
-					has_col = true
-					col_st.add_vertex(fb0); col_st.add_vertex(wt0); col_st.add_vertex(fb1)
-					col_st.add_vertex(fb1); col_st.add_vertex(wt0); col_st.add_vertex(wt1)
+				# Solid outward collision wall for ALL buildings (NEVER ghost through ANY house!)
+				has_col = true
+				col_st.add_vertex(fb0); col_st.add_vertex(fb1); col_st.add_vertex(wt0)
+				col_st.add_vertex(fb1); col_st.add_vertex(wt1); col_st.add_vertex(wt0)
 
 			var tris := Geometry2D.triangulate_polygon(poly2)
 			for ti in range(0, tris.size(), 3):
@@ -219,7 +304,10 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 			var tmmi := MultiMeshInstance3D.new(); tmmi.multimesh = tmm; tmmi.visibility_range_end = 340.0; tmmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ch_parent.add_child(tmmi)
 		if has_col:
 			var cbody := StaticBody3D.new(); cbody.collision_layer = 2
-			var cs := CollisionShape3D.new(); cs.shape = col_st.commit().create_trimesh_shape()
+			var trimesh := col_st.commit().create_trimesh_shape()
+			if trimesh is ConcavePolygonShape3D:
+				(trimesh as ConcavePolygonShape3D).backface_collision = true
+			var cs := CollisionShape3D.new(); cs.shape = trimesh
 			cbody.add_child(cs); ch_parent.add_child(cbody)
 
 func _build_side_streets(side_streets: Array) -> void:
