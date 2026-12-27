@@ -14,13 +14,14 @@ jobs:
     env:
       GODOT_VERSION: "4.3"
       GODOT_RELEASE: "4.3-stable"
-      APK_NAME: "YemenDrive_Phase1_AlMuwassalat_AlMaydan.apk"
+      APK_NAME: "YemenDrive_Seg1_v5_arm64.apk"
+      EXPECTED_SHA256: "F4:2D:26:DB:78:98:89:CF:FB:D1:9A:3C:06:7E:94:E9:E6:33:F5:25:8B:3B:BD:FD:FD:EB:2E:1D:4C:A6:7A:7D"
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Phase 2 Gate — Automated Road Corridor Clearance Test
+      - name: Quality Gate — Automated 3-Gate Corridor Clearance & Grade Test
         run: |
           set -euo pipefail
           python3 tools/test_corridor_clearance.py
@@ -49,21 +50,25 @@ jobs:
           mv /tmp/templates_unpack/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
           rm -rf /tmp/godot.zip /tmp/godot_bin /tmp/templates.tpz /tmp/templates_unpack
 
-      - name: Configure Android SDK & debug signing keystore for Godot
+      - name: Configure Android SDK & PERMANENT signing keystore from GitHub Secret
+        env:
+          YEMEN_DRIVE_KEYSTORE_B64: ${{ secrets.YEMEN_DRIVE_KEYSTORE_B64 }}
         run: |
           set -euo pipefail
           SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "Using Android SDK: $SDK_DIR"
 
-          KEYSTORE="$HOME/.android/debug.keystore"
-          if [ ! -f "$KEYSTORE" ]; then
-            keytool -genkeypair -v \
-              -keystore "$KEYSTORE" \
-              -alias androiddebugkey \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass android -keypass android \
-              -dname "CN=YemenDrive,O=YemenDrive,C=YE"
+          if [ -z "${YEMEN_DRIVE_KEYSTORE_B64}" ]; then
+            echo "FATAL: Secret YEMEN_DRIVE_KEYSTORE_B64 is missing! Refusing to generate ephemeral keystore."
+            exit 1
           fi
+
+          KEYSTORE="$HOME/.android/yemen_drive_permanent.keystore"
+          echo "${YEMEN_DRIVE_KEYSTORE_B64}" | base64 -d > "$KEYSTORE"
+          test -s "$KEYSTORE"
+
+          keytool -list -v -keystore "$KEYSTORE" -storepass yemendrive2026 -alias yemendrivekey | grep -F "${EXPECTED_SHA256}"
+          echo "Permanent keystore SHA-256 verified before build!"
 
           cat > "$HOME/.config/godot/editor_settings-${GODOT_VERSION}.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
@@ -71,8 +76,8 @@ jobs:
           [resource]
           export/android/android_sdk_path = "${SDK_DIR}"
           export/android/debug_keystore = "${KEYSTORE}"
-          export/android/debug_keystore_user = "androiddebugkey"
-          export/android/debug_keystore_pass = "android"
+          export/android/debug_keystore_user = "yemendrivekey"
+          export/android/debug_keystore_pass = "yemendrive2026"
           export/android/java_sdk_path = "${JAVA_HOME}"
           EOF
 
@@ -86,31 +91,31 @@ jobs:
             exit 1
           fi
 
-      - name: Capture 4 real in-engine Godot screenshots (CP1..CP4)
+      - name: Capture 6 real in-engine Godot screenshots (Al-Majd Before/After + Cockpit)
         run: |
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 mesa-utils
           mkdir -p build
           LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" \
-            timeout 120 godot --rendering-driver opengl3 --windowed --resolution 1280x720 --path . -- --capture-shots \
+            timeout 150 godot --rendering-driver opengl3 --windowed --resolution 1280x720 --path . -- --capture-shots \
             2>&1 | tee /tmp/godot_capture.log
           ls -lh build/shot_*.png
           SHOT_COUNT=$(ls -1 build/shot_*.png | wc -l)
           echo "Captured ${SHOT_COUNT} real in-engine screenshots."
-          if [ "$SHOT_COUNT" -lt 4 ]; then
-            echo "Expected 4 checkpoint screenshots!"
+          if [ "$SHOT_COUNT" -lt 6 ]; then
+            echo "Expected 6 checkpoint+cockpit screenshots!"
             exit 1
           fi
 
-      - name: Upload 4 Godot checkpoint screenshots artifact
+      - name: Upload 6 Godot verification screenshots artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Phase1-Screenshots
+          name: Seg1-v5-Screenshots
           path: build/shot_*.png
           if-no-files-found: error
 
-      - name: Export signed Android APK
+      - name: Export permanently signed arm64-v8a Android APK & verify SHA-256 signature
         run: |
           set -euo pipefail
           mkdir -p build
@@ -126,24 +131,30 @@ jobs:
           unzip -t "build/${APK_NAME}" > /dev/null
           echo "APK ZIP integrity verified!"
 
+          echo "Verifying APK signing certificate SHA-256..."
+          CERT_OUT=$(keytool -printcert -jarfile "build/${APK_NAME}")
+          echo "$CERT_OUT"
+          echo "$CERT_OUT" | grep -F "${EXPECTED_SHA256}"
+          echo "APK PERMANENT SHA-256 SIGNATURE VERIFIED 100%!"
+
       - name: Upload APK workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: YemenDrive-Phase1-APK
+          name: YemenDrive-Seg1-v5-APK
           path: build/${{ env.APK_NAME }}
           if-no-files-found: error
 
-      - name: Publish APK & screenshots to GitHub Release
+      - name: Publish APK & 6 screenshots to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG="v4.0.0-phase1-pilot"
-          NOTES="المرحلة 1–4 التجريبية (المقطع 1: **مثلث المواصلات ← جولة المجد ← طلعة بعدان والنقيل ← الميدان** بطول **8.91 كم**): **798 مبنى بمضلعات OpenStreetMap الحقيقية** (0 تداخلات على الطريق باختبار آلي)، قواعد حجرية لكل مبنى، **85 شارعاً فرعياً حقيقياً**، **23 معلماً بأسمائهم الحقيقية**، تضاريس مسطّحة عالية الدقة (251×251 Zoom-13 DEM)، وإسناد OpenStreetMap ODbL مرئي داخل اللعبة."
+          TAG="v5.0.0-seg1-almajd-4way"
+          NOTES="تحديث المقطع 1 المدقّق (v5.0.0-seg1 — arm64-v8a فقط) بمفتاح التوقيع الدائم الثابت (SHA-256: F4:2D:26:DB:...4C:A6:7A:7D): طريق مزدوج بفاصل وسطي بعروض مقاسة من OSM، تقاطع المجد الرباعي الحقيقي بدون دوّار مخترع، انحدارات مسطّحة بـ 0 مخالفات و0 تداخلات مبانٍ و0 نتوءات أرضية، بث مكاني بـ 23 قطعة 400م، قمرة داخلية محدثة للشاص 79، ومراقب أداء حي داخل القائمة."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "build/${APK_NAME}" build/shot_*.png --clobber
           else
             gh release create "$TAG" "build/${APK_NAME}" build/shot_*.png \
-              --title "محاكي إب — المرحلة 1: مثلث المواصلات ← جولة المجد ← طلعة بعدان ← الميدان" \
+              --title "محاكي إب — v5.0.0-seg1: تقاطع المجد الرباعي وصقل المقطع 1" \
               --notes "$NOTES"
           fi

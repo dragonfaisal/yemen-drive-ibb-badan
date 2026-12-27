@@ -11,9 +11,11 @@ var audio_mgr: YemenAudio
 var hud: HudController
 
 var _hud_timer: float = 0.0
+var _boot_ms: int = 0
 
 func _ready() -> void:
-	# 1. Build the 38.42 km real GIS world + real OSM Ibb city street (Al-Majd -> Al-Dawj -> Dalal)
+	var _t0 := Time.get_ticks_msec()
+	# 1. Build the 8.91 km real GIS world + real OSM Ibb city street (مثلث المواصلات ← تقاطع المجد ← طلعة بعدان ← الميدان)
 	world = YemenWorld.new()
 	world.name = "YemenWorld"
 	add_child(world)
@@ -25,6 +27,7 @@ func _ready() -> void:
 	add_child(cruiser)
 	var start_idx := world.get_landmark_index("cp1_almuwassalat")
 	cruiser.place_on_road(world, start_idx)
+	world.update_atmosphere(0.05, cruiser.global_position)
 
 	# 3. Spawn Yemeni AI traffic vehicles along the 8.91 km highway
 	traffic = TrafficManager.new()
@@ -51,37 +54,60 @@ func _ready() -> void:
 	hud.set_car_title(str(cruiser.current_spec["name"]))
 	_connect_hud_signals()
 
+	_boot_ms = Time.get_ticks_msec() - _t0
+	print("[YEMEN DRIVE v5] World ready in %d ms | Chunks: %d | Active: %d" % [
+		_boot_ms,
+		world.polygon_city.total_chunk_count if world.polygon_city else 0,
+		world.polygon_city.active_chunk_count if world.polygon_city else 0,
+	])
+
 	if is_capture:
 		_run_capture_shots()
 
 func _run_capture_shots() -> void:
-	print("[CAPTURE] Starting automated 4-checkpoint Godot screenshot capture...")
+	print("[CAPTURE] Starting automated 6-shot Godot verification capture (Al-Majd Before/After + Cockpit)...")
 	var out_dir := ProjectSettings.globalize_path("res://build")
 	DirAccess.make_dir_recursive_absolute(out_dir)
 
-	for i in range(world.landmarks.size()):
-		var lm: Dictionary = world.landmarks[i]
-		var lm_id: String = str(lm.get("id", "cp%d" % (i + 1)))
-		var lm_idx: int = clampi(int(lm.get("index", 3)), 2, world.road_points.size() - 4)
+	var capture_plan: Array[Dictionary] = [
+		{"file": "shot_1_cp1_almuwassalat.png", "id": "cp1_almuwassalat", "cockpit": false},
+		{"file": "shot_2_cp2_before_almajd.png", "id": "cp2_before_almajd", "cockpit": false},
+		{"file": "shot_3_cp3_after_almajd.png", "id": "cp3_after_almajd", "cockpit": false},
+		{"file": "shot_4_cp4_waterfall_naqil.png", "id": "cp4_waterfall_naqil", "cockpit": false},
+		{"file": "shot_5_cp6_almaydan.png", "id": "cp6_almaydan", "cockpit": false},
+		{"file": "shot_6_cockpit_shas79.png", "id": "cp2_before_almajd", "cockpit": true},
+	]
+
+	for item in capture_plan:
+		var lm_id: String = str(item["id"])
+		var lm_idx: int = clampi(world.get_landmark_index(lm_id), 2, world.road_points.size() - 4)
+		var is_cockpit: bool = bool(item["cockpit"])
+		cruiser.camera_mode = YemenCruiser.CameraMode.COCKPIT if is_cockpit else YemenCruiser.CameraMode.CHASE
+		cruiser._apply_camera_visibility()
 		cruiser.place_on_road(world, lm_idx)
 		cruiser.speed_kmh = 0.0
+		# Force 400m spatial chunks around this checkpoint visible immediately!
+		world.update_atmosphere(0.1, cruiser.global_position)
+		if is_cockpit:
+			cruiser.camera.fov = 72.0
+
 		var alt_m := world.base_altitude_m + cruiser.global_position.y
 		var rem_km := world.get_remaining_distance_km(lm_idx)
 		var zone := world.get_current_zone_name(lm_idx)
 		hud.update_telemetry(0.0, "D1", 0.15, alt_m, zone, rem_km)
 		hud.minimap.update_player(cruiser.global_position, cruiser.global_transform.basis.z)
 
-		# Let renderer & shadows settle cleanly across 6 frames
-		for _f in range(6):
+		# Let renderer, chunks & shadows settle cleanly across 8 frames
+		for _f in range(8):
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 
 		var img := get_viewport().get_texture().get_image()
-		var fname := "%s/shot_%d_%s.png" % [out_dir, i + 1, lm_id]
+		var fname := "%s/%s" % [out_dir, str(item["file"])]
 		var err := img.save_png(fname)
 		print("[CAPTURE] Saved %s (%dx%d) err=%d" % [fname, img.get_width(), img.get_height(), err])
 
-	print("[CAPTURE] Completed all checkpoint screenshots cleanly.")
+	print("[CAPTURE] Completed all 6 real in-engine screenshots cleanly.")
 	get_tree().quit(0)
 
 func _connect_hud_signals() -> void:
@@ -125,6 +151,7 @@ func _connect_hud_signals() -> void:
 	hud.landmark_selected.connect(func(lm_id: String):
 		var target_idx := world.get_landmark_index(lm_id)
 		cruiser.place_on_road(world, target_idx)
+		world.update_atmosphere(0.05, cruiser.global_position)
 		hud.set_cruise_active(false, 0.0)
 	)
 	hud.orbit_dragged.connect(func(dx: float, dy: float):
@@ -157,3 +184,8 @@ func _process(delta: float) -> void:
 		hud.update_telemetry(cruiser.speed_kmh, cruiser.current_gear_label, cruiser.engine_rpm_norm, alt_m, zone, rem_km)
 		hud.set_cruise_active(cruiser.cruise_active, cruiser.cruise_target_kmh)
 		hud.minimap.update_player(cruiser.global_position, cruiser.global_transform.basis.z)
+		var ram_mb := float(OS.get_static_memory_usage()) / 1048576.0
+		var draw_calls := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+		var act_ch := world.polygon_city.active_chunk_count if world.polygon_city else 0
+		var tot_ch := world.polygon_city.total_chunk_count if world.polygon_city else 0
+		hud.update_perf(Engine.get_frames_per_second(), ram_mb, draw_calls, act_ch, tot_ch, _boot_ms)

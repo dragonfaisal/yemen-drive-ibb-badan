@@ -54,6 +54,7 @@ var _rpm_fill: ColorRect
 var _zone_lbl: Label
 var _alt_dist_lbl: Label
 var _car_name_lbl: Label
+var _perf_lbl: Label
 
 var _cam_btn: Button
 var _weather_btn: Button
@@ -172,7 +173,7 @@ func _build_ui() -> void:
 
 	# Top-Center Active Car & Route Badge
 	_car_name_lbl = Label.new()
-	_car_name_lbl.text = "تويوتا شاص 79 • مثلث المواصلات ← جولة المجد ← طلعة بعدان ← الميدان"
+	_car_name_lbl.text = "تويوتا شاص 79 • مثلث المواصلات ← تقاطع المجد ← طلعة بعدان ← الميدان"
 	_car_name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_car_name_lbl.anchor_left = 0.5
 	_car_name_lbl.anchor_right = 0.5
@@ -391,11 +392,36 @@ func _build_settings_drawer() -> void:
 	)
 	dv.add_child(reset_btn)
 
+	var perf_btn := Button.new()
+	perf_btn.text = "مراقب الأداء: إيقاف"
+	_style_btn(perf_btn, Color(0.14, 0.22, 0.28, 0.88), 15)
+	perf_btn.pressed.connect(func():
+		if _perf_lbl:
+			_perf_lbl.visible = not _perf_lbl.visible
+			perf_btn.text = "مراقب الأداء: تشغيل" if _perf_lbl.visible else "مراقب الأداء: إيقاف"
+	)
+	dv.add_child(perf_btn)
+
 	var zen_btn := Button.new()
 	zen_btn.text = "وضع التصوير (إخفاء الواجهة)"
 	_style_btn(zen_btn, Color(0.16, 0.16, 0.24, 0.88), 15)
 	zen_btn.pressed.connect(_toggle_zen_mode)
 	dv.add_child(zen_btn)
+
+	# Live On-Device Performance Diagnostics Badge (for real S22 Ultra RAM/FPS/DrawCalls/Boot verification!)
+	_perf_lbl = Label.new()
+	_perf_lbl.text = "FPS: -- | RAM: -- MB | DC: -- | Chunks: -- | Boot: -- ms"
+	_perf_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_perf_lbl.anchor_left = 0.5; _perf_lbl.anchor_right = 0.5
+	_perf_lbl.offset_left = -260; _perf_lbl.offset_right = 260
+	_perf_lbl.offset_top = 46; _perf_lbl.offset_bottom = 72
+	_perf_lbl.add_theme_font_size_override("font_size", 13)
+	_perf_lbl.add_theme_color_override("font_color", Color(0.45, 0.98, 0.70))
+	_perf_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.90))
+	_perf_lbl.add_theme_constant_override("shadow_offset_y", 1)
+	_perf_lbl.visible = false
+	_perf_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_root.add_child(_perf_lbl)
 
 func _build_garage_modal() -> void:
 	_garage_modal = PanelContainer.new()
@@ -459,10 +485,12 @@ func _build_travel_modal() -> void:
 	v.add_child(title)
 
 	var stops: Array[Array] = [
-		["cp1_almuwassalat", "1. مثلث المواصلات (إب) — بداية المسار (0.0 كم)"],
-		["cp2_almajd", "2. جولة المجد ومستشفى المجد (0.95 كم)"],
-		["cp3_ras_alnaqil", "3. طلعة بعدان ورأس النقيل (5.0 كم)"],
-		["cp4_almaydan", "4. الميدان — بعدان (نهاية المقطع 1 • 8.9 كم)"],
+		["cp1_almuwassalat", "1. مثلث المواصلات — بداية الشارع المزدوج (0.0 كم)"],
+		["cp2_before_almajd", "2. قبل تقاطع المجد (منظور القادم من المواصلات)"],
+		["cp3_after_almajd", "3. بعد تقاطع المجد — طلعة بعدان المزدوجة"],
+		["cp4_waterfall_naqil", "4. شلال إب ومنعطفات النقيل (3.8 كم)"],
+		["cp5_ras_alnaqil", "5. رأس النقيل — جبل بعدان (5.0 كم)"],
+		["cp6_almaydan", "6. الميدان — بعدان (نهاية المقطع 1 • 8.9 كم)"],
 	]
 	for st in stops:
 		var lm_id: String = st[0]
@@ -527,7 +555,7 @@ func _toggle_zen_mode() -> void:
 
 func set_car_title(car_name: String) -> void:
 	if _car_name_lbl:
-		_car_name_lbl.text = car_name + "  •  مثلث المواصلات ← جولة المجد ← طلعة بعدان ← الميدان"
+		_car_name_lbl.text = car_name + "  •  مثلث المواصلات ← تقاطع المجد ← طلعة بعدان ← الميدان"
 
 func set_camera_label(txt: String) -> void:
 	if _cam_btn: _cam_btn.text = txt
@@ -568,6 +596,12 @@ func update_telemetry(speed_kmh: float, gear: String, rpm_norm: float, altitude_
 	if _alt_dist_lbl:
 		var dist_txt := "وصلت إلى الميدان (بعدان)! ★" if remain_km <= 0.18 else ("%.1f كم ← الميدان" % remain_km)
 		_alt_dist_lbl.text = "%d م  •  %s" % [int(round(altitude_m)), dist_txt]
+
+func update_perf(fps: int, ram_mb: float, draw_calls: int, act_chunks: int, tot_chunks: int, boot_ms: int) -> void:
+	if _perf_lbl and _perf_lbl.visible:
+		_perf_lbl.text = "FPS: %d  |  RAM: %.0f MB  |  DC: %d  |  Chunks: %d/%d  |  Boot: %.1fs" % [
+			fps, ram_mb, draw_calls, act_chunks, tot_chunks, float(boot_ms) / 1000.0
+		]
 
 func _is_modal_open() -> bool:
 	return _drawer_panel.visible or _garage_modal.visible or _travel_modal.visible

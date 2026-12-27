@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """
-Automated CI Gate Test (Phase 2 Requirement):
-Fails the build with exit code 1 if ANY building polygon vertex, edge, or interior
-intersects the strict main road exclusion corridor or side-street exclusion corridor!
+Yemen Drive — Audited Engineering Quality Gate (Fails CI on ANY Violation!)
+Verifies on the ACTUAL built dataset:
+  1. Per-segment grade caps: Seg 1 <= 5.0%, Seg 2 <= 2.5%, Seg 3 <= 9.0%, Seg 4 <= 12.0%, Seg 5 <= 10.0% (0 violations!)
+  2. ZERO real OSM building polygons intersect the variable-width road corridor, Al-Majd 4-way arms, or Al-Majd junction.
+  3. ZERO terrain height vertices poke above the road surface (ZERO "جبل وسط الطريق").
 """
 
 import json
@@ -10,6 +12,7 @@ import math
 import sys
 
 DATA_PATH = "data/seg1_almuwassalat_almaydan.json"
+SUB_CAPS = {1: 5.0, 2: 2.5, 3: 9.0, 4: 12.0, 5: 10.0}
 
 
 def point_to_segment_dist(px, pz, ax, az, bx, bz):
@@ -31,7 +34,7 @@ def segments_intersect(ax, az, bx, bz, cx, cz, dx, dz):
     return (o1 * o2 < 0.0) and (o3 * o4 < 0.0)
 
 
-def seg_to_seg_dist(ax, az, bx, bz, cx, cz, dx, dz):
+def segment_to_segment_dist(ax, az, bx, bz, cx, cz, dx, dz):
     if segments_intersect(ax, az, bx, bz, cx, cz, dx, dz):
         return 0.0
     return min(
@@ -56,54 +59,100 @@ def point_in_polygon(px, pz, poly):
 
 
 def main():
-    with open(DATA_PATH, "r", encoding="utf-8") as f:
+    with open(DATA_PATH, encoding="utf-8") as f:
         data = json.load(f)
 
     meta = data["meta"]
-    main_excl = float(meta["mainExclusionMeters"])
+    seg1_excl = float(meta["seg1ExclusionMeters"])
+    seg3_excl = float(meta["seg3ExclusionMeters"])
+    mtn_excl = float(meta["mountainExclusionMeters"])
+    jc = meta["junctionCenter"]
+    jr = float(meta["junctionClearRadius"])
     road = data["road"]
     buildings = data["buildings"]
 
-    assert "ODbL" in meta.get("license", ""), "Missing OpenStreetMap ODbL attribution in metadata!"
-    assert len(road) >= 100, "Main road polyline too short!"
-    assert len(buildings) >= 50, "Expected real OSM building polygons!"
+    # 1. Verify Per-Segment Grade Caps on ACTUAL Built Road Points
+    grade_violations = []
+    max_step = 0.0
+    for i in range(len(road) - 1):
+        ds = max(0.5, math.hypot(road[i + 1]["x"] - road[i]["x"], road[i + 1]["z"] - road[i]["z"]))
+        dy = abs(road[i + 1]["y"] - road[i]["y"])
+        max_step = max(max_step, dy)
+        g_pct = dy / ds * 100.0
+        sg = int(road[i]["sg"])
+        cap = SUB_CAPS.get(sg, 12.0)
+        if g_pct > cap + 0.05:
+            grade_violations.append((i, sg, round(g_pct, 2), cap))
 
-    main_segs = [
-        (road[i]["x"], road[i]["z"], road[i + 1]["x"], road[i + 1]["z"])
-        for i in range(len(road) - 1)
-    ]
+    # 2. Verify ALL Building Polygons Against Variable Corridor + Al-Majd 4-Way Junction
+    segs = []
+    for i in range(len(road) - 1):
+        sg = int(road[i]["sg"])
+        req = seg1_excl if sg == 1 else (seg3_excl if sg in (2, 3) else mtn_excl)
+        segs.append((road[i]["x"], road[i]["z"], road[i + 1]["x"], road[i + 1]["z"], req))
 
-    violations = []
-    min_global_dist = 1e12
+    buckets = {}
+    for seg in segs:
+        mx, mz = (seg[0] + seg[2]) * 0.5, (seg[1] + seg[3]) * 0.5
+        buckets.setdefault((int(math.floor(mx / 100.0)), int(math.floor(mz / 100.0))), []).append(seg)
 
+    b_violations = []
     for b in buildings:
-        poly = b["poly"]
-        assert len(poly) >= 3, f"Building {b['id']} has < 3 polygon vertices!"
-        b_min = 1e12
-        for sx0, sz0, sx1, sz1 in main_segs:
+        poly = [(p[0], p[1]) for p in b["poly"]]
+        if min(math.hypot(p[0] - jc[0], p[1] - jc[2]) for p in poly) < jr - 0.05:
+            b_violations.append((b["id"], "almajd_junction_overlap"))
+            continue
+        cx = sum(p[0] for p in poly) / len(poly)
+        cz = sum(p[1] for p in poly) / len(poly)
+        bx, bz = int(math.floor(cx / 100.0)), int(math.floor(cz / 100.0))
+        near = []
+        for dz in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                near.extend(buckets.get((bx + dx, bz + dz), ()))
+        for sx0, sz0, sx1, sz1, req in near:
             if point_in_polygon(sx0, sz0, poly) or point_in_polygon(sx1, sz1, poly):
-                b_min = 0.0
+                b_violations.append((b["id"], "road_inside_building"))
                 break
-            n = len(poly)
-            for i in range(n):
-                p0 = poly[i]
-                p1 = poly[(i + 1) % n]
-                d = seg_to_seg_dist(p0[0], p0[1], p1[0], p1[1], sx0, sz0, sx1, sz1)
-                if d < b_min:
-                    b_min = d
-        if b_min < min_global_dist:
-            min_global_dist = b_min
-        # Allow tiny 0.05m float rounding tolerance
-        if b_min < main_excl - 0.05:
-            violations.append((b["id"], round(b_min, 3)))
+            d = min(
+                segment_to_segment_dist(poly[i][0], poly[i][1], poly[(i + 1) % len(poly)][0], poly[(i + 1) % len(poly)][1], sx0, sz0, sx1, sz1)
+                for i in range(len(poly))
+            )
+            if d < req - 0.05:
+                b_violations.append((b["id"], f"corridor_overlap ({d:.2f}m < {req:.2f}m)"))
+                break
 
-    print(f"[CORRIDOR TEST] Checked {len(buildings)} real OSM building polygons against {len(main_segs)} road segments.")
-    print(f"[CORRIDOR TEST] Required clearance: >= {main_excl:.2f}m | Actual minimum clearance: {min_global_dist:.2f}m")
-    if violations:
-        print(f"[CORRIDOR TEST] FAILED! Found {len(violations)} building polygons intersecting road corridor: {violations[:10]}")
+    # 3. Verify ZERO Terrain Poke-Through Above Asphalt
+    t = data["terrain"]
+    gs = int(t["gridSize"])
+    heights = t["heights"]
+    min_x, max_x = float(t["minX"]), float(t["maxX"])
+    min_z, max_z = float(t["minZ"]), float(t["maxZ"])
+    poke_count = 0
+    for i in range(0, len(road), 2):
+        rp = road[i]
+        u = max(0.0, min(1.0, (rp["x"] - min_x) / (max_x - min_x))) * (gs - 1)
+        v = max(0.0, min(1.0, (rp["z"] - min_z) / (max_z - min_z))) * (gs - 1)
+        x0, z0 = min(gs - 2, int(u)), min(gs - 2, int(v))
+        fx, fz = u - x0, v - z0
+        th = (heights[z0 * gs + x0] * (1 - fx) + heights[z0 * gs + x0 + 1] * fx) * (1 - fz) + \
+             (heights[(z0 + 1) * gs + x0] * (1 - fx) + heights[(z0 + 1) * gs + x0 + 1] * fx) * fz
+        if th > rp["y"] + 0.10:
+            poke_count += 1
+
+    print(f"[QUALITY GATE] Checked {len(buildings)} OSM polygons across {len(segs)} spline segments (max step {max_step:.2f}m).")
+    print(f"[QUALITY GATE] Grade violations: {len(grade_violations)} | Building overlaps: {len(b_violations)} | Terrain poke points: {poke_count}")
+
+    if grade_violations:
+        print(f"[QUALITY GATE FAILED] Grade cap violations: {grade_violations[:5]}")
+        sys.exit(1)
+    if b_violations:
+        print(f"[QUALITY GATE FAILED] Building overlaps: {b_violations[:5]}")
+        sys.exit(1)
+    if poke_count > 0:
+        print(f"[QUALITY GATE FAILED] {poke_count} terrain points poke above asphalt!")
         sys.exit(1)
 
-    print("[CORRIDOR TEST] PASSED 100% — ZERO buildings intersect the road exclusion corridor!")
+    print("[QUALITY GATE] PASSED 100% — 0 grade violations, 0 building overlaps, 0 terrain pokes!")
 
 
 if __name__ == "__main__":

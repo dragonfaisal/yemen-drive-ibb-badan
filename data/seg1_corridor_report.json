@@ -1,81 +1,67 @@
 {
-  "extractedAtUTC": "2026-12-27T07:06:00Z",
+  "extractedAtUTC": "2026-12-27T08:44:12Z",
   "license": "OpenStreetMap data © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)",
-  "segmentLengthMeters": 8913.4,
-  "mainRoadExclusionHalfWidthMeters": 9.8,
-  "sideRoadExclusionHalfWidthMeters": 4.6,
-  "terrainGrid": "251x251",
-  "terrainCellMeters": "19.0m x 14.1m",
-  "rawOsmBuildingsInBbox": 7876,
-  "buildingsOutside165mCorridor": 6811,
-  "buildingsRemovedDegenerate": 0,
-  "buildingsRemovedMainRoadOverlap": 69,
-  "buildingsRemovedSideRoadOverlap": 198,
-  "buildingsKeptCleanPolygons": 798,
-  "sideStreetsExtracted": 85,
-  "namedPoisExtracted": 23,
-  "landusePolygonsExtracted": 1,
-  "minKeptBuildingDistToMainRoadMeters": 10.2,
-  "removedSamples": [
+  "segmentLengthMeters": 8910.8,
+  "roadPointCount": 2249,
+  "chunkCount400m": 23,
+  "perSubSegmentGrades": [
     {
-      "osm_id": 1089252463,
-      "reason": "main_road_corridor",
-      "min_dist_m": 9.21
+      "subSegment": 1,
+      "capPercent": 5.0,
+      "segments": 232,
+      "medianPct": 2.48,
+      "p95Pct": 3.86,
+      "maxPct": 4.77,
+      "overCapCount": 0,
+      "maxStepMeters": 0.17
     },
     {
-      "osm_id": 1089252907,
-      "reason": "main_road_corridor",
-      "min_dist_m": 4.23
+      "subSegment": 2,
+      "capPercent": 2.5,
+      "segments": 22,
+      "medianPct": 2.25,
+      "p95Pct": 2.27,
+      "maxPct": 2.28,
+      "overCapCount": 0,
+      "maxStepMeters": 0.09
     },
     {
-      "osm_id": 1089253391,
-      "reason": "main_road_corridor",
-      "min_dist_m": 0.75
+      "subSegment": 3,
+      "capPercent": 9.0,
+      "segments": 365,
+      "medianPct": 8.75,
+      "p95Pct": 8.76,
+      "maxPct": 8.88,
+      "overCapCount": 0,
+      "maxStepMeters": 0.35
     },
     {
-      "osm_id": 1089254897,
-      "reason": "main_road_corridor",
-      "min_dist_m": 3.37
+      "subSegment": 4,
+      "capPercent": 12.0,
+      "segments": 694,
+      "medianPct": 8.68,
+      "p95Pct": 11.75,
+      "maxPct": 11.77,
+      "overCapCount": 0,
+      "maxStepMeters": 0.47
     },
     {
-      "osm_id": 1089255268,
-      "reason": "main_road_corridor",
-      "min_dist_m": 7.77
-    },
-    {
-      "osm_id": 1089255291,
-      "reason": "main_road_corridor",
-      "min_dist_m": 8.12
-    },
-    {
-      "osm_id": 1089255433,
-      "reason": "main_road_corridor",
-      "min_dist_m": 7.49
-    },
-    {
-      "osm_id": 1089255488,
-      "reason": "main_road_corridor",
-      "min_dist_m": 5.94
-    },
-    {
-      "osm_id": 1089255766,
-      "reason": "main_road_corridor",
-      "min_dist_m": 4.13
-    },
-    {
-      "osm_id": 1089256247,
-      "reason": "main_road_corridor",
-      "min_dist_m": 1.57
-    },
-    {
-      "osm_id": 1089256297,
-      "reason": "main_road_corridor",
-      "min_dist_m": 1.74
-    },
-    {
-      "osm_id": 1089256342,
-      "reason": "main_road_corridor",
-      "min_dist_m": 6.19
+      "subSegment": 5,
+      "capPercent": 10.0,
+      "segments": 935,
+      "medianPct": 9.75,
+      "p95Pct": 9.76,
+      "maxPct": 9.77,
+      "overCapCount": 0,
+      "maxStepMeters": 0.39
     }
-  ]
+  ],
+  "rawOsmBuildingsInBbox": 7882,
+  "buildingsOutside165m": 6775,
+  "buildingsRemovedMainAndBranchOverlap": 67,
+  "buildingsRemovedAlMajdJunction": 1,
+  "buildingsRemovedSideRoadOverlap": 193,
+  "buildingsKeptCleanPolygons": 846,
+  "sideStreetsExtracted": 76,
+  "uniqueDeduplicatedPois": 30
 }

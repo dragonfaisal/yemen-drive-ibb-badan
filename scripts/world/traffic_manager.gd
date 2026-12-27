@@ -41,16 +41,17 @@ func _process(delta: float) -> void:
 		return
 	var total := _world.total_distance_m
 	for tc in _cars:
-		tc.dist_m = wrapf(tc.dist_m + tc.speed_mps * tc.direction * delta, 40.0, total - 40.0)
+		tc.dist_m = wrapf(tc.dist_m + tc.speed_mps * tc.direction * delta, 60.0, total - 60.0)
 		var sample := _sample_road_at_distance(tc.dist_m)
 		var pos: Vector3 = sample[0]
 		var fwd: Vector3 = sample[1]
+		var idx: int = int(sample[2])
 		var right := fwd.cross(Vector3.UP).normalized()
-		var lane_pos := pos + right * tc.lane_offset + Vector3(0, 0.22, 0)
+		var dyn_off := _world.get_right_lane_offset(idx) * tc.direction
+		var lane_pos := pos + right * dyn_off + Vector3(0, 0.34, 0)
 		tc.node.global_position = lane_pos
 		var look_dir := fwd * tc.direction
 		if look_dir.length_squared() > 0.001:
-			# Kenney .glb cars face +Z, and look_at points -Z toward target -> look at (pos - look_dir)!
 			tc.node.look_at(lane_pos - look_dir, Vector3.UP)
 
 func _sample_road_at_distance(dist: float) -> Array:
@@ -69,7 +70,7 @@ func _sample_road_at_distance(dist: float) -> Array:
 	var t := clampf((dist - cum[lo]) / seg_len, 0.0, 1.0)
 	var pos := pts[lo].lerp(pts[hi], t)
 	var fwd := (pts[hi] - pts[lo]).normalized()
-	return [pos, fwd]
+	return [pos, fwd, lo]
 
 func _build_traffic_glb(glb_path: String) -> Node3D:
 	var root := Node3D.new()

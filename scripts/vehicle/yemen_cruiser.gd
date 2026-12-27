@@ -221,7 +221,8 @@ func place_on_road(world: YemenWorld, road_idx: int) -> void:
 	var rp := world.road_points[idx]
 	var fwd := world.road_tangents[idx]
 	var right := fwd.cross(Vector3.UP).normalized()
-	global_position = rp + right * 2.2 + Vector3(0.0, 0.22, 0.0)
+	var lane_off := world.get_right_lane_offset(idx)
+	global_position = rp + right * lane_off + Vector3(0.0, 0.34, 0.0)
 	_yaw = atan2(fwd.x, fwd.z)
 	_forward_speed = 0.0
 	_lateral_speed = 0.0
@@ -469,12 +470,12 @@ func _update_camera(delta: float) -> void:
 
 	match camera_mode:
 		CameraMode.COCKPIT:
-			var eye_local: Vector3 = current_spec.get("eye_offset", Vector3(0.44, 1.58, 0.18))
+			var eye_local: Vector3 = current_spec.get("eye_offset", Vector3(0.44, 1.52, -0.02))
 			var eye := global_position + global_transform.basis * eye_local
-			var look_target := eye + fwd * 22.0 + right * (_look_into_turn * 1.5) - Vector3(0.0, 0.42, 0.0)
+			var look_target := eye + fwd * 22.0 + right * (_look_into_turn * 1.5) - Vector3(0.0, 0.95, 0.0)
 			camera.global_position = eye
 			camera.look_at(look_target, up.lerp(Vector3.UP, 0.72).normalized())
-			camera.fov = lerpf(camera.fov, 69.0, 1.0 - exp(-6.0 * delta))
+			camera.fov = lerpf(camera.fov, 72.0, 1.0 - exp(-8.0 * delta))
 
 		CameraMode.HOOD:
 			var hood_local: Vector3 = current_spec.get("hood_offset", Vector3(0.0, 1.48, 0.98))

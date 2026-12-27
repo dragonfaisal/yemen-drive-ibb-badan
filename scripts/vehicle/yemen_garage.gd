@@ -19,7 +19,7 @@ static func get_specs() -> Array[Dictionary]:
 			"max_speed_kmh": 132.0, "accel": 10.8, "brake_dec": 24.0, "grip": 9.5,
 			"wheelbase_f": 1.56, "wheelbase_r": -1.52, "track_x": 0.96, "wheel_radius": 0.44,
 			"engine_pitch": 0.88, "horn_freq": 370.0,
-			"eye_offset": Vector3(0.45, 1.62, 0.22), "hood_offset": Vector3(0.0, 1.50, 1.05), "is_van": false,
+			"eye_offset": Vector3(0.44, 1.52, -0.02), "hood_offset": Vector3(0.0, 1.50, 1.05), "is_van": false,
 		},
 		{
 			"id": "rube70", "name": "تويوتا حبة وربع", "subtitle": "رشاقة أسطورية في منعطفات الضوج",
@@ -28,7 +28,7 @@ static func get_specs() -> Array[Dictionary]:
 			"max_speed_kmh": 138.0, "accel": 12.2, "brake_dec": 26.0, "grip": 10.5,
 			"wheelbase_f": 1.28, "wheelbase_r": -1.26, "track_x": 0.94, "wheel_radius": 0.43,
 			"engine_pitch": 1.02, "horn_freq": 420.0,
-			"eye_offset": Vector3(0.44, 1.58, 0.08), "hood_offset": Vector3(0.0, 1.48, 0.88), "is_van": false,
+			"eye_offset": Vector3(0.44, 1.52, -0.02), "hood_offset": Vector3(0.0, 1.48, 0.88), "is_van": false,
 		},
 		{
 			"id": "salon_gxr", "name": "لاندكروزر صالون GXR", "subtitle": "فخامة وثبات عالي • محرك V8 ناعم",
@@ -37,7 +37,7 @@ static func get_specs() -> Array[Dictionary]:
 			"max_speed_kmh": 156.0, "accel": 13.0, "brake_dec": 27.0, "grip": 11.0,
 			"wheelbase_f": 1.50, "wheelbase_r": -1.48, "track_x": 1.00, "wheel_radius": 0.43,
 			"engine_pitch": 0.80, "horn_freq": 400.0,
-			"eye_offset": Vector3(0.47, 1.60, 0.10), "hood_offset": Vector3(0.0, 1.54, 1.00), "is_van": false,
+			"eye_offset": Vector3(0.44, 1.52, -0.02), "hood_offset": Vector3(0.0, 1.54, 1.00), "is_van": false,
 		},
 		{
 			"id": "hilux4x4", "name": "تويوتا هايلوكس دبل", "subtitle": "سريعة وعملية • نجمة طرق اليمن",
@@ -46,7 +46,7 @@ static func get_specs() -> Array[Dictionary]:
 			"max_speed_kmh": 144.0, "accel": 11.8, "brake_dec": 26.0, "grip": 10.2,
 			"wheelbase_f": 1.52, "wheelbase_r": -1.50, "track_x": 0.94, "wheel_radius": 0.41,
 			"engine_pitch": 1.08, "horn_freq": 445.0,
-			"eye_offset": Vector3(0.44, 1.50, 0.16), "hood_offset": Vector3(0.0, 1.44, 0.98), "is_van": false,
+			"eye_offset": Vector3(0.44, 1.52, -0.02), "hood_offset": Vector3(0.0, 1.44, 0.98), "is_van": false,
 		},
 		{
 			"id": "hiace_bus", "name": "باص هايس (الفرزة)", "subtitle": "خط إب - بعدان • رؤية بانورامية",
@@ -55,7 +55,7 @@ static func get_specs() -> Array[Dictionary]:
 			"max_speed_kmh": 122.0, "accel": 9.8, "brake_dec": 22.0, "grip": 9.2,
 			"wheelbase_f": 1.44, "wheelbase_r": -1.44, "track_x": 0.92, "wheel_radius": 0.39,
 			"engine_pitch": 0.92, "horn_freq": 345.0,
-			"eye_offset": Vector3(0.45, 1.70, 1.32), "hood_offset": Vector3(0.0, 1.62, 2.02), "is_van": true,
+			"eye_offset": Vector3(0.44, 1.60, 0.78), "hood_offset": Vector3(0.0, 1.62, 2.02), "is_van": true,
 		},
 		{
 			"id": "corolla", "name": "تويوتا كورولا", "subtitle": "خفيفة وسلسة • قيادة هادئة وممتعة",
@@ -64,7 +64,7 @@ static func get_specs() -> Array[Dictionary]:
 			"max_speed_kmh": 160.0, "accel": 12.6, "brake_dec": 28.0, "grip": 11.4,
 			"wheelbase_f": 1.34, "wheelbase_r": -1.34, "track_x": 0.88, "wheel_radius": 0.36,
 			"engine_pitch": 1.16, "horn_freq": 460.0,
-			"eye_offset": Vector3(0.42, 1.34, 0.14), "hood_offset": Vector3(0.0, 1.24, 0.92), "is_van": false,
+			"eye_offset": Vector3(0.44, 1.50, -0.02), "hood_offset": Vector3(0.0, 1.24, 0.92), "is_van": false,
 		},
 	]
 
@@ -231,39 +231,71 @@ static func build_interior(root: Node3D, spec: Dictionary) -> Node3D:
 	for c in root.get_children():
 		c.queue_free()
 	var is_van := bool(spec.get("is_van", false))
-	var dash_z := 1.82 if is_van else 0.74
-	var dash_y := 1.30 if is_van else 1.20
+	var dash_z := 1.72 if is_van else 0.94
+	var dash_y := 1.24 if is_van else 1.16
 
-	var dash_mat := StandardMaterial3D.new(); dash_mat.albedo_color = Color(0.12, 0.13, 0.15); dash_mat.roughness = 0.85
-	var trim_mat := StandardMaterial3D.new(); trim_mat.albedo_color = Color(0.42, 0.24, 0.13); trim_mat.roughness = 0.32
-	var cluster_glow := StandardMaterial3D.new(); cluster_glow.albedo_color = Color(0.08, 0.22, 0.26); cluster_glow.emission_enabled = true
-	cluster_glow.emission = Color(0.24, 0.90, 0.74); cluster_glow.emission_energy_multiplier = 1.4
+	var dash_mat := StandardMaterial3D.new(); dash_mat.albedo_color = Color(0.14, 0.13, 0.13); dash_mat.roughness = 0.86
+	var leather_mat := StandardMaterial3D.new(); leather_mat.albedo_color = Color(0.18, 0.16, 0.15); leather_mat.roughness = 0.62
+	var wood_mat := StandardMaterial3D.new(); wood_mat.albedo_color = Color(0.46, 0.25, 0.12); wood_mat.roughness = 0.28; wood_mat.clearcoat_enabled = true; wood_mat.clearcoat = 0.7
+	var chrome_mat := StandardMaterial3D.new(); chrome_mat.albedo_color = Color(0.88, 0.90, 0.92); chrome_mat.metallic = 0.92; chrome_mat.roughness = 0.16
+	var hood_mat := StandardMaterial3D.new(); hood_mat.albedo_color = spec["paint"]; hood_mat.metallic = 0.30; hood_mat.roughness = 0.20; hood_mat.clearcoat_enabled = true; hood_mat.clearcoat = 0.9
+	var cluster_bg := StandardMaterial3D.new(); cluster_bg.albedo_color = Color(0.04, 0.06, 0.08); cluster_bg.roughness = 0.35
+	var dial_glow := StandardMaterial3D.new(); dial_glow.albedo_color = Color(0.18, 0.86, 0.64); dial_glow.emission_enabled = true; dial_glow.emission = Color(0.24, 0.92, 0.68); dial_glow.emission_energy_multiplier = 1.6
+	var needle_glow := StandardMaterial3D.new(); needle_glow.albedo_color = Color(1.0, 0.32, 0.14); needle_glow.emission_enabled = true; needle_glow.emission = Color(1.0, 0.36, 0.14); needle_glow.emission_energy_multiplier = 2.0
 
-	_box(root, Vector3(1.66, 0.22, 0.54), Vector3(0.0, dash_y, dash_z), dash_mat)
-	_box(root, Vector3(1.56, 0.05, 0.06), Vector3(0.0, dash_y + 0.04, dash_z - 0.26), trim_mat)
-	_box(root, Vector3(0.42, 0.14, 0.05), Vector3(0.42, dash_y + 0.11, dash_z - 0.15), dash_mat)
-	_box(root, Vector3(0.36, 0.09, 0.04), Vector3(0.42, dash_y + 0.11, dash_z - 0.18), cluster_glow)
+	# Visible painted front hood ("الكبوت") extending forward ahead of the windshield!
+	if not is_van:
+		_box(root, Vector3(1.74, 0.10, 1.38), Vector3(0.0, dash_y + 0.08, dash_z + 0.88), hood_mat)
+		_box(root, Vector3(0.64, 0.04, 1.24), Vector3(0.0, dash_y + 0.14, dash_z + 0.86), hood_mat) # Sculpted Shas hood bulge
+		# Side mirrors visible outside left/right windows
+		var m_xs: Array[float] = [-1.02, 1.02]
+		for sx in m_xs:
+			_box(root, Vector3(0.18, 0.14, 0.08), Vector3(sx, dash_y + 0.24, dash_z - 0.14), dash_mat)
 
-	var a_xs: Array[float] = [-0.84, 0.84]
+	# Main sculpted dashboard + Land Cruiser wood-grain accent strip + AC vents
+	_box(root, Vector3(1.78, 0.24, 0.56), Vector3(0.0, dash_y, dash_z), dash_mat)
+	_box(root, Vector3(1.68, 0.045, 0.05), Vector3(0.0, dash_y + 0.06, dash_z - 0.27), wood_mat)
+	_box(root, Vector3(0.28, 0.12, 0.04), Vector3(0.0, dash_y + 0.02, dash_z - 0.28), cluster_bg) # Center display / radio
+
+	# Hooded Instrument Cluster directly behind steering wheel (twin glowing speedometer + RPM dials!)
+	_box(root, Vector3(0.46, 0.16, 0.14), Vector3(0.44, dash_y + 0.15, dash_z - 0.14), dash_mat)
+	_box(root, Vector3(0.40, 0.12, 0.03), Vector3(0.44, dash_y + 0.14, dash_z - 0.20), cluster_bg)
+	var d_xs: Array[float] = [0.34, 0.54]
+	for dx in d_xs:
+		var ring_d := MeshInstance3D.new()
+		var td := TorusMesh.new(); td.inner_radius = 0.036; td.outer_radius = 0.046; td.rings = 16; td.ring_segments = 8; td.material = dial_glow
+		ring_d.mesh = td; ring_d.position = Vector3(dx, dash_y + 0.14, dash_z - 0.215); ring_d.rotation_degrees = Vector3(90, 0, 0)
+		root.add_child(ring_d)
+		_box(root, Vector3(0.008, 0.036, 0.01), Vector3(dx, dash_y + 0.15, dash_z - 0.22), needle_glow)
+
+	# Slim wide A-pillars & high roof header (>82% unobstructed scenic windshield!)
+	var a_xs: Array[float] = [-0.88, 0.88]
 	for sx in a_xs:
-		var p := _box(root, Vector3(0.05, 0.62, 0.055), Vector3(sx, dash_y + 0.35, dash_z - 0.06), dash_mat)
-		p.rotation_degrees = Vector3(-20.0, 0.0, 0.0)
-	_box(root, Vector3(1.72, 0.055, 0.08), Vector3(0.0, dash_y + 0.64, dash_z - 0.18), dash_mat)
-	_box(root, Vector3(0.24, 0.06, 0.04), Vector3(0.0, dash_y + 0.54, dash_z - 0.14), dash_mat)
+		var p := _box(root, Vector3(0.042, 0.72, 0.048), Vector3(sx, dash_y + 0.44, dash_z - 0.16), dash_mat)
+		p.rotation_degrees = Vector3(-22.0, 0.0, 0.0)
+	_box(root, Vector3(1.82, 0.045, 0.08), Vector3(0.0, dash_y + 0.76, dash_z - 0.30), dash_mat)
+	# Sleek realistic thin rearview mirror tucked high near roof (never blocks road!)
+	_box(root, Vector3(0.02, 0.08, 0.02), Vector3(0.0, dash_y + 0.71, dash_z - 0.24), dash_mat)
+	_box(root, Vector3(0.20, 0.048, 0.022), Vector3(0.0, dash_y + 0.66, dash_z - 0.24), dash_mat)
 
+	# Clearly Visible Rotating 3D Leather & Wood-Trim Land Cruiser Steering Wheel!
 	var pivot := Node3D.new()
-	pivot.position = Vector3(0.42, dash_y + 0.08, dash_z - 0.34)
-	pivot.rotation_degrees = Vector3(20.0, 0.0, 0.0)
+	pivot.position = Vector3(0.44, dash_y + 0.16, dash_z - 0.38)
+	pivot.rotation_degrees = Vector3(22.0, 0.0, 0.0)
 	root.add_child(pivot)
 
 	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new(); torus.inner_radius = 0.145; torus.outer_radius = 0.175; torus.rings = 18; torus.ring_segments = 10; torus.material = dash_mat
+	var torus := TorusMesh.new(); torus.inner_radius = 0.165; torus.outer_radius = 0.195; torus.rings = 24; torus.ring_segments = 12; torus.material = leather_mat
 	ring.mesh = torus; ring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	pivot.add_child(ring)
 
-	_box(pivot, Vector3(0.29, 0.03, 0.025), Vector3(0.0, -0.02, 0.0), dash_mat)
-	_box(pivot, Vector3(0.035, 0.14, 0.025), Vector3(0.0, -0.08, 0.0), dash_mat)
-	_box(pivot, Vector3(0.11, 0.09, 0.04), Vector3(0.0, 0.0, 0.0), trim_mat)
+	# Classic Toyota Land Cruiser top wood-grain grip arc
+	_box(pivot, Vector3(0.14, 0.034, 0.034), Vector3(0.0, 0.178, 0.0), wood_mat)
+	# 3 ergonomic spokes + chrome hub emblem
+	_box(pivot, Vector3(0.32, 0.032, 0.024), Vector3(0.0, -0.015, 0.0), leather_mat)
+	_box(pivot, Vector3(0.040, 0.15, 0.024), Vector3(0.0, -0.095, 0.0), leather_mat)
+	_cyl(pivot, 0.062, 0.040, Vector3(0.0, 0.0, 0.0), Vector3(90.0, 0.0, 0.0), leather_mat)
+	_cyl(pivot, 0.026, 0.046, Vector3(0.0, 0.0, -0.005), Vector3(90.0, 0.0, 0.0), chrome_mat)
 	return pivot
 
 static func _box(parent: Node3D, sz: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
