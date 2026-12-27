@@ -14,7 +14,7 @@ jobs:
     env:
       GODOT_VERSION: "4.3"
       GODOT_RELEASE: "4.3-stable"
-      APK_NAME: "YemenDrive_Seg1_v5_arm64.apk"
+      APK_NAME: "YemenDrive_Seg1_v6_Realism_arm64.apk"
       EXPECTED_SHA256: "F4:2D:26:DB:78:98:89:CF:FB:D1:9A:3C:06:7E:94:E9:E6:33:F5:25:8B:3B:BD:FD:FD:EB:2E:1D:4C:A6:7A:7D"
 
     steps:
@@ -84,6 +84,8 @@ jobs:
       - name: Import assets & validate GDScript/shaders in Godot headless
         run: |
           set -euo pipefail
+          mkdir -p build
+          touch build/.gdignore
           godot --version
           godot --headless --path . --import --quit 2>&1 | tee /tmp/godot_import.log
           if grep -E "SCRIPT ERROR:|Parse Error:|SHADER ERROR:" /tmp/godot_import.log; then
@@ -91,34 +93,11 @@ jobs:
             exit 1
           fi
 
-      - name: Capture 6 real in-engine Godot screenshots (Al-Majd Before/After + Cockpit)
-        run: |
-          set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 mesa-utils
-          mkdir -p build
-          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" \
-            timeout 150 godot --rendering-driver opengl3 --windowed --resolution 1280x720 --path . -- --capture-shots \
-            2>&1 | tee /tmp/godot_capture.log
-          ls -lh build/shot_*.png
-          SHOT_COUNT=$(ls -1 build/shot_*.png | wc -l)
-          echo "Captured ${SHOT_COUNT} real in-engine screenshots."
-          if [ "$SHOT_COUNT" -lt 6 ]; then
-            echo "Expected 6 checkpoint+cockpit screenshots!"
-            exit 1
-          fi
-
-      - name: Upload 6 Godot verification screenshots artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Seg1-v5-Screenshots
-          path: build/shot_*.png
-          if-no-files-found: error
-
-      - name: Export permanently signed arm64-v8a Android APK & verify SHA-256 signature
+      - name: Export permanently signed arm64-v8a Android APK & verify SHA-256 + zero bundled screenshots
         run: |
           set -euo pipefail
           mkdir -p build
+          touch build/.gdignore
           godot --headless --path . --export-debug "Android" "build/${APK_NAME}" 2>&1 | tee /tmp/godot_export.log
           ls -lh "build/${APK_NAME}"
           test -s "build/${APK_NAME}"
@@ -131,16 +110,47 @@ jobs:
           unzip -t "build/${APK_NAME}" > /dev/null
           echo "APK ZIP integrity verified!"
 
+          if unzip -l "build/${APK_NAME}" | grep -i "shot_"; then
+            echo "FATAL: Screenshots leaked into APK package!"
+            exit 1
+          fi
+          echo "Verified ZERO screenshots bundled inside APK!"
+
           echo "Verifying APK signing certificate SHA-256..."
           CERT_OUT=$(keytool -printcert -jarfile "build/${APK_NAME}")
           echo "$CERT_OUT"
           echo "$CERT_OUT" | grep -F "${EXPECTED_SHA256}"
           echo "APK PERMANENT SHA-256 SIGNATURE VERIFIED 100%!"
 
+      - name: Capture 6 real in-engine Godot screenshots (Al-Majd Before/After + Cockpit)
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 mesa-utils
+          mkdir -p build
+          touch build/.gdignore
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" \
+            timeout 160 godot --rendering-driver opengl3 --windowed --resolution 1280x720 --path . -- --capture-shots \
+            2>&1 | tee /tmp/godot_capture.log
+          ls -lh build/shot_*.png
+          SHOT_COUNT=$(ls -1 build/shot_*.png | wc -l)
+          echo "Captured ${SHOT_COUNT} real in-engine screenshots."
+          if [ "$SHOT_COUNT" -lt 6 ]; then
+            echo "Expected 6 checkpoint+cockpit screenshots!"
+            exit 1
+          fi
+
+      - name: Upload 6 Godot verification screenshots artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Seg1-v6-Realism-Screenshots
+          path: build/shot_*.png
+          if-no-files-found: error
+
       - name: Upload APK workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: YemenDrive-Seg1-v5-APK
+          name: YemenDrive-Seg1-v6-Realism-APK
           path: build/${{ env.APK_NAME }}
           if-no-files-found: error
 
@@ -149,12 +159,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG="v5.0.0-seg1-almajd-4way"
-          NOTES="تحديث المقطع 1 المدقّق (v5.0.0-seg1 — arm64-v8a فقط) بمفتاح التوقيع الدائم الثابت (SHA-256: F4:2D:26:DB:...4C:A6:7A:7D): طريق مزدوج بفاصل وسطي بعروض مقاسة من OSM، تقاطع المجد الرباعي الحقيقي بدون دوّار مخترع، انحدارات مسطّحة بـ 0 مخالفات و0 تداخلات مبانٍ و0 نتوءات أرضية، بث مكاني بـ 23 قطعة 400م، قمرة داخلية محدثة للشاص 79، ومراقب أداء حي داخل القائمة."
+          TAG="v6.0.0-seg1-realism"
+          NOTES="قفزة الواقعية للمقطع 1 (v6.0.0-seg1-realism — arm64-v8a فقط، نفس مفتاح التوقيع الدائم يثبّت مباشرة فوق v5): خامات PBR حقيقية من Poly Haven (حجر إب الأصفر، بازلت بركاني، أسفلت يمني متشقق، تربة مدرجات بعدان، أرصفة وجزيرة)، واجهات مبانٍ يمنية بقمريات ملونة ولافتات محلات عربية، إضاءة HDRI 2K حقيقية بظلال 4-splits، شاص 79 مفصّل بحوض مجوّف ولوحة يمنية، معالم يدوية (مستشفى المجد التخصصي، فندق تاج إب، محطات بترول، شلال إب)، وأشجار حقيقية بأوراق مع حذف كامل للقطات المضمنة من APK."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "build/${APK_NAME}" build/shot_*.png --clobber
           else
             gh release create "$TAG" "build/${APK_NAME}" build/shot_*.png \
-              --title "محاكي إب — v5.0.0-seg1: تقاطع المجد الرباعي وصقل المقطع 1" \
+              --title "محاكي إب — v6.0.0-seg1-realism: الواقعية اليمنية الكاملة للمقطع 1" \
               --notes "$NOTES"
           fi

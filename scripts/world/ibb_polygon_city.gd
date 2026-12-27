@@ -34,6 +34,7 @@ func build_segment1(world: YemenWorld, parsed: Dictionary) -> void:
 	_build_continuous_sidewalks_and_lamps(world)
 	_build_chunked_osm_buildings(parsed.get("buildings", []))
 	_build_hero_landmarks(world)
+	_build_handcrafted_ibb_landmarks(world, parsed)
 	_build_real_named_pois(world, parsed.get("pois", []))
 	_build_yemeni_pedestrians(world)
 
@@ -58,94 +59,50 @@ func _get_chunk(ch: int) -> Node3D:
 		return _chunk_nodes[ch]
 	return self
 
-func _make_ibb_facade_mat(base_col: Color, band_col: Color, with_shops: bool, modern: bool = false) -> StandardMaterial3D:
-	var img := Image.create(512, 512, false, Image.FORMAT_RGBA8)
-	var mortar := base_col.darkened(0.14)
-	var white_trim := Color(0.95, 0.94, 0.91)
-	var win_dark := Color(0.11, 0.15, 0.19)
-	var frame_wood := Color(0.32, 0.21, 0.13)
-	var qamariya := Color(0.84, 0.88, 0.92)
-	var shutter := Color(0.28, 0.34, 0.38)
-	var awning_a := Color(0.10, 0.38, 0.24) if with_shops else Color(0.70, 0.20, 0.16)
-	var awning_b := Color(0.94, 0.92, 0.88)
-
-	img.fill(base_col)
-	for y in range(512):
-		if y % 16 == 0:
-			for x in range(512): img.set_pixel(x, y, mortar)
-		if (y / 16) % 2 == 0:
-			for x in range(0, 512, 48): img.set_pixel(x, y, mortar)
-		else:
-			for x in range(24, 512, 48): img.set_pixel(x, y, mortar)
-		if not modern and ((y >= 16 and y <= 26) or (y >= 166 and y <= 178) or (y >= 324 and y <= 336)):
-			for x in range(512): img.set_pixel(x, y, band_col)
-		if not modern and ((y >= 27 and y <= 34) or (y >= 179 and y <= 185)):
-			for x in range(512): img.set_pixel(x, y, white_trim)
-
-	var floor_ys: Array[int] = [56, 206]
-	for fy in floor_ys:
-		for col in range(3):
-			var wx0 := 34 + col * 160
-			if not modern:
-				for dy in range(-20, 0):
-					var hw := int(sqrt(maxf(0.0, 1.0 - pow(float(dy) / 20.0, 2.0))) * 34.0)
-					for dx in range(-hw, hw):
-						var px := wx0 + 42 + dx; var py := fy + dy
-						if px >= 0 and px < 512 and py >= 0 and py < 512:
-							img.set_pixel(px, py, white_trim if abs(dx) > hw - 5 or dy < -15 else qamariya)
-			for dy in range(0, 74):
-				for dx in range(0, 84):
-					var is_fr := (dx < 6 or dx >= 78 or dy < 5 or dy >= 69 or (dx >= 40 and dx <= 44))
-					img.set_pixel(wx0 + dx, fy + dy, frame_wood if is_fr else win_dark)
-
-	if with_shops:
-		for col in range(2):
-			var sx0 := 22 + col * 246
-			for dy in range(362, 392):
-				for dx in range(0, 212):
-					img.set_pixel(sx0 + dx, dy, awning_a if ((dx / 18) % 2 == 0) else awning_b)
-			for dy in range(392, 508):
-				for dx in range(6, 206):
-					var c := shutter.darkened(0.16) if (dy % 8 == 0) else shutter
-					if col == 0 and dy > 406 and dy < 492 and dx > 28 and dx < 178:
-						c = Color(0.92, 0.84, 0.64)
-					img.set_pixel(sx0 + dx, dy, c)
-	else:
-		for col in range(3):
-			var wx0 := 34 + col * 160
-			for dy in range(374, 444):
-				for dx in range(0, 84):
-					var is_fr := (dx < 6 or dx >= 78 or dy < 380 or dy >= 438)
-					img.set_pixel(wx0 + dx, dy, frame_wood if is_fr else win_dark)
-
-	img.generate_mipmaps()
+func _load_pbr_facade(atlas_name: String, normal_strength: float = 0.85, base_rough: float = 0.90) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = ImageTexture.create_from_image(img)
-	mat.roughness = 0.94
-	mat.metallic_specular = 0.12
+	mat.albedo_texture = load("res://assets/textures/yemen_atlases/%s_diff.jpg" % atlas_name)
+	mat.normal_enabled = true
+	mat.normal_texture = load("res://assets/textures/yemen_atlases/%s_nor.jpg" % atlas_name)
+	mat.normal_scale = normal_strength
+	mat.roughness_texture = load("res://assets/textures/yemen_atlases/%s_rough.jpg" % atlas_name)
+	mat.roughness = base_rough
+	mat.metallic = 0.04
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return mat
 
 func _build_chunked_osm_buildings(buildings: Array) -> void:
 	var f_mat := StandardMaterial3D.new()
-	f_mat.albedo_texture = load("res://assets/textures/rock_diff.jpg")
-	f_mat.albedo_color = Color(0.32, 0.30, 0.28); f_mat.roughness = 0.94; f_mat.metallic_specular = 0.08; f_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	f_mat.albedo_texture = load("res://assets/textures/pbr_yemen/ibb_basalt_diff.jpg")
+	f_mat.normal_enabled = true
+	f_mat.normal_texture = load("res://assets/textures/pbr_yemen/ibb_basalt_nor.jpg")
+	f_mat.normal_scale = 0.95
+	f_mat.roughness_texture = load("res://assets/textures/pbr_yemen/ibb_basalt_rough.jpg")
+	f_mat.albedo_color = Color(0.58, 0.55, 0.50); f_mat.roughness = 0.94; f_mat.metallic_specular = 0.08; f_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 	var r_mat := StandardMaterial3D.new()
-	r_mat.albedo_texture = load("res://assets/textures/rock_diff.jpg")
-	r_mat.albedo_color = Color(0.56, 0.52, 0.47); r_mat.roughness = 0.95; r_mat.metallic_specular = 0.08; r_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	r_mat.albedo_texture = load("res://assets/textures/pbr_yemen/ibb_paving_diff.jpg")
+	r_mat.normal_enabled = true
+	r_mat.normal_texture = load("res://assets/textures/pbr_yemen/ibb_paving_nor.jpg")
+	r_mat.albedo_color = Color(0.68, 0.64, 0.58); r_mat.roughness = 0.95; r_mat.metallic_specular = 0.06; r_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 
+	var parapet_mat := StandardMaterial3D.new()
+	parapet_mat.albedo_texture = load("res://assets/textures/pbr_yemen/ibb_yellow_stone_diff.jpg")
+	parapet_mat.normal_enabled = true
+	parapet_mat.normal_texture = load("res://assets/textures/pbr_yemen/ibb_yellow_stone_nor.jpg")
+	parapet_mat.albedo_color = Color(0.92, 0.88, 0.80); parapet_mat.roughness = 0.92; parapet_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	# 5 Real Poly Haven PBR Yemeni Architectural Facade Sets (with Qamariyat + HarfBuzz Arabic Shopfronts!)
 	var wall_mats: Array[StandardMaterial3D] = [
-		_make_ibb_facade_mat(Color(0.74, 0.65, 0.53), Color(0.28, 0.25, 0.23), true, false),   # 0: Boulevard Commercial Shops
-		_make_ibb_facade_mat(Color(0.78, 0.70, 0.57), Color(0.30, 0.26, 0.23), false, false),  # 1: Warm Ochre Limestone Ibb House
-		_make_ibb_facade_mat(Color(0.60, 0.55, 0.49), Color(0.24, 0.22, 0.20), false, false),  # 2: Dark Basalt Traditional House
-		_make_ibb_facade_mat(Color(0.76, 0.74, 0.69), Color(0.24, 0.34, 0.42), true, true),    # 3: Modern Ibb Concrete / Clinic
-		_make_ibb_facade_mat(Color(0.68, 0.58, 0.46), Color(0.36, 0.28, 0.22), false, false),  # 4: Rural Highland Ba'dan Stone House
+		_load_pbr_facade("facade_ibb_shop_a", 0.90, 0.88),     # 0: Yellow Ibb Stone + Qamariyat + Arabic Shops A
+		_load_pbr_facade("facade_ibb_shop_b", 0.88, 0.88),     # 1: Cream Sandstone + Basalt Ablaq + Arabic Shops B
+		_load_pbr_facade("facade_ibb_stone_res", 0.92, 0.90),  # 2: Classic Multi-Story Ibb Limestone + Qamariyat
+		_load_pbr_facade("facade_hospital_modern", 0.72, 0.82),# 3: Modern Ibb Medical / Commercial Complex
+		_load_pbr_facade("facade_ibb_rural", 0.96, 0.94),      # 4: Ba'dan Mountain Basalt & Limestone House
 	]
-	for wm in wall_mats:
-		wm.cull_mode = BaseMaterial3D.CULL_DISABLED
 
-	var tank_mat := StandardMaterial3D.new(); tank_mat.albedo_color = Color(0.16, 0.17, 0.19); tank_mat.roughness = 0.45
+	var tank_mat := StandardMaterial3D.new(); tank_mat.albedo_color = Color(0.14, 0.16, 0.18); tank_mat.roughness = 0.42
 	var tank_m := CylinderMesh.new(); tank_m.top_radius = 0.68; tank_m.bottom_radius = 0.68; tank_m.height = 1.40; tank_m.radial_segments = 8; tank_m.material = tank_mat
 
 	var by_chunk: Dictionary = {}
@@ -162,6 +119,7 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 
 		var st_found := SurfaceTool.new(); st_found.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var st_roof := SurfaceTool.new(); st_roof.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var st_parapet := SurfaceTool.new(); st_parapet.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var st_walls: Array[SurfaceTool] = []
 		for _k in range(5):
 			var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st_walls.append(st)
@@ -183,27 +141,45 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 			var f_top: float = float(b["maxY"]) + 0.45
 			var h: float = float(b["h"])
 			var r_top := f_top + h
+			var p_top := r_top + 0.85 # Raised 3D Yemeni roof stone parapet rim!
 			var bkind: String = str(b["k"])
 			var style_idx: int = int(b["s"]) % 5
 			var rd: float = float(b["rd"])
 
-			var wall_bucket := 0 if bkind == "shop" else (4 if bkind == "rural" else (3 if bkind == "hospital" else (1 + (style_idx % 3))))
+			# Roadside urban buildings use commercial shopfronts A & B; deeper urban buildings mix stone & residential
+			var wall_bucket := 2
+			if bkind == "rural":
+				wall_bucket = 4
+			elif bkind == "hospital":
+				wall_bucket = 3
+			elif bkind == "shop" or (rd < 24.0 and ch_id <= 6):
+				wall_bucket = 0 if (int(b["id"]) % 2 == 0) else 1
+			else:
+				wall_bucket = 2 if (style_idx % 3 != 0) else 1
 			var wst := st_walls[wall_bucket]
 
 			var n := poly2.size()
 			for i in range(n):
 				var p0 := poly2[i]; var p1 := poly2[(i + 1) % n]
-				var u_span := maxf(0.25, p0.distance_to(p1) / 8.5)
+				var edge_len := p0.distance_to(p1)
+				var u_span := maxf(0.35, edge_len / 11.5)
 				var fb0 := Vector3(p0.x, f_bot, p0.y); var fb1 := Vector3(p1.x, f_bot, p1.y)
 				var ft0 := Vector3(p0.x, f_top, p0.y); var ft1 := Vector3(p1.x, f_top, p1.y)
-				var vf := maxf(0.3, (f_top - f_bot) / 4.0)
+				var vf := maxf(0.35, (f_top - f_bot) / 4.2)
 				st_found.set_uv(Vector2(0, vf)); st_found.add_vertex(fb0); st_found.set_uv(Vector2(0, 0)); st_found.add_vertex(ft0); st_found.set_uv(Vector2(u_span, vf)); st_found.add_vertex(fb1)
 				st_found.set_uv(Vector2(u_span, vf)); st_found.add_vertex(fb1); st_found.set_uv(Vector2(0, 0)); st_found.add_vertex(ft0); st_found.set_uv(Vector2(u_span, 0)); st_found.add_vertex(ft1)
 
 				var wt0 := Vector3(p0.x, r_top, p0.y); var wt1 := Vector3(p1.x, r_top, p1.y)
-				var vw := clampf(h / 10.5, 0.65, 2.2)
-				wst.set_uv(Vector2(0, vw)); wst.add_vertex(ft0); wst.set_uv(Vector2(0, 0)); wst.add_vertex(wt0); wst.set_uv(Vector2(u_span, vw)); wst.add_vertex(ft1)
-				wst.set_uv(Vector2(u_span, vw)); wst.add_vertex(ft1); wst.set_uv(Vector2(0, 0)); wst.add_vertex(wt0); wst.set_uv(Vector2(u_span, 0)); wst.add_vertex(wt1)
+				# Align shopfront row cleanly at ground level (V = 1.0 at bottom, V = 0.0 at top for 1-3 floors)
+				var v_top := 0.0 if (wall_bucket <= 1) else maxf(0.0, 1.0 - clampf(h / 11.5, 0.72, 1.85))
+				var v_bot := 1.0
+				wst.set_uv(Vector2(0, v_bot)); wst.add_vertex(ft0); wst.set_uv(Vector2(0, v_top)); wst.add_vertex(wt0); wst.set_uv(Vector2(u_span, v_bot)); wst.add_vertex(ft1)
+				wst.set_uv(Vector2(u_span, v_bot)); wst.add_vertex(ft1); wst.set_uv(Vector2(0, v_top)); wst.add_vertex(wt0); wst.set_uv(Vector2(u_span, v_top)); wst.add_vertex(wt1)
+
+				# 3D Raised Stone Roof Parapet Wall (eliminates flat-box silhouette!)
+				var pt0 := Vector3(p0.x, p_top, p0.y); var pt1 := Vector3(p1.x, p_top, p1.y)
+				st_parapet.set_uv(Vector2(0, 0.25)); st_parapet.add_vertex(wt0); st_parapet.set_uv(Vector2(0, 0)); st_parapet.add_vertex(pt0); st_parapet.set_uv(Vector2(u_span, 0.25)); st_parapet.add_vertex(wt1)
+				st_parapet.set_uv(Vector2(u_span, 0.25)); st_parapet.add_vertex(wt1); st_parapet.set_uv(Vector2(0, 0)); st_parapet.add_vertex(pt0); st_parapet.set_uv(Vector2(u_span, 0)); st_parapet.add_vertex(pt1)
 
 				if rd < 38.0:
 					has_col = true
@@ -223,20 +199,24 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 		st_found.generate_normals(); var fm := st_found.commit()
 		if fm.get_surface_count() > 0:
 			fm.surface_set_material(0, f_mat)
-			var fmi := MeshInstance3D.new(); fmi.mesh = fm; ch_parent.add_child(fmi)
+			var fmi := MeshInstance3D.new(); fmi.mesh = fm; fmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ch_parent.add_child(fmi)
 		for k in range(5):
 			st_walls[k].generate_normals(); var wm := st_walls[k].commit()
 			if wm.get_surface_count() > 0:
 				wm.surface_set_material(0, wall_mats[k])
 				var wmi := MeshInstance3D.new(); wmi.mesh = wm; ch_parent.add_child(wmi)
+		st_parapet.generate_normals(); var pm := st_parapet.commit()
+		if pm.get_surface_count() > 0:
+			pm.surface_set_material(0, parapet_mat)
+			var pmi := MeshInstance3D.new(); pmi.mesh = pm; pmi.visibility_range_end = 420.0; pmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ch_parent.add_child(pmi)
 		st_roof.generate_normals(); var rm := st_roof.commit()
 		if rm.get_surface_count() > 0:
 			rm.surface_set_material(0, r_mat)
-			var rmi := MeshInstance3D.new(); rmi.mesh = rm; ch_parent.add_child(rmi)
+			var rmi := MeshInstance3D.new(); rmi.mesh = rm; rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ch_parent.add_child(rmi)
 		if not tank_xfs.is_empty():
 			var tmm := MultiMesh.new(); tmm.transform_format = MultiMesh.TRANSFORM_3D; tmm.mesh = tank_m; tmm.instance_count = tank_xfs.size()
 			for ti in range(tank_xfs.size()): tmm.set_instance_transform(ti, tank_xfs[ti])
-			var tmmi := MultiMeshInstance3D.new(); tmmi.multimesh = tmm; ch_parent.add_child(tmmi)
+			var tmmi := MultiMeshInstance3D.new(); tmmi.multimesh = tmm; tmmi.visibility_range_end = 340.0; tmmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ch_parent.add_child(tmmi)
 		if has_col:
 			var cbody := StaticBody3D.new(); cbody.collision_layer = 2
 			var cs := CollisionShape3D.new(); cs.shape = col_st.commit().create_trimesh_shape()
@@ -262,8 +242,9 @@ func _build_side_streets(side_streets: Array) -> void:
 	var m := st.commit()
 	if m.get_surface_count() > 0:
 		var mat := StandardMaterial3D.new()
-		mat.albedo_texture = load("res://assets/textures/asphalt_diff.jpg")
-		mat.albedo_color = Color(0.42, 0.43, 0.45); mat.roughness = 0.90; mat.metallic_specular = 0.10
+		mat.albedo_texture = load("res://assets/textures/pbr_yemen/yemen_asphalt_diff.jpg")
+		mat.normal_enabled = true; mat.normal_texture = load("res://assets/textures/pbr_yemen/yemen_asphalt_nor.jpg")
+		mat.albedo_color = Color(0.76, 0.77, 0.80); mat.roughness = 0.90; mat.metallic_specular = 0.08
 		mat.uv1_triplanar = true; mat.uv1_scale = Vector3(0.14, 0.14, 0.14)
 		m.surface_set_material(0, mat)
 		var mi := MeshInstance3D.new(); mi.name = "RealOSMSideStreets"; mi.mesh = m
@@ -297,16 +278,13 @@ func _build_continuous_sidewalks_and_lamps(world: YemenWorld) -> void:
 
 	if has_sw:
 		sw_st.generate_normals(); var sw_mesh := sw_st.commit()
-		var curb_img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
-		curb_img.fill(Color(0.39, 0.36, 0.32))
-		for y in range(128):
-			var is_w := ((y / 32) % 2 == 0)
-			for x in range(106, 128): curb_img.set_pixel(x, y, Color(0.76, 0.73, 0.67) if is_w else Color(0.14, 0.14, 0.14))
-			if y % 32 == 0:
-				for x in range(106): curb_img.set_pixel(x, y, Color(0.31, 0.29, 0.26))
-		curb_img.generate_mipmaps()
-		var sw_mat := StandardMaterial3D.new(); sw_mat.albedo_texture = ImageTexture.create_from_image(curb_img)
-		sw_mat.roughness = 0.96; sw_mat.metallic_specular = 0.08
+		var sw_mat := StandardMaterial3D.new()
+		sw_mat.albedo_texture = load("res://assets/textures/yemen_atlases/ibb_sidewalk_pbr_diff.jpg")
+		sw_mat.normal_enabled = true
+		sw_mat.normal_texture = load("res://assets/textures/yemen_atlases/ibb_sidewalk_pbr_nor.jpg")
+		sw_mat.normal_scale = 0.78
+		sw_mat.roughness_texture = load("res://assets/textures/yemen_atlases/ibb_sidewalk_pbr_rough.jpg")
+		sw_mat.roughness = 0.92; sw_mat.metallic_specular = 0.08
 		sw_mesh.surface_set_material(0, sw_mat)
 		var sw_mi := MeshInstance3D.new(); sw_mi.name = "ContinuousIbbSidewalks"; sw_mi.mesh = sw_mesh
 		sw_mi.create_trimesh_collision(); add_child(sw_mi)
@@ -319,8 +297,8 @@ func _build_continuous_sidewalks_and_lamps(world: YemenWorld) -> void:
 		var b_sides: Array[float] = [-1.0, 1.0]
 		for bs in b_sides:
 			bollard_xfs.append(Transform3D(Basis(Vector3.UP, yaw), rp + right * (bs * (hw + 0.60)) + Vector3(0, 0.68, 0)))
-	var bol_mat := StandardMaterial3D.new(); bol_mat.albedo_color = Color(0.80, 0.77, 0.70); bol_mat.roughness = 0.92; bol_mat.metallic_specular = 0.08
-	var bol_m := BoxMesh.new(); bol_m.size = Vector3(0.26, 0.88, 0.26); bol_m.material = bol_mat
+	var bol_mat := StandardMaterial3D.new(); bol_mat.albedo_color = Color(0.84, 0.81, 0.74); bol_mat.roughness = 0.92; bol_mat.metallic_specular = 0.08
+	var bol_m := BoxMesh.new(); bol_m.size = Vector3(0.24, 0.86, 0.24); bol_m.material = bol_mat
 	_spawn_mm("MountainRoadBollards", bol_m, bollard_xfs)
 
 func _find_straight_index(world: YemenWorld, target_idx: int) -> int:
@@ -350,6 +328,78 @@ func _build_hero_landmarks(world: YemenWorld) -> void:
 	_build_overhead_gantry(world, i_after_majd, "طلعة بعدان • الشارع المزدوج", "فندق تاج إب ← شلال إب ← رأس النقيل ← الميدان")
 	_build_roadside_scenic_sign(world, clampi(world.waterfall_index - 6, 12, n - 12), "شلال إب • منتزه جبل بعدان", "منعطفات النقيل ← رأس النقيل ← الميدان")
 	_build_overhead_gantry(world, i_end, "الميدان • بعدان (نهاية المقطع 1)", "طبيع ← نجد العقماء ← الضوج ← شوط الفرس")
+
+func _build_handcrafted_ibb_landmarks(world: YemenWorld, parsed: Dictionary) -> void:
+	# 1. HANDCRAFTED ICONIC LANDMARK: مستشفى المجد التخصصي (Al-Majd Specialist Hospital) on the right branch!
+	var sign_font: Font = load("res://assets/fonts/Cairo.ttf")
+	var hosp_mat := _load_pbr_facade("facade_hospital_modern", 0.72, 0.80)
+	var stone_mat := _load_pbr_facade("facade_ibb_stone_res", 0.90, 0.88)
+	var cream_trim := StandardMaterial3D.new(); cream_trim.albedo_color = Color(0.94, 0.93, 0.89); cream_trim.roughness = 0.65
+	var hosp_blue := StandardMaterial3D.new(); hosp_blue.albedo_color = Color(0.08, 0.32, 0.56); hosp_blue.roughness = 0.35
+	var red_glow := StandardMaterial3D.new(); red_glow.albedo_color = Color(0.92, 0.14, 0.14); red_glow.emission_enabled = true; red_glow.emission = Color(0.96, 0.16, 0.14); red_glow.emission_energy_multiplier = 2.4
+	var gold_mat := StandardMaterial3D.new(); gold_mat.albedo_color = Color(0.86, 0.68, 0.24); gold_mat.metallic = 0.68; gold_mat.roughness = 0.28
+
+	var branches: Dictionary = parsed.get("almajdBranches", {})
+	var hosp_pts: Array = branches.get("hospitalRight", [])
+	if hosp_pts.size() >= 6:
+		var hp_mid: Dictionary = hosp_pts[mini(12, hosp_pts.size() - 2)]
+		var hp_nxt: Dictionary = hosp_pts[mini(13, hosp_pts.size() - 1)]
+		var b_pos := Vector3(float(hp_mid["x"]), float(hp_mid["y"]), float(hp_mid["z"]))
+		var b_dir := Vector3(float(hp_nxt["x"]) - b_pos.x, 0.0, float(hp_nxt["z"]) - b_pos.z).normalized()
+		var b_right := b_dir.cross(Vector3.UP).normalized()
+		var h_pos := b_pos + b_right * 26.0
+		h_pos.y = world.sample_terrain_height(h_pos.x, h_pos.z) - 1.2
+
+		var h_root := Node3D.new(); h_root.name = "HeroLandmark_AlMajdHospital"; h_root.position = h_pos
+		h_root.look_at(h_pos - b_right, Vector3.UP)
+		_get_chunk(int(world.road_cum_dist[world.junction_index] / 400.0)).add_child(h_root)
+
+		var main_b := MeshInstance3D.new(); var mbm := BoxMesh.new(); mbm.size = Vector3(28.0, 18.0, 15.0); mbm.material = hosp_mat
+		main_b.mesh = mbm; main_b.position = Vector3(0, 9.0, 0); h_root.add_child(main_b)
+		var wing_b := MeshInstance3D.new(); var wbm := BoxMesh.new(); wbm.size = Vector3(12.0, 14.0, 18.0); wbm.material = hosp_mat
+		wing_b.mesh = wbm; wing_b.position = Vector3(16.0, 7.0, 2.0); h_root.add_child(wing_b)
+		# Projecting ER ambulance canopy + blue medical roof crown + glowing red cross emblem
+		var er_canopy := MeshInstance3D.new(); var ecm := BoxMesh.new(); ecm.size = Vector3(12.0, 0.9, 6.2); ecm.material = hosp_blue
+		er_canopy.mesh = ecm; er_canopy.position = Vector3(0, 4.4, 9.8); h_root.add_child(er_canopy)
+		var crown := MeshInstance3D.new(); var crm := BoxMesh.new(); crm.size = Vector3(28.8, 1.8, 15.6); crm.material = hosp_blue
+		crown.mesh = crm; crown.position = Vector3(0, 18.6, 0); h_root.add_child(crown)
+		var cr_v := MeshInstance3D.new(); var cvm := BoxMesh.new(); cvm.size = Vector3(0.9, 3.0, 0.3); cvm.material = red_glow
+		cr_v.mesh = cvm; cr_v.position = Vector3(-9.5, 20.6, 7.9); h_root.add_child(cr_v)
+		var cr_h := MeshInstance3D.new(); var chm := BoxMesh.new(); chm.size = Vector3(3.0, 0.9, 0.3); chm.material = red_glow
+		cr_h.mesh = chm; cr_h.position = Vector3(-9.5, 20.6, 7.9); h_root.add_child(cr_h)
+		var h_lbl := Label3D.new()
+		h_lbl.text = "مستشفى المجد التخصصي\nطوارئ 24 ساعة • إب"
+		h_lbl.font = sign_font; h_lbl.font_size = 54; h_lbl.pixel_size = 0.015
+		h_lbl.modulate = Color(0.98, 0.99, 1.0); h_lbl.outline_size = 9; h_lbl.outline_modulate = Color(0.04, 0.18, 0.38)
+		h_lbl.position = Vector3(2.0, 21.0, 8.0)
+		h_root.add_child(h_lbl)
+
+	# 2. HANDCRAFTED ICONIC LANDMARK: فندق ومنتزه تاج إب (Taj Ibb Hotel & Resort) near upper Tal'at Ba'dan merge!
+	var taj_idx := clampi(world.dual_end_index - 22, 20, world.road_points.size() - 20)
+	var trp := world.road_points[taj_idx]
+	var tfwd := world.road_tangents[taj_idx]
+	var tright := tfwd.cross(Vector3.UP).normalized()
+	var t_pos := trp + tright * 32.0
+	t_pos.y = maxf(trp.y + 1.5, world.sample_terrain_height(t_pos.x, t_pos.z)) - 1.5
+
+	var t_root := Node3D.new(); t_root.name = "HeroLandmark_TajIbbHotel"; t_root.position = t_pos
+	t_root.look_at(trp, Vector3.UP)
+	_get_chunk(int(world.road_cum_dist[taj_idx] / 400.0)).add_child(t_root)
+
+	var t_base := MeshInstance3D.new(); var tbm := BoxMesh.new(); tbm.size = Vector3(32.0, 14.0, 16.0); tbm.material = stone_mat
+	t_base.mesh = tbm; t_base.position = Vector3(0, 7.0, 0); t_root.add_child(t_base)
+	var t_tower := MeshInstance3D.new(); var ttm := BoxMesh.new(); ttm.size = Vector3(14.0, 21.0, 14.0); ttm.material = stone_mat
+	t_tower.mesh = ttm; t_tower.position = Vector3(0, 10.5, -1.0); t_root.add_child(t_tower)
+	var t_crown := MeshInstance3D.new(); var tcm := BoxMesh.new(); tcm.size = Vector3(15.2, 1.2, 15.2); tcm.material = gold_mat
+	t_crown.mesh = tcm; t_crown.position = Vector3(0, 21.6, -1.0); t_root.add_child(t_crown)
+	var t_dome := MeshInstance3D.new(); var tdm := SphereMesh.new(); tdm.radius = 4.2; tdm.height = 5.4; tdm.material = gold_mat
+	t_dome.mesh = tdm; t_dome.position = Vector3(0, 23.8, -1.0); t_root.add_child(t_dome)
+	var t_lbl := Label3D.new()
+	t_lbl.text = "فندق ومنتزه تاج إب\nإطلالة جبل بعدان"
+	t_lbl.font = sign_font; t_lbl.font_size = 56; t_lbl.pixel_size = 0.015
+	t_lbl.modulate = Color(1.0, 0.94, 0.72); t_lbl.outline_size = 9; t_lbl.outline_modulate = Color(0.24, 0.14, 0.04)
+	t_lbl.position = Vector3(0, 23.0, 8.2); t_lbl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	t_root.add_child(t_lbl)
 
 func _build_overhead_gantry(world: YemenWorld, road_idx: int, title_txt: String, sub_txt: String) -> void:
 	var idx := clampi(road_idx, 0, world.road_points.size() - 1)
@@ -427,8 +477,10 @@ func _build_real_named_pois(world: YemenWorld, raw_pois: Array) -> void:
 	var sign_font: Font = load("res://assets/fonts/Cairo.ttf")
 	var mosque_white := StandardMaterial3D.new(); mosque_white.albedo_color = Color(0.95, 0.95, 0.92); mosque_white.roughness = 0.72
 	var dome_gold := StandardMaterial3D.new(); dome_gold.albedo_color = Color(0.84, 0.70, 0.26); dome_gold.metallic = 0.55; dome_gold.roughness = 0.28
-	var fuel_red := StandardMaterial3D.new(); fuel_red.albedo_color = Color(0.80, 0.14, 0.12); fuel_red.roughness = 0.42
-	var fuel_white := StandardMaterial3D.new(); fuel_white.albedo_color = Color(0.95, 0.95, 0.94); fuel_white.roughness = 0.50
+	var fuel_red := StandardMaterial3D.new(); fuel_red.albedo_color = Color(0.80, 0.14, 0.12); fuel_red.roughness = 0.36
+	var fuel_white := StandardMaterial3D.new(); fuel_white.albedo_color = Color(0.95, 0.95, 0.94); fuel_white.roughness = 0.45
+	var fuel_glow := StandardMaterial3D.new(); fuel_glow.albedo_color = Color(1.0, 0.96, 0.84); fuel_glow.emission_enabled = true; fuel_glow.emission = Color(1.0, 0.94, 0.78); fuel_glow.emission_energy_multiplier = 2.0
+	var pump_dark := StandardMaterial3D.new(); pump_dark.albedo_color = Color(0.16, 0.18, 0.22); pump_dark.roughness = 0.55
 
 	for p in raw_pois:
 		var pname: String = str(p["name"]); var kind: String = str(p["kind"])
@@ -455,13 +507,24 @@ func _build_real_named_pois(world: YemenWorld, raw_pois: Array) -> void:
 			var mina := MeshInstance3D.new(); var mm := CylinderMesh.new(); mm.top_radius = 0.65; mm.bottom_radius = 1.0; mm.height = 17.5; mm.material = mosque_white
 			mina.mesh = mm; mina.position = Vector3(3.6, 8.75, 3.6); poi_root.add_child(mina)
 		elif kind == "fuel" or "محطة" in pname or "مارح" in pname:
-			label_y = 7.2
-			var canopy := MeshInstance3D.new(); var cm := BoxMesh.new(); cm.size = Vector3(11.0, 1.0, 6.4); cm.material = fuel_red
-			canopy.mesh = cm; canopy.position = Vector3(0, 4.8, 0); poi_root.add_child(canopy)
-			var pxs: Array[float] = [-3.8, 3.8]
+			label_y = 7.6
+			# Detailed Yemeni Fuel Station: Backlit red/white canopy + steel pillars + 3D fuel pump islands + totem pylon!
+			var canopy := MeshInstance3D.new(); var cm := BoxMesh.new(); cm.size = Vector3(13.0, 1.15, 7.6); cm.material = fuel_red
+			canopy.mesh = cm; canopy.position = Vector3(0, 5.1, 0); poi_root.add_child(canopy)
+			var fascia := MeshInstance3D.new(); var fm_b := BoxMesh.new(); fm_b.size = Vector3(13.2, 0.34, 7.8); fm_b.material = fuel_white
+			fascia.mesh = fm_b; fascia.position = Vector3(0, 4.7, 0); poi_root.add_child(fascia)
+			var soffit := MeshInstance3D.new(); var sfm := BoxMesh.new(); sfm.size = Vector3(11.6, 0.12, 6.2); sfm.material = fuel_glow
+			soffit.mesh = sfm; soffit.position = Vector3(0, 4.48, 0); poi_root.add_child(soffit)
+			var pxs: Array[float] = [-4.2, 4.2]
 			for cx in pxs:
-				var col := MeshInstance3D.new(); var clm := BoxMesh.new(); clm.size = Vector3(0.5, 4.6, 0.5); clm.material = fuel_white
-				col.mesh = clm; col.position = Vector3(cx, 2.3, 0); poi_root.add_child(col)
+				var col := MeshInstance3D.new(); var clm := BoxMesh.new(); clm.size = Vector3(0.55, 4.8, 0.55); clm.material = fuel_white
+				col.mesh = clm; col.position = Vector3(cx, 2.4, 0); poi_root.add_child(col)
+				var isl := MeshInstance3D.new(); var im := BoxMesh.new(); im.size = Vector3(1.4, 0.3, 3.2); im.material = fuel_white
+				isl.mesh = im; isl.position = Vector3(cx, 0.15, 0); poi_root.add_child(isl)
+				var pump := MeshInstance3D.new(); var ppm := BoxMesh.new(); ppm.size = Vector3(0.75, 1.65, 0.65); ppm.material = pump_dark
+				pump.mesh = ppm; pump.position = Vector3(cx, 1.1, 1.1); poi_root.add_child(pump)
+			var totem := MeshInstance3D.new(); var ttm := BoxMesh.new(); ttm.size = Vector3(1.1, 6.2, 0.4); ttm.material = fuel_red
+			totem.mesh = ttm; totem.position = Vector3(7.4, 3.1, 2.8); poi_root.add_child(totem)
 
 		var badge_col := Color(0.98, 0.96, 0.86); var out_col := Color(0.05, 0.22, 0.14)
 		if kind == "hospital" or kind == "clinic": badge_col = Color(0.92, 0.98, 1.0); out_col = Color(0.05, 0.26, 0.52)
