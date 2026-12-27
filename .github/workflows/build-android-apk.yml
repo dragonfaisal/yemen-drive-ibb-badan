@@ -14,11 +14,16 @@ jobs:
     env:
       GODOT_VERSION: "4.3"
       GODOT_RELEASE: "4.3-stable"
-      APK_NAME: "YemenDrive_Ibb_Badan.apk"
+      APK_NAME: "YemenDrive_Phase1_AlMuwassalat_AlMaydan.apk"
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Phase 2 Gate — Automated Road Corridor Clearance Test
+        run: |
+          set -euo pipefail
+          python3 tools/test_corridor_clearance.py
 
       - name: Setup Java 17 (Temurin)
         uses: actions/setup-java@v4
@@ -49,7 +54,6 @@ jobs:
           set -euo pipefail
           SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "Using Android SDK: $SDK_DIR"
-          ls -la "$SDK_DIR"
 
           KEYSTORE="$HOME/.android/debug.keystore"
           if [ ! -f "$KEYSTORE" ]; then
@@ -77,11 +81,34 @@ jobs:
           set -euo pipefail
           godot --version
           godot --headless --path . --import --quit 2>&1 | tee /tmp/godot_import.log
-          # Fail fast if any GDScript parse error or shader syntax error occurred
           if grep -E "SCRIPT ERROR:|Parse Error:|SHADER ERROR:" /tmp/godot_import.log; then
             echo "Found script/shader errors during import!"
             exit 1
           fi
+
+      - name: Capture 4 real in-engine Godot screenshots (CP1..CP4)
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 mesa-utils
+          mkdir -p build
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" \
+            timeout 120 godot --rendering-driver opengl3 --windowed --resolution 1280x720 --path . -- --capture-shots \
+            2>&1 | tee /tmp/godot_capture.log
+          ls -lh build/shot_*.png
+          SHOT_COUNT=$(ls -1 build/shot_*.png | wc -l)
+          echo "Captured ${SHOT_COUNT} real in-engine screenshots."
+          if [ "$SHOT_COUNT" -lt 4 ]; then
+            echo "Expected 4 checkpoint screenshots!"
+            exit 1
+          fi
+
+      - name: Upload 4 Godot checkpoint screenshots artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Phase1-Screenshots
+          path: build/shot_*.png
+          if-no-files-found: error
 
       - name: Export signed Android APK
         run: |
@@ -102,21 +129,21 @@ jobs:
       - name: Upload APK workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: YemenDrive-Ibb-Badan-APK
+          name: YemenDrive-Phase1-APK
           path: build/${{ env.APK_NAME }}
           if-no-files-found: error
 
-      - name: Publish APK to GitHub Release (1-tap Android download)
+      - name: Publish APK & screenshots to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG="v3.0.0-almajd-dalal"
-          NOTES="الإصدار 3.0 من **محاكي إب ← الضوج ← دلال**: البداية من **جولة مستشفى المجد ومثلث المواصلات** بـ **1,506 مبنى حقيقي من القمر الصناعي**، **76 محلاً ومعلم حقيقي بأسمائهم**، مساجد، محطات بترول، ناس على الأرصفة، فيزياء ثابتة 100% لا تنقلب، وتحكم ضغط ◀ ▶ افتراضياً!"
+          TAG="v4.0.0-phase1-pilot"
+          NOTES="المرحلة 1–4 التجريبية (المقطع 1: **مثلث المواصلات ← جولة المجد ← طلعة بعدان والنقيل ← الميدان** بطول **8.91 كم**): **798 مبنى بمضلعات OpenStreetMap الحقيقية** (0 تداخلات على الطريق باختبار آلي)، قواعد حجرية لكل مبنى، **85 شارعاً فرعياً حقيقياً**، **23 معلماً بأسمائهم الحقيقية**، تضاريس مسطّحة عالية الدقة (251×251 Zoom-13 DEM)، وإسناد OpenStreetMap ODbL مرئي داخل اللعبة."
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "build/${APK_NAME}" --clobber
+            gh release upload "$TAG" "build/${APK_NAME}" build/shot_*.png --clobber
           else
-            gh release create "$TAG" "build/${APK_NAME}" \
-              --title "محاكي إب v3.0: جولة المجد ← الضوج ← دلال (Android APK)" \
+            gh release create "$TAG" "build/${APK_NAME}" build/shot_*.png \
+              --title "محاكي إب — المرحلة 1: مثلث المواصلات ← جولة المجد ← طلعة بعدان ← الميدان" \
               --notes "$NOTES"
           fi

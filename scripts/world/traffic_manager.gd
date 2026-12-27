@@ -26,12 +26,12 @@ func setup(world: YemenWorld) -> void:
 		"res://assets/models/cars/corolla_sedan.glb",
 	]
 
-	for i in range(18):
+	for i in range(14):
 		var tc := TrafficCar.new()
 		tc.direction = -1.0 if i % 2 == 0 else 1.0
 		tc.lane_offset = 2.65 * tc.direction
-		tc.speed_mps = randf_range(9.0, 14.5)
-		tc.dist_m = float(i + 1) * (world.total_distance_m / 19.5)
+		tc.speed_mps = randf_range(8.5, 13.5)
+		tc.dist_m = float(i + 1) * (world.total_distance_m / 15.0)
 		tc.node = _build_traffic_glb(glb_paths[i % glb_paths.size()])
 		add_child(tc.node)
 		_cars.append(tc)

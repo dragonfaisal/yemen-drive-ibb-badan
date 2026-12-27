@@ -152,13 +152,13 @@ func _build_ui() -> void:
 	rpm_bg.add_child(_rpm_fill)
 
 	_zone_lbl = Label.new()
-	_zone_lbl.text = "جولة مستشفى المجد - مثلث المواصلات"
+	_zone_lbl.text = "1. مثلث المواصلات (بداية المسار)"
 	_zone_lbl.add_theme_font_size_override("font_size", 15)
 	_zone_lbl.add_theme_color_override("font_color", Color(0.98, 0.86, 0.42))
 	tv.add_child(_zone_lbl)
 
 	_alt_dist_lbl = Label.new()
-	_alt_dist_lbl.text = "1,888 م  •  38.4 كم ← دلال"
+	_alt_dist_lbl.text = "1,903 م  •  8.9 كم ← الميدان"
 	_alt_dist_lbl.add_theme_font_size_override("font_size", 14)
 	_alt_dist_lbl.add_theme_color_override("font_color", Color(0.84, 0.92, 0.98))
 	tv.add_child(_alt_dist_lbl)
@@ -170,22 +170,41 @@ func _build_ui() -> void:
 	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(minimap)
 
-	# Top-Center Active Car Badge
+	# Top-Center Active Car & Route Badge
 	_car_name_lbl = Label.new()
-	_car_name_lbl.text = "تويوتا شاص 79 • جولة المجد ← الضوج ← شوط الفرس ← دلال"
+	_car_name_lbl.text = "تويوتا شاص 79 • مثلث المواصلات ← جولة المجد ← طلعة بعدان ← الميدان"
 	_car_name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_car_name_lbl.anchor_left = 0.5
 	_car_name_lbl.anchor_right = 0.5
-	_car_name_lbl.offset_left = -260
-	_car_name_lbl.offset_right = 260
+	_car_name_lbl.offset_left = -290
+	_car_name_lbl.offset_right = 290
 	_car_name_lbl.offset_top = 14
 	_car_name_lbl.offset_bottom = 46
-	_car_name_lbl.add_theme_font_size_override("font_size", 16)
+	_car_name_lbl.add_theme_font_size_override("font_size", 15)
 	_car_name_lbl.add_theme_color_override("font_color", Color(1.0, 0.99, 0.96, 0.95))
 	_car_name_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.72))
 	_car_name_lbl.add_theme_constant_override("shadow_offset_y", 2)
 	_car_name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(_car_name_lbl)
+
+	# Permanent visible OpenStreetMap ODbL license attribution (Phase 1 Requirement)
+	var osm_lbl := Label.new()
+	osm_lbl.text = "بيانات الخريطة والمباني © مساهمو OpenStreetMap (ODbL)"
+	osm_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	osm_lbl.anchor_left = 0.5
+	osm_lbl.anchor_right = 0.5
+	osm_lbl.anchor_top = 1.0
+	osm_lbl.anchor_bottom = 1.0
+	osm_lbl.offset_left = -220
+	osm_lbl.offset_right = 220
+	osm_lbl.offset_top = -30
+	osm_lbl.offset_bottom = -6
+	osm_lbl.add_theme_font_size_override("font_size", 12)
+	osm_lbl.add_theme_color_override("font_color", Color(0.95, 0.97, 0.98, 0.78))
+	osm_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	osm_lbl.add_theme_constant_override("shadow_offset_y", 1)
+	osm_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_root.add_child(osm_lbl)
 
 	# 2. Top-Right Action Bar (Garage, Fast Travel, Camera, Weather, Settings ☰)
 	var top_right := HBoxContainer.new()
@@ -440,13 +459,10 @@ func _build_travel_modal() -> void:
 	v.add_child(title)
 
 	var stops: Array[Array] = [
-		["majd", "1. جولة مستشفى المجد — مثلث المواصلات (إب)"],
-		["ibb", "2. مخرج إب — بداية خط بعدان"],
-		["naqeel", "3. قمة نقيل بعدان (2,650 م)"],
-		["hisan", "4. حيسان — مدرجات بعدان"],
-		["dawj", "5. شلال الضوج — سارات"],
-		["shawt", "6. شوط الفرس — قرية الرصد"],
-		["dalal", "7. دلال — بعدان (نهاية الطريق)"],
+		["cp1_almuwassalat", "1. مثلث المواصلات (إب) — بداية المسار (0.0 كم)"],
+		["cp2_almajd", "2. جولة المجد ومستشفى المجد (0.95 كم)"],
+		["cp3_ras_alnaqil", "3. طلعة بعدان ورأس النقيل (5.0 كم)"],
+		["cp4_almaydan", "4. الميدان — بعدان (نهاية المقطع 1 • 8.9 كم)"],
 	]
 	for st in stops:
 		var lm_id: String = st[0]
@@ -511,7 +527,7 @@ func _toggle_zen_mode() -> void:
 
 func set_car_title(car_name: String) -> void:
 	if _car_name_lbl:
-		_car_name_lbl.text = car_name + "  •  إب ← الضوج ← شوط الفرس ← دلال"
+		_car_name_lbl.text = car_name + "  •  مثلث المواصلات ← جولة المجد ← طلعة بعدان ← الميدان"
 
 func set_camera_label(txt: String) -> void:
 	if _cam_btn: _cam_btn.text = txt
@@ -550,7 +566,7 @@ func update_telemetry(speed_kmh: float, gear: String, rpm_norm: float, altitude_
 		_rpm_fill.color = Color(0.94, 0.28, 0.22) if rpm_norm > 0.84 else Color(0.26, 0.88, 0.56)
 	if _zone_lbl: _zone_lbl.text = zone_name
 	if _alt_dist_lbl:
-		var dist_txt := "وصلت إلى دلال! ★" if remain_km <= 0.18 else ("%.1f كم ← دلال" % remain_km)
+		var dist_txt := "وصلت إلى الميدان (بعدان)! ★" if remain_km <= 0.18 else ("%.1f كم ← الميدان" % remain_km)
 		_alt_dist_lbl.text = "%d م  •  %s" % [int(round(altitude_m)), dist_txt]
 
 func _is_modal_open() -> bool:
