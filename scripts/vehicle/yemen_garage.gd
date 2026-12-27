@@ -238,22 +238,23 @@ static func build_interior(root: Node3D, spec: Dictionary) -> Node3D:
 	var leather_mat := StandardMaterial3D.new(); leather_mat.albedo_color = Color(0.18, 0.16, 0.15); leather_mat.roughness = 0.62
 	var wood_mat := StandardMaterial3D.new(); wood_mat.albedo_color = Color(0.46, 0.25, 0.12); wood_mat.roughness = 0.28; wood_mat.clearcoat_enabled = true; wood_mat.clearcoat = 0.7
 	var chrome_mat := StandardMaterial3D.new(); chrome_mat.albedo_color = Color(0.88, 0.90, 0.92); chrome_mat.metallic = 0.92; chrome_mat.roughness = 0.16
-	var hood_mat := StandardMaterial3D.new(); hood_mat.albedo_color = spec["paint"]; hood_mat.metallic = 0.30; hood_mat.roughness = 0.20; hood_mat.clearcoat_enabled = true; hood_mat.clearcoat = 0.9
+	var hood_mat := StandardMaterial3D.new(); hood_mat.albedo_color = (spec["paint"] as Color).darkened(0.08); hood_mat.metallic = 0.18; hood_mat.roughness = 0.34; hood_mat.clearcoat_enabled = true; hood_mat.clearcoat = 0.55
 	var cluster_bg := StandardMaterial3D.new(); cluster_bg.albedo_color = Color(0.04, 0.06, 0.08); cluster_bg.roughness = 0.35
 	var dial_glow := StandardMaterial3D.new(); dial_glow.albedo_color = Color(0.18, 0.86, 0.64); dial_glow.emission_enabled = true; dial_glow.emission = Color(0.24, 0.92, 0.68); dial_glow.emission_energy_multiplier = 1.6
 	var needle_glow := StandardMaterial3D.new(); needle_glow.albedo_color = Color(1.0, 0.32, 0.14); needle_glow.emission_enabled = true; needle_glow.emission = Color(1.0, 0.36, 0.14); needle_glow.emission_energy_multiplier = 2.0
 
 	# Visible painted front hood ("الكبوت") extending forward ahead of the windshield!
 	if not is_van:
-		_box(root, Vector3(1.74, 0.10, 1.38), Vector3(0.0, dash_y + 0.08, dash_z + 0.88), hood_mat)
-		_box(root, Vector3(0.64, 0.04, 1.24), Vector3(0.0, dash_y + 0.14, dash_z + 0.86), hood_mat) # Sculpted Shas hood bulge
-		# Side mirrors visible outside left/right windows
-		var m_xs: Array[float] = [-1.02, 1.02]
+		_box(root, Vector3(1.74, 0.10, 1.38), Vector3(0.0, dash_y + 0.05, dash_z + 0.88), hood_mat)
+		_box(root, Vector3(0.64, 0.04, 1.24), Vector3(0.0, dash_y + 0.11, dash_z + 0.86), hood_mat) # Sculpted Shas hood bulge
+		# Sleek exterior side mirrors positioned cleanly outside the doors
+		var m_xs: Array[float] = [-1.06, 1.06]
 		for sx in m_xs:
-			_box(root, Vector3(0.18, 0.14, 0.08), Vector3(sx, dash_y + 0.24, dash_z - 0.14), dash_mat)
+			_box(root, Vector3(0.14, 0.09, 0.06), Vector3(sx, dash_y + 0.18, dash_z + 0.06), dash_mat)
 
-	# Main sculpted dashboard + Land Cruiser wood-grain accent strip + AC vents
+	# Main sculpted dashboard + closed lower footwell panel + Land Cruiser wood-grain strip
 	_box(root, Vector3(1.78, 0.24, 0.56), Vector3(0.0, dash_y, dash_z), dash_mat)
+	_box(root, Vector3(1.82, 0.58, 0.42), Vector3(0.0, dash_y - 0.36, dash_z - 0.06), dash_mat)
 	_box(root, Vector3(1.68, 0.045, 0.05), Vector3(0.0, dash_y + 0.06, dash_z - 0.27), wood_mat)
 	_box(root, Vector3(0.28, 0.12, 0.04), Vector3(0.0, dash_y + 0.02, dash_z - 0.28), cluster_bg) # Center display / radio
 
@@ -278,19 +279,17 @@ static func build_interior(root: Node3D, spec: Dictionary) -> Node3D:
 	_box(root, Vector3(0.02, 0.08, 0.02), Vector3(0.0, dash_y + 0.71, dash_z - 0.24), dash_mat)
 	_box(root, Vector3(0.20, 0.048, 0.022), Vector3(0.0, dash_y + 0.66, dash_z - 0.24), dash_mat)
 
-	# Clearly Visible Rotating 3D Leather & Wood-Trim Land Cruiser Steering Wheel!
+	# Clearly Visible Rotating 3D Leather Land Cruiser Steering Wheel (clean round rim!)
 	var pivot := Node3D.new()
 	pivot.position = Vector3(0.44, dash_y + 0.16, dash_z - 0.38)
 	pivot.rotation_degrees = Vector3(22.0, 0.0, 0.0)
 	root.add_child(pivot)
 
 	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new(); torus.inner_radius = 0.165; torus.outer_radius = 0.195; torus.rings = 24; torus.ring_segments = 12; torus.material = leather_mat
+	var torus := TorusMesh.new(); torus.inner_radius = 0.165; torus.outer_radius = 0.195; torus.rings = 28; torus.ring_segments = 14; torus.material = leather_mat
 	ring.mesh = torus; ring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	pivot.add_child(ring)
 
-	# Classic Toyota Land Cruiser top wood-grain grip arc
-	_box(pivot, Vector3(0.14, 0.034, 0.034), Vector3(0.0, 0.178, 0.0), wood_mat)
 	# 3 ergonomic spokes + chrome hub emblem
 	_box(pivot, Vector3(0.32, 0.032, 0.024), Vector3(0.0, -0.015, 0.0), leather_mat)
 	_box(pivot, Vector3(0.040, 0.15, 0.024), Vector3(0.0, -0.095, 0.0), leather_mat)

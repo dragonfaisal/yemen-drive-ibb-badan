@@ -338,17 +338,17 @@ func _find_straight_index(world: YemenWorld, target_idx: int) -> int:
 
 func _build_hero_landmarks(world: YemenWorld) -> void:
 	if world.road_points.size() < 40: return
+	var n := world.road_points.size()
 	var i_start := _find_straight_index(world, 34)
-	# Directional sign strictly BEFORE Al-Majd 4-Way Junction facing driver coming from Al-Muwassalat!
-	var i_before_majd := _find_straight_index(world, world.junction_index - 9)
-	var i_after_majd := _find_straight_index(world, world.junction_index + 34)
-	var i_wf := _find_straight_index(world, world.waterfall_index - 12)
-	var i_end := _find_straight_index(world, world.road_points.size() - 12)
+	# Directional sign strictly IN FRONT of cp2_before_almajd (idx=229) and BEFORE Al-Majd 4-Way (idx=245)!
+	var i_before_majd := clampi(world.junction_index - 8, 12, n - 12)
+	var i_after_majd := _find_straight_index(world, world.junction_index + 42)
+	var i_end := _find_straight_index(world, n - 18)
 
 	_build_overhead_gantry(world, i_start, "مثلث المواصلات • إب", "طوالي تقاطع المجد ← طلعة بعدان ← الميدان")
 	_build_overhead_gantry(world, i_before_majd, "تقاطع المجد • إب", "طلعة بعدان طوالي ↑  |  مستشفى المجد يمين →  |  مفرق ميتم شمال ←")
 	_build_overhead_gantry(world, i_after_majd, "طلعة بعدان • الشارع المزدوج", "فندق تاج إب ← شلال إب ← رأس النقيل ← الميدان")
-	_build_overhead_gantry(world, i_wf, "شلال إب • منتزه جبل بعدان", "منعطفات النقيل ← رأس النقيل ← الميدان")
+	_build_roadside_scenic_sign(world, clampi(world.waterfall_index - 6, 12, n - 12), "شلال إب • منتزه جبل بعدان", "منعطفات النقيل ← رأس النقيل ← الميدان")
 	_build_overhead_gantry(world, i_end, "الميدان • بعدان (نهاية المقطع 1)", "طبيع ← نجد العقماء ← الضوج ← شوط الفرس")
 
 func _build_overhead_gantry(world: YemenWorld, road_idx: int, title_txt: String, sub_txt: String) -> void:
@@ -356,36 +356,72 @@ func _build_overhead_gantry(world: YemenWorld, road_idx: int, title_txt: String,
 	var rp := world.road_points[idx]; var fwd := world.road_tangents[idx]
 	var g_root := Node3D.new(); g_root.position = rp; g_root.look_at(rp + fwd, Vector3.UP); add_child(g_root)
 
-	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.62, 0.66, 0.70); steel.metallic = 0.75; steel.roughness = 0.35
-	var board_m := StandardMaterial3D.new(); board_m.albedo_color = Color(0.04, 0.30, 0.18); board_m.roughness = 0.42
-	var trim_gold := StandardMaterial3D.new(); trim_gold.albedo_color = Color(0.90, 0.74, 0.26); trim_gold.roughness = 0.38
+	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.58, 0.62, 0.66); steel.metallic = 0.65; steel.roughness = 0.42
+	var board_m := StandardMaterial3D.new(); board_m.albedo_color = Color(0.03, 0.28, 0.16); board_m.roughness = 0.55
+	var trim_gold := StandardMaterial3D.new(); trim_gold.albedo_color = Color(0.92, 0.76, 0.26); trim_gold.roughness = 0.40
 
-	var span := world.get_road_half_width(idx) + 2.05
+	# Stand BOTH gantry legs cleanly outside the sidewalk curb (never in lane or on edge line!)
+	var span := world.get_road_half_width(idx) + 2.85
 	var pxs: Array[float] = [-span, span]
 	for sx in pxs:
-		var pil := MeshInstance3D.new(); var pm := CylinderMesh.new(); pm.top_radius = 0.20; pm.bottom_radius = 0.24; pm.height = 8.4; pm.radial_segments = 10; pm.material = steel
-		pil.mesh = pm; pil.position = Vector3(sx, 4.2, 0); g_root.add_child(pil)
+		var pil := MeshInstance3D.new(); var pm := CylinderMesh.new(); pm.top_radius = 0.18; pm.bottom_radius = 0.22; pm.height = 8.6; pm.radial_segments = 10; pm.material = steel
+		pil.mesh = pm; pil.position = Vector3(sx, 4.3, 0); g_root.add_child(pil)
 
-	var beam := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(span * 2.0 + 0.6, 0.34, 0.34); bm.material = steel
-	beam.mesh = bm; beam.position = Vector3(0, 7.95, -0.22); g_root.add_child(beam)
+	var beam := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(span * 2.0 + 0.5, 0.32, 0.32); bm.material = steel
+	beam.mesh = bm; beam.position = Vector3(0, 8.10, -0.22); g_root.add_child(beam)
 
-	var sign_w := minf(14.8, span * 1.68)
-	var sign_b := MeshInstance3D.new(); var sbm := BoxMesh.new(); sbm.size = Vector3(sign_w, 2.55, 0.22); sbm.material = board_m
-	sign_b.mesh = sbm; sign_b.position = Vector3(0, 7.10, 0); g_root.add_child(sign_b)
+	var sign_w := minf(16.0, span * 1.56)
+	var sign_b := MeshInstance3D.new(); var sbm := BoxMesh.new(); sbm.size = Vector3(sign_w, 2.85, 0.22); sbm.material = board_m
+	sign_b.mesh = sbm; sign_b.position = Vector3(0, 7.15, 0); g_root.add_child(sign_b)
 
 	var border_top := MeshInstance3D.new(); var btm := BoxMesh.new(); btm.size = Vector3(sign_w + 0.2, 0.14, 0.26); btm.material = trim_gold
-	border_top.mesh = btm; border_top.position = Vector3(0, 8.40, 0); g_root.add_child(border_top)
+	border_top.mesh = btm; border_top.position = Vector3(0, 8.60, 0); g_root.add_child(border_top)
 
 	var sign_font: Font = load("res://assets/fonts/Cairo.ttf")
 	var szs: Array[float] = [1.0, -1.0]
 	for sz in szs:
 		var lbl := Label3D.new()
 		lbl.text = title_txt + "\n" + sub_txt
-		lbl.font = sign_font; lbl.font_size = 34; lbl.pixel_size = 0.0098
-		lbl.modulate = Color(1.0, 0.99, 0.94); lbl.outline_size = 5; lbl.outline_modulate = Color(0.02, 0.12, 0.08)
-		lbl.position = Vector3(0, 7.10, sz * 0.14)
+		lbl.font = sign_font; lbl.font_size = 44; lbl.pixel_size = 0.0112
+		lbl.modulate = Color(1.0, 0.99, 0.94); lbl.outline_size = 8; lbl.outline_modulate = Color(0.01, 0.10, 0.06)
+		lbl.position = Vector3(0, 7.15, sz * 0.15)
 		if sz < 0.0: lbl.rotation_degrees = Vector3(0, 180.0, 0)
 		g_root.add_child(lbl)
+
+func _build_roadside_scenic_sign(world: YemenWorld, road_idx: int, title_txt: String, sub_txt: String) -> void:
+	# Clean single-side roadside scenic sign on uphill shoulder (never spans across tight mountain hairpins!)
+	var idx := clampi(road_idx, 0, world.road_points.size() - 1)
+	var rp := world.road_points[idx]; var fwd := world.road_tangents[idx]
+	var right := fwd.cross(Vector3.UP).normalized()
+	var hl := world.sample_terrain_height(rp.x - right.x * 10.0, rp.z - right.z * 10.0)
+	var hr := world.sample_terrain_height(rp.x + right.x * 10.0, rp.z + right.z * 10.0)
+	var side_s := -1.0 if hl > hr else 1.0
+	var hw := world.get_road_half_width(idx)
+	var pos := rp + right * (side_s * (hw + 2.6))
+	pos.y = maxf(rp.y, world.sample_terrain_height(pos.x, pos.z))
+
+	var s_root := Node3D.new(); s_root.position = pos; s_root.look_at(pos + fwd, Vector3.UP); add_child(s_root)
+	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.58, 0.62, 0.66); steel.metallic = 0.65; steel.roughness = 0.42
+	var board_m := StandardMaterial3D.new(); board_m.albedo_color = Color(0.04, 0.30, 0.18); board_m.roughness = 0.55
+
+	var pxs: Array[float] = [-1.4, 1.4]
+	for px in pxs:
+		var pil := MeshInstance3D.new(); var pm := CylinderMesh.new(); pm.top_radius = 0.10; pm.bottom_radius = 0.12; pm.height = 4.6; pm.radial_segments = 8; pm.material = steel
+		pil.mesh = pm; pil.position = Vector3(px, 2.3, 0); s_root.add_child(pil)
+
+	var sb := MeshInstance3D.new(); var sbm := BoxMesh.new(); sbm.size = Vector3(5.6, 1.85, 0.18); sbm.material = board_m
+	sb.mesh = sbm; sb.position = Vector3(0, 4.15, 0); s_root.add_child(sb)
+
+	var sign_font: Font = load("res://assets/fonts/Cairo.ttf")
+	var szs: Array[float] = [1.0, -1.0]
+	for sz in szs:
+		var lbl := Label3D.new()
+		lbl.text = title_txt + "\n" + sub_txt
+		lbl.font = sign_font; lbl.font_size = 38; lbl.pixel_size = 0.0085
+		lbl.modulate = Color(1.0, 0.99, 0.94); lbl.outline_size = 7; lbl.outline_modulate = Color(0.01, 0.10, 0.06)
+		lbl.position = Vector3(0, 4.15, sz * 0.12)
+		if sz < 0.0: lbl.rotation_degrees = Vector3(0, 180.0, 0)
+		s_root.add_child(lbl)
 
 func _build_real_named_pois(world: YemenWorld, raw_pois: Array) -> void:
 	var sign_font: Font = load("res://assets/fonts/Cairo.ttf")
