@@ -26,7 +26,7 @@ var brake_output: float = 0.0
 var handbrake_output: bool = false
 var horn_output: bool = false
 
-var steer_mode: int = 0 # 0 = سلايدر ناعم, 1 = أزرار, 2 = ميلان الهاتف (جيروسكوب)
+var steer_mode: int = 1 # 0 = سلايدر ناعم, 1 = أزرار ضغط (الافتراضي), 2 = ميلان الهاتف (جيروسكوب)
 var zen_mode: bool = false
 
 # Independent multi-touch finger indices
@@ -152,27 +152,27 @@ func _build_ui() -> void:
 	rpm_bg.add_child(_rpm_fill)
 
 	_zone_lbl = Label.new()
-	_zone_lbl.text = "شلال الضوج - سارات"
+	_zone_lbl.text = "جولة مستشفى المجد - مثلث المواصلات"
 	_zone_lbl.add_theme_font_size_override("font_size", 15)
 	_zone_lbl.add_theme_color_override("font_color", Color(0.98, 0.86, 0.42))
 	tv.add_child(_zone_lbl)
 
 	_alt_dist_lbl = Label.new()
-	_alt_dist_lbl.text = "2,216 م  •  6.2 كم ← دلال"
+	_alt_dist_lbl.text = "1,888 م  •  38.4 كم ← دلال"
 	_alt_dist_lbl.add_theme_font_size_override("font_size", 14)
 	_alt_dist_lbl.add_theme_color_override("font_color", Color(0.84, 0.92, 0.98))
 	tv.add_child(_alt_dist_lbl)
 
-	# Live GPS Mini-Map right beneath telemetry
+	# Live GPS Mini-Map cleanly below telemetry card (zero overlap!)
 	minimap = MinimapControl.new()
-	minimap.position = Vector2(18, 134)
-	minimap.size = Vector2(168, 94)
+	minimap.position = Vector2(18, 166)
+	minimap.size = Vector2(168, 92)
 	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(minimap)
 
 	# Top-Center Active Car Badge
 	_car_name_lbl = Label.new()
-	_car_name_lbl.text = "تويوتا شاص 79 • إب ← الضوج ← شوط الفرس ← دلال"
+	_car_name_lbl.text = "تويوتا شاص 79 • جولة المجد ← الضوج ← شوط الفرس ← دلال"
 	_car_name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_car_name_lbl.anchor_left = 0.5
 	_car_name_lbl.anchor_right = 0.5
@@ -255,6 +255,7 @@ func _build_ui() -> void:
 	_steer_pad.offset_bottom = -28
 	_steer_pad.add_theme_stylebox_override("panel", _make_glass(Color(0.05, 0.08, 0.12, 0.56), 28))
 	_steer_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_steer_pad.visible = false
 	_hud_root.add_child(_steer_pad)
 
 	# Horizontal guide bar + crisp center notch
@@ -279,11 +280,11 @@ func _build_ui() -> void:
 	_steer_thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_steer_pad.add_child(_steer_thumb)
 
-	# Optional Left/Right Buttons
-	_btn_left_panel = _make_touch_pad("◀", Vector2(24, -128), Vector2(150, -28), Color(0.06, 0.10, 0.14, 0.68), false)
-	_btn_right_panel = _make_touch_pad("▶", Vector2(166, -128), Vector2(292, -28), Color(0.06, 0.10, 0.14, 0.68), false)
-	_btn_left_panel.visible = false
-	_btn_right_panel.visible = false
+	# Default Press-Button Steering (◀ ▶) — ergonomic, crisp, responsive!
+	_btn_left_panel = _make_touch_pad("◀", Vector2(24, -148), Vector2(158, -28), Color(0.06, 0.10, 0.15, 0.76), false, 34)
+	_btn_right_panel = _make_touch_pad("▶", Vector2(174, -148), Vector2(308, -28), Color(0.06, 0.10, 0.15, 0.76), false, 34)
+	_btn_left_panel.visible = true
+	_btn_right_panel.visible = true
 
 	# 4. Bottom-Right Clean Zero-Overlap Driving Strip + Pedals
 	# Upper auxiliary strip (well above pedals with clean 22px gap!)
@@ -339,7 +340,7 @@ func _build_settings_drawer() -> void:
 	dv.add_child(_time_btn)
 
 	_steer_mode_btn = Button.new()
-	_steer_mode_btn.text = "التوجيه: سلايدر ناعم"
+	_steer_mode_btn.text = "التوجيه: أزرار ◀ ▶"
 	_style_btn(_steer_mode_btn, Color(0.12, 0.18, 0.24, 0.85), 15)
 	_steer_mode_btn.pressed.connect(_on_cycle_steer_mode)
 	dv.add_child(_steer_mode_btn)
@@ -421,30 +422,31 @@ func _build_travel_modal() -> void:
 	_travel_modal = PanelContainer.new()
 	_travel_modal.anchor_left = 0.5; _travel_modal.anchor_right = 0.5
 	_travel_modal.anchor_top = 0.5; _travel_modal.anchor_bottom = 0.5
-	_travel_modal.offset_left = -220; _travel_modal.offset_right = 220
-	_travel_modal.offset_top = -195; _travel_modal.offset_bottom = 195
+	_travel_modal.offset_left = -240; _travel_modal.offset_right = 240
+	_travel_modal.offset_top = -225; _travel_modal.offset_bottom = 225
 	_travel_modal.visible = false
 	_travel_modal.add_theme_stylebox_override("panel", _make_glass(Color(0.05, 0.08, 0.12, 0.94), 20, Color(0.28, 0.90, 0.58, 0.55)))
 	_hud_root.add_child(_travel_modal)
 
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
+	v.add_theme_constant_override("separation", 6)
 	_travel_modal.add_child(v)
 
 	var title := Label.new()
 	title.text = "محطات الطريق الحقيقية (انتقال سريع)"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 19)
+	title.add_theme_font_size_override("font_size", 18)
 	title.add_theme_color_override("font_color", Color(0.36, 0.94, 0.64))
 	v.add_child(title)
 
 	var stops: Array[Array] = [
-		["ibb", "1. بداية إب — خط بعدان (34 كم كاملة)"],
-		["naqeel", "2. قمة نقيل بعدان (2,650 م)"],
-		["hisan", "3. حيسان — مدرجات بعدان"],
-		["dawj", "4. شلال الضوج — سارات (مرور نحو شوط الفرس)"],
-		["shawt", "5. شوط الفرس — قرية الرصد"],
-		["dalal", "6. دلال — بعدان (نهاية الطريق)"],
+		["majd", "1. جولة مستشفى المجد — مثلث المواصلات (إب)"],
+		["ibb", "2. مخرج إب — بداية خط بعدان"],
+		["naqeel", "3. قمة نقيل بعدان (2,650 م)"],
+		["hisan", "4. حيسان — مدرجات بعدان"],
+		["dawj", "5. شلال الضوج — سارات"],
+		["shawt", "6. شوط الفرس — قرية الرصد"],
+		["dalal", "7. دلال — بعدان (نهاية الطريق)"],
 	]
 	for st in stops:
 		var lm_id: String = st[0]

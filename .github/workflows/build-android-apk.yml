@@ -111,12 +111,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG="v2.0.0-aldawj-dalal"
-          NOTES="الإصدار 2.0 من لعبة **طرق اليمن: إب ← الضوج ← شوط الفرس ← دلال (بعدان)** — مجسمات 3D حقيقية لـ 6 سيارات يمنية، طريق إسفلتي واضح بطول 34 كم، شلال الضوج، فيزياء 6 سرعات + 4L، وخريطة GPS حية."
+          TAG="v3.0.0-almajd-dalal"
+          NOTES="الإصدار 3.0 من **محاكي إب ← الضوج ← دلال**: البداية من **جولة مستشفى المجد ومثلث المواصلات** بـ **1,506 مبنى حقيقي من القمر الصناعي**، **76 محلاً ومعلم حقيقي بأسمائهم**، مساجد، محطات بترول، ناس على الأرصفة، فيزياء ثابتة 100% لا تنقلب، وتحكم ضغط ◀ ▶ افتراضياً!"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "build/${APK_NAME}" --clobber
           else
             gh release create "$TAG" "build/${APK_NAME}" \
-              --title "طرق اليمن v2.0: الضوج ← شوط الفرس ← دلال (Android APK)" \
+              --title "محاكي إب v3.0: جولة المجد ← الضوج ← دلال (Android APK)" \
               --notes "$NOTES"
           fi

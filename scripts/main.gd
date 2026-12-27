@@ -1,7 +1,8 @@
 extends Node3D
 
-## Yemen Drive v2.0: Ibb -> Naqeel Ba'dan -> Hisan -> Shalal Al-Dawj -> Shawt Al-Faras -> Dalal (Ba'dan)
-## Orchestrates the 34.11 km real GIS world, 6-car Yemen Garage, Sim-Grade 4WD physics, AI traffic, audio & Arabic HUD.
+## Yemen Drive v3.0: Al-Majd Hospital / Al-Muwassalat Roundabout (Ibb) -> Naqeel Ba'dan -> Hisan -> Shalal Al-Dawj -> Shawt Al-Faras -> Dalal
+## - Real 38.42 km GIS highway + 1,506 real OSM satellite buildings + 76 real named Yemeni shops/mosques/hospitals + 60 pedestrians
+## - 100% Rock-solid un-flippable 4-wheel raycast physics + 6 iconic Yemeni vehicles + Default Button Steering
 
 var world: YemenWorld
 var cruiser: YemenCruiser
@@ -12,26 +13,26 @@ var hud: HudController
 var _hud_timer: float = 0.0
 
 func _ready() -> void:
-	# 1. Build the 34.11 km real GIS world (Ibb -> Al-Dawj -> Shawt Al-Faras -> Dalal)
+	# 1. Build the 38.42 km real GIS world + real OSM Ibb city street (Al-Majd -> Al-Dawj -> Dalal)
 	world = YemenWorld.new()
 	world.name = "YemenWorld"
 	add_child(world)
 	world.build_world()
 
-	# 2. Spawn the player's Shas 79 right at the iconic Al-Dawj entrance heading to Shawt Al-Faras -> Dalal!
+	# 2. Spawn the player's Shas 79 right at Al-Majd Hospital / Al-Muwassalat Triangle (Ibb)!
 	cruiser = YemenCruiser.new()
 	cruiser.name = "YemenCruiser"
 	add_child(cruiser)
-	var start_idx := maxi(0, world.get_landmark_index("dawj") - 16)
+	var start_idx := world.get_landmark_index("majd")
 	cruiser.place_on_road(world, start_idx)
 
-	# 3. Spawn 18 sculpted Yemeni AI traffic vehicles along the highway
+	# 3. Spawn 18 Yemeni AI traffic vehicles along the highway
 	traffic = TrafficManager.new()
 	traffic.name = "TrafficManager"
 	add_child(traffic)
 	traffic.setup(world)
 
-	# 4. Initialize distortion-free mobile audio & horn
+	# 4. Initialize distortion-free mobile audio & Toyota horn
 	audio_mgr = YemenAudio.new()
 	audio_mgr.name = "YemenAudio"
 	add_child(audio_mgr)
@@ -55,7 +56,6 @@ func _connect_hud_signals() -> void:
 	hud.time_cycled.connect(func():
 		var t_lbl := world.cycle_time_of_day()
 		hud.set_time_label(t_lbl)
-		# Auto-switch headlights ON at night for effortless driving!
 		if world.time_mode == 2:
 			hud.set_lights_state(cruiser.set_headlights(true))
 	)
@@ -87,7 +87,7 @@ func _connect_hud_signals() -> void:
 	hud.landmark_selected.connect(func(lm_id: String):
 		var target_idx := world.get_landmark_index(lm_id)
 		if lm_id == "dawj":
-			target_idx = maxi(0, target_idx - 16)
+			target_idx = maxi(0, target_idx - 12)
 		cruiser.place_on_road(world, target_idx)
 		hud.set_cruise_active(false, 0.0)
 	)
