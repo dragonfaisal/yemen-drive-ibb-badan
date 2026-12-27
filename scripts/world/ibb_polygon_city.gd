@@ -170,11 +170,11 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 				st_found.set_uv(Vector2(u_span, vf)); st_found.add_vertex(fb1); st_found.set_uv(Vector2(0, 0)); st_found.add_vertex(ft0); st_found.set_uv(Vector2(u_span, 0)); st_found.add_vertex(ft1)
 
 				var wt0 := Vector3(p0.x, r_top, p0.y); var wt1 := Vector3(p1.x, r_top, p1.y)
-				# Align shopfront row cleanly at ground level (V = 1.0 at bottom, V = 0.0 at top for 1-3 floors)
+				# Align shopfront row cleanly at ground level & un-mirrored horizontal U so Arabic shop signs read right-to-left!
 				var v_top := 0.0 if (wall_bucket <= 1) else maxf(0.0, 1.0 - clampf(h / 11.5, 0.72, 1.85))
 				var v_bot := 1.0
-				wst.set_uv(Vector2(0, v_bot)); wst.add_vertex(ft0); wst.set_uv(Vector2(0, v_top)); wst.add_vertex(wt0); wst.set_uv(Vector2(u_span, v_bot)); wst.add_vertex(ft1)
-				wst.set_uv(Vector2(u_span, v_bot)); wst.add_vertex(ft1); wst.set_uv(Vector2(0, v_top)); wst.add_vertex(wt0); wst.set_uv(Vector2(u_span, v_top)); wst.add_vertex(wt1)
+				wst.set_uv(Vector2(u_span, v_bot)); wst.add_vertex(ft0); wst.set_uv(Vector2(u_span, v_top)); wst.add_vertex(wt0); wst.set_uv(Vector2(0, v_bot)); wst.add_vertex(ft1)
+				wst.set_uv(Vector2(0, v_bot)); wst.add_vertex(ft1); wst.set_uv(Vector2(u_span, v_top)); wst.add_vertex(wt0); wst.set_uv(Vector2(0, v_top)); wst.add_vertex(wt1)
 
 				# 3D Raised Stone Roof Parapet Wall (eliminates flat-box silhouette!)
 				var pt0 := Vector3(p0.x, p_top, p0.y); var pt1 := Vector3(p1.x, p_top, p1.y)

@@ -146,9 +146,11 @@ static func build_exterior(root: Node3D, spec: Dictionary) -> Dictionary:
 				_box(root, Vector3(0.32, 0.34, 0.03), Vector3(sx * 0.78, 0.44, -2.14), trim) # Rear mudflaps
 				_box(root, Vector3(0.30, 0.28, 0.03), Vector3(sx * 0.78, 0.42, 0.98), trim) # Front mudflaps
 
-			# Gulf Heritage Land Cruiser triple side stripe (أحمر + ذهبي)
-			_box(root, Vector3(1.93, 0.08, 4.54), Vector3(0.0, 0.94, -0.02), stripe)
-			_box(root, Vector3(1.94, 0.03, 4.46), Vector3(0.0, 0.99, -0.02), stripe_gold)
+			# Gulf Heritage Land Cruiser side stripes on exterior panels ONLY (keeps recessed bed hollow & dark!)
+			for sx in f_xs:
+				var st_x := signf(sx) * 0.955
+				_box(root, Vector3(0.03, 0.08, 4.54), Vector3(st_x, 0.94, -0.02), stripe)
+				_box(root, Vector3(0.032, 0.03, 4.46), Vector3(st_x, 0.99, -0.02), stripe_gold)
 
 			# Single Cab with real pillars, slanted windshield, rear window & roof drip rail
 			_box(root, Vector3(1.78, 0.10, 1.32), Vector3(0.0, 1.84, 0.14), paint) # Cab roof

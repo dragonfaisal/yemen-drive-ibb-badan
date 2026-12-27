@@ -51,7 +51,7 @@ var weather_mode: int = 0
 var time_mode: int = 0
 var _target_wetness: float = 0.0
 var _current_wetness: float = 0.0
-var _target_fog_density: float = 0.00036
+var _target_fog_density: float = 0.00018
 var _target_fog_color: Color = Color(0.68, 0.78, 0.86)
 var _target_sun_energy: float = 1.45
 var _target_sun_color: Color = Color(1.0, 0.94, 0.84)
@@ -195,14 +195,14 @@ func _setup_atmosphere() -> void:
 	env.adjustment_contrast = 1.08
 	env.adjustment_saturation = 1.06
 
-	# Authentic misty Jabal Ba'dan atmospheric aerial-perspective haze
+	# Authentic misty Jabal Ba'dan atmospheric aerial-perspective haze (balanced so lush green mountains stay rich!)
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	env.fog_light_color = _target_fog_color
 	env.fog_light_energy = 1.0
-	env.fog_density = _target_fog_density
-	env.fog_aerial_perspective = 0.58
-	env.fog_sky_affect = 0.22
+	env.fog_density = 0.00018
+	env.fog_aerial_perspective = 0.30
+	env.fog_sky_affect = 0.16
 
 	world_env.environment = env
 	add_child(world_env)
@@ -778,7 +778,7 @@ func _recompute_atmosphere_targets() -> void:
 			_target_ambient_energy = 0.16; _target_sky_energy = 0.12; _target_fog_color = Color(0.06, 0.09, 0.16)
 	match weather_mode:
 		0:
-			_target_wetness = 0.0; _target_fog_density = 0.00036 if time_mode != 2 else 0.0009
+			_target_wetness = 0.0; _target_fog_density = 0.00018 if time_mode != 2 else 0.0009
 			if rain_particles: rain_particles.emitting = false
 		1:
 			_target_wetness = 0.35; _target_fog_density = 0.0036; _target_sun_energy *= 0.62; _target_sky_energy *= 0.76
