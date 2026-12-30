@@ -120,6 +120,16 @@ func _ready() -> void:
 	_build_wheels()
 	_build_headlights()
 	_build_camera()
+
+	var refl := ReflectionProbe.new()
+	refl.name = "CarReflectionProbe"
+	refl.size = Vector3(14.0, 8.0, 14.0)
+	refl.position = Vector3(0.0, 1.5, 0.0)
+	refl.intensity = 0.85
+	refl.max_distance = 120.0
+	refl.update_mode = ReflectionProbe.UPDATE_ONCE
+	add_child(refl)
+
 	select_vehicle(0)
 
 func _build_wheels() -> void:
@@ -180,12 +190,13 @@ func select_vehicle(idx: int) -> Dictionary:
 		Vector3(tx, mount_y, wr),   # RL
 		Vector3(-tx, mount_y, wr),  # RR
 	]
+	var show_sep_wheels := not bool(current_spec.get("has_integrated_wheels", false))
 	for i in range(4):
 		_wheel_mount_local[i] = mounts[i]
 		_wheel_pivots[i].position = Vector3(mounts[i].x, rad, mounts[i].z)
 		_wheel_comp[i] = 0.14
 		_wheel_prev_comp[i] = 0.14
-		YemenGarage.build_wheel_visual(_wheel_spins[i], w_glb, rad)
+		YemenGarage.build_wheel_visual(_wheel_spins[i], w_glb, rad, show_sep_wheels)
 
 	var built := YemenGarage.build_exterior(_exterior_root, current_spec)
 	_headlight_mesh_mat = built["head_mat"]

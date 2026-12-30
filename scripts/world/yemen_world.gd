@@ -374,15 +374,15 @@ func _build_dual_and_mountain_highway() -> void:
 				med_st.set_uv(Vector2(0.95, mv1)); med_st.add_vertex(mb_r1)
 				has_med = true
 
-				if i % 7 == 3:
+				if i % 8 == 3:
 					var yaw := atan2(road_tangents[i].x, road_tangents[i].z)
-					var basis := Basis(Vector3.UP, yaw)
-					lamp_pole_xfs.append(Transform3D(basis, p0 + Vector3(0, 4.4, 0)))
-					lamp_arm_xfs.append(Transform3D(basis, p0 + Vector3(0, 8.2, 0)))
-					lamp_bulb_xfs.append(Transform3D(basis, p0 + Vector3(0, 8.08, 0) + r0 * 1.45))
-					lamp_bulb_xfs.append(Transform3D(basis, p0 + Vector3(0, 8.08, 0) - r0 * 1.45))
-				if i % 9 == 0:
-					med_tree_xfs.append(Transform3D(Basis.IDENTITY, p0 + Vector3(0, 0.56, 0)))
+					var l_sc := 4.42
+					var basis := Basis(Vector3.UP, yaw).scaled(Vector3(l_sc, l_sc, l_sc))
+					lamp_pole_xfs.append(Transform3D(basis, p0 + Vector3(0, 0.52 + 0.948 * l_sc, 0)))
+				if i % 10 == 0:
+					var p_sc := 2.85
+					var p_rot := Basis(Vector3.UP, float(i) * 1.13).scaled(Vector3(p_sc, p_sc, p_sc))
+					med_tree_xfs.append(Transform3D(p_rot, p0 + Vector3(0, 0.52 + 0.959 * p_sc, 0)))
 		else:
 			mtn_st.set_uv(Vector2(0.0, v0)); mtn_st.add_vertex(l0)
 			mtn_st.set_uv(Vector2(0.0, v1)); mtn_st.add_vertex(l1)
@@ -511,40 +511,49 @@ func _build_dual_and_mountain_highway() -> void:
 	var a_mi := MeshInstance3D.new(); a_mi.name = "RoadStoneShoulderApron"; a_mi.mesh = am
 	a_mi.create_trimesh_collision(); add_child(a_mi)
 
-	# Double-arm boulevard median lamps & REAL botanical leafy median trees (ZERO lollipop spheres!)
-	var pole_mat := StandardMaterial3D.new(); pole_mat.albedo_color = Color(0.24, 0.27, 0.30); pole_mat.metallic = 0.78; pole_mat.roughness = 0.34
-	var pole_m := CylinderMesh.new(); pole_m.top_radius = 0.09; pole_m.bottom_radius = 0.14; pole_m.height = 8.4; pole_m.radial_segments = 8; pole_m.material = pole_mat
-	_spawn_mm("MedianLampPoles", pole_m, lamp_pole_xfs)
+	# Real Sculpted CC0 HD Street Lamps & 3D Palm Trees along Al-Muwassalat -> Al-Majd boulevard (2 draw calls!)
+	var hd_lamp_mesh := extract_glb_mesh("res://assets/models/hd/world/street_lamp_hd.glb")
+	if hd_lamp_mesh != null:
+		_spawn_mm("MedianStreetLampsHD", hd_lamp_mesh, lamp_pole_xfs, 460.0)
+	else:
+		var pole_mat := StandardMaterial3D.new(); pole_mat.albedo_color = Color(0.24, 0.27, 0.30); pole_mat.metallic = 0.78; pole_mat.roughness = 0.34
+		var pole_m := CylinderMesh.new(); pole_m.top_radius = 0.09; pole_m.bottom_radius = 0.14; pole_m.height = 8.4; pole_m.radial_segments = 8; pole_m.material = pole_mat
+		_spawn_mm("MedianLampPoles", pole_m, lamp_pole_xfs, 460.0)
 
-	var arm_m := BoxMesh.new(); arm_m.size = Vector3(3.2, 0.11, 0.11); arm_m.material = pole_mat
-	_spawn_mm("MedianLampArms", arm_m, lamp_arm_xfs)
+	var hd_palm_mesh := extract_glb_mesh("res://assets/models/hd/world/tree_palm_hd.glb")
+	if hd_palm_mesh != null:
+		_spawn_mm("MedianPalmTreesHD", hd_palm_mesh, med_tree_xfs, 480.0)
+	else:
+		var canopy_mesh := _create_botanical_tree_canopy_mesh()
+		_spawn_mm("MedianTreeBotanicalCrowns", canopy_mesh, med_tree_xfs, 480.0)
 
-	var bulb_mat := StandardMaterial3D.new(); bulb_mat.albedo_color = Color(1.0, 0.95, 0.80); bulb_mat.emission_enabled = true; bulb_mat.emission = Color(1.0, 0.86, 0.56); bulb_mat.emission_energy_multiplier = 1.6
-	var bulb_m := BoxMesh.new(); bulb_m.size = Vector3(0.55, 0.13, 0.26); bulb_m.material = bulb_mat
-	_spawn_mm("MedianLampBulbs", bulb_m, lamp_bulb_xfs)
+static func extract_glb_mesh(glb_path: String) -> Mesh:
+	var packed = load(glb_path)
+	if packed is PackedScene:
+		var inst: Node = packed.instantiate()
+		var found := _find_first_mesh(inst)
+		inst.free()
+		return found
+	return null
 
-	var tr_mat := StandardMaterial3D.new(); tr_mat.albedo_color = Color(0.28, 0.20, 0.13); tr_mat.roughness = 0.94
-	var tr_m := CylinderMesh.new(); tr_m.top_radius = 0.08; tr_m.bottom_radius = 0.13; tr_m.height = 2.3; tr_m.radial_segments = 7; tr_m.material = tr_mat
-	var canopy_mesh := _create_botanical_tree_canopy_mesh()
-	var tr_xfs: Array[Transform3D] = []; var lf_xfs: Array[Transform3D] = []
-	for k in range(med_tree_xfs.size()):
-		var xf := med_tree_xfs[k]
-		var rot_y := float(k) * 1.37
-		tr_xfs.append(Transform3D(Basis(Vector3.UP, rot_y), xf.origin + Vector3(0, 1.15, 0)))
-		lf_xfs.append(Transform3D(Basis(Vector3.UP, rot_y), xf.origin + Vector3(0, 2.55, 0)))
-	_spawn_mm("MedianTreeTrunks", tr_m, tr_xfs)
-	_spawn_mm("MedianTreeBotanicalCrowns", canopy_mesh, lf_xfs)
+static func _find_first_mesh(node: Node) -> Mesh:
+	if node is MeshInstance3D:
+		var m := (node as MeshInstance3D).mesh
+		if m != null:
+			return m
+	for child in node.get_children():
+		var found := _find_first_mesh(child)
+		if found != null:
+			return found
+	return null
 
 func _create_botanical_tree_canopy_mesh() -> ArrayMesh:
-	# Multi-plane crossed botanical foliage cluster using foliage_yemen_tree.png (real leaves, crisp silhouette!)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var planes: Array[Dictionary] = [
 		{"ang": 0.0, "y": 0.0, "w": 1.35, "h": 1.45},
 		{"ang": 1.047, "y": 0.08, "w": 1.32, "h": 1.40},
 		{"ang": 2.094, "y": -0.04, "w": 1.30, "h": 1.38},
-		{"ang": 0.52, "y": 0.55, "w": 1.05, "h": 1.05},
-		{"ang": 2.62, "y": 0.55, "w": 1.05, "h": 1.05},
 	]
 	for pl in planes:
 		var ang: float = float(pl["ang"]); var cy: float = float(pl["y"])
@@ -562,8 +571,6 @@ func _create_botanical_tree_canopy_mesh() -> ArrayMesh:
 	mat.alpha_scissor_threshold = 0.45
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.roughness = 0.86
-	mat.backlight_enabled = true
-	mat.backlight = Color(0.24, 0.36, 0.16)
 	m.surface_set_material(0, mat)
 	return m
 
@@ -630,33 +637,51 @@ func _build_almajd_4way_intersection(branches: Dictionary) -> void:
 		bm_body.add_child(bm_cs); mmi.add_child(bm_body)
 		add_child(mmi)
 
-	# Clean traffic signal gantries & painted 4-way crosswalk zebra stripes on Al-Majd 4-Way Intersection (NOT a roundabout!)
+	# Clean traffic signal gantries & MERGED 4-way crosswalk zebra stripes (1 draw call instead of 48!)
 	var j_root := Node3D.new(); j_root.name = "AlMajd4WaySignals"; j_root.position = junction_center
 	var fwd := road_tangents[clampi(junction_index, 0, road_tangents.size() - 1)]
 	j_root.look_at(junction_center + fwd, Vector3.UP)
 	add_child(j_root)
 
-	var white_paint := StandardMaterial3D.new()
-	white_paint.albedo_color = Color(0.94, 0.94, 0.92); white_paint.roughness = 0.72
-	var stripe_m := BoxMesh.new(); stripe_m.size = Vector3(0.58, 0.03, 2.8); stripe_m.material = white_paint
-	var stop_m := BoxMesh.new(); stop_m.size = Vector3(13.6, 0.03, 0.45); stop_m.material = white_paint
+	var cw_st := SurfaceTool.new(); cw_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var arm_rots: Array[float] = [0.0, 90.0, 180.0, 270.0]
 	for deg in arm_rots:
-		var arm_n := Node3D.new(); arm_n.rotation_degrees = Vector3(0, deg, 0); j_root.add_child(arm_n)
-		var sb := MeshInstance3D.new(); sb.mesh = stop_m; sb.position = Vector3(0.0, 0.31, -13.6); arm_n.add_child(sb)
+		var basis := Basis(Vector3.UP, deg_to_rad(deg))
+		_add_flat_quad(cw_st, basis, Vector3(0.0, 0.315, -13.6), 13.6, 0.45)
 		for k in range(-5, 6):
-			var zb := MeshInstance3D.new(); zb.mesh = stripe_m; zb.position = Vector3(float(k) * 1.22, 0.31, -11.4); arm_n.add_child(zb)
+			_add_flat_quad(cw_st, basis, Vector3(float(k) * 1.22, 0.315, -11.4), 0.58, 2.8)
+	cw_st.generate_normals()
+	var cw_mesh := cw_st.commit()
+	var white_paint := StandardMaterial3D.new()
+	white_paint.albedo_color = Color(0.94, 0.94, 0.92); white_paint.roughness = 0.72
+	cw_mesh.surface_set_material(0, white_paint)
+	var cw_mi := MeshInstance3D.new(); cw_mi.name = "AlMajd4WayCrosswalksMerged"; cw_mi.mesh = cw_mesh
+	cw_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	j_root.add_child(cw_mi)
 
 	var pole_m := StandardMaterial3D.new(); pole_m.albedo_color = Color(0.24, 0.27, 0.30); pole_m.metallic = 0.72; pole_m.roughness = 0.35
 	var green_glow := StandardMaterial3D.new(); green_glow.albedo_color = Color(0.15, 0.95, 0.35); green_glow.emission_enabled = true; green_glow.emission = Color(0.15, 0.95, 0.35); green_glow.emission_energy_multiplier = 3.2
 	var corners: Array[Vector2] = [Vector2(-10.5, -10.5), Vector2(10.5, -10.5), Vector2(-10.5, 10.5), Vector2(10.5, 10.5)]
+	var sig_p_xfs: Array[Transform3D] = []; var sig_b_xfs: Array[Transform3D] = []; var sig_g_xfs: Array[Transform3D] = []
 	for c in corners:
-		var p := MeshInstance3D.new(); var pm := CylinderMesh.new(); pm.top_radius = 0.12; pm.bottom_radius = 0.16; pm.height = 5.8; pm.radial_segments = 8; pm.material = pole_m
-		p.mesh = pm; p.position = Vector3(c.x, 2.9, c.y); j_root.add_child(p)
-		var sig := MeshInstance3D.new(); var sm := BoxMesh.new(); sm.size = Vector3(0.42, 1.05, 0.32); sm.material = pole_m
-		sig.mesh = sm; sig.position = Vector3(c.x, 5.4, c.y); j_root.add_child(sig)
-		var gl := MeshInstance3D.new(); var gm := SphereMesh.new(); gm.radius = 0.13; gm.height = 0.26; gm.material = green_glow
-		gl.mesh = gm; gl.position = Vector3(c.x, 5.15, c.y + (0.18 if c.y < 0 else -0.18)); j_root.add_child(gl)
+		sig_p_xfs.append(Transform3D(Basis.IDENTITY, Vector3(c.x, 2.9, c.y)))
+		sig_b_xfs.append(Transform3D(Basis.IDENTITY, Vector3(c.x, 5.4, c.y)))
+		sig_g_xfs.append(Transform3D(Basis.IDENTITY, Vector3(c.x, 5.15, c.y + (0.18 if c.y < 0 else -0.18))))
+	var pm_c := CylinderMesh.new(); pm_c.top_radius = 0.12; pm_c.bottom_radius = 0.16; pm_c.height = 5.8; pm_c.radial_segments = 8; pm_c.material = pole_m
+	var sm_b := BoxMesh.new(); sm_b.size = Vector3(0.42, 1.05, 0.32); sm_b.material = pole_m
+	var gm_s := SphereMesh.new(); gm_s.radius = 0.13; gm_s.height = 0.26; gm_s.material = green_glow
+	_spawn_mm_on(j_root, "AlMajdSignalPoles", pm_c, sig_p_xfs, 360.0)
+	_spawn_mm_on(j_root, "AlMajdSignalHeads", sm_b, sig_b_xfs, 360.0)
+	_spawn_mm_on(j_root, "AlMajdSignalGreens", gm_s, sig_g_xfs, 360.0)
+
+func _add_flat_quad(st: SurfaceTool, basis: Basis, center: Vector3, width: float, depth: float) -> void:
+	var hw := width * 0.5; var hd := depth * 0.5
+	var v0 := basis * (center + Vector3(-hw, 0.0, -hd))
+	var v1 := basis * (center + Vector3(hw, 0.0, -hd))
+	var v2 := basis * (center + Vector3(hw, 0.0, hd))
+	var v3 := basis * (center + Vector3(-hw, 0.0, hd))
+	st.add_vertex(v0); st.add_vertex(v1); st.add_vertex(v2)
+	st.add_vertex(v0); st.add_vertex(v2); st.add_vertex(v3)
 
 func _build_ibb_waterfall() -> void:
 	if waterfall_index <= 0 or waterfall_index >= road_points.size():
@@ -674,7 +699,6 @@ func _build_ibb_waterfall() -> void:
 	wf_root.look_at(rp, Vector3.UP)
 	add_child(wf_root)
 
-	# Sculpted dark volcanic basalt cliff ledge behind Shalal Ibb + stone viewing basin
 	var cliff_mat := StandardMaterial3D.new()
 	cliff_mat.albedo_texture = load("res://assets/textures/pbr_yemen/ibb_basalt_diff.jpg")
 	cliff_mat.normal_enabled = true; cliff_mat.normal_texture = load("res://assets/textures/pbr_yemen/ibb_basalt_nor.jpg")
@@ -684,7 +708,6 @@ func _build_ibb_waterfall() -> void:
 	var rim := MeshInstance3D.new(); var rm := BoxMesh.new(); rm.size = Vector3(13.0, 1.2, 6.2); rm.material = cliff_mat
 	rim.mesh = rm; rim.position = Vector3(0, 0.4, 2.4); wf_root.add_child(rim)
 
-	# Foaming turquoise pool + multi-tiered cascading water ribbons
 	var pool_mat := StandardMaterial3D.new()
 	pool_mat.albedo_color = Color(0.24, 0.62, 0.68, 0.88); pool_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	pool_mat.roughness = 0.10; pool_mat.metallic = 0.15
@@ -715,20 +738,20 @@ func _build_ibb_waterfall() -> void:
 	mm.material = m_mat; mist.draw_pass_1 = mm; wf_root.add_child(mist)
 
 func _build_outer_hillside_trees() -> void:
-	# Audited Realistic Clearance: strictly outside road corridor + shoulder + margin (>= hw + 6.8m) -> lush Ba'dan slopes, 0 trees on road!
+	# Audited Realistic Clearance: strictly outside road corridor + shoulder + margin (>= hw + 7.2m)
+	# Uses REAL sculpted 3D Oak/Highland Trees (tree_oak_hd.glb) instanced in 1 SINGLE DRAW CALL!
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261227
-	var tr_xfs: Array[Transform3D] = []
-	var lf_xfs: Array[Transform3D] = []
+	var oak_xfs: Array[Transform3D] = []
 	for _attempt in range(1800):
-		if tr_xfs.size() >= 360:
+		if oak_xfs.size() >= 220:
 			break
-		var wx := rng.randf_range(min_x + 120.0, max_x - 120.0)
-		var wz := rng.randf_range(min_z + 120.0, max_z - 120.0)
+		var wx := rng.randf_range(min_x + 110.0, max_x - 110.0)
+		var wz := rng.randf_range(min_z + 110.0, max_z - 110.0)
 		var too_close := false
 		for j in range(0, road_points.size(), 3):
 			var rp := road_points[j]
-			var min_r := road_half_widths[j] + 6.8
+			var min_r := road_half_widths[j] + 7.2
 			var d2 := (wx - rp.x) * (wx - rp.x) + (wz - rp.z) * (wz - rp.z)
 			if d2 < min_r * min_r:
 				too_close = true
@@ -740,31 +763,26 @@ func _build_outer_hillside_trees() -> void:
 		if (urban_mask[v * grid_size + u] & 1) != 0:
 			continue
 		var gy := sample_terrain_height(wx, wz)
-		var sc := rng.randf_range(1.6, 2.9)
-		var rot := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * rng.randf_range(0.9, 1.25), sc))
-		tr_xfs.append(Transform3D(rot, Vector3(wx, gy + 1.0 * sc - 0.35, wz)))
-		lf_xfs.append(Transform3D(rot, Vector3(wx, gy + 2.35 * sc - 0.35, wz)))
+		var sc := rng.randf_range(3.8, 6.4)
+		var rot := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * rng.randf_range(0.92, 1.18), sc))
+		oak_xfs.append(Transform3D(rot, Vector3(wx, gy + 0.721 * sc - 0.55, wz)))
 
-	var tr_mat := StandardMaterial3D.new(); tr_mat.albedo_color = Color(0.26, 0.19, 0.12); tr_mat.roughness = 0.94
-	var tr_m := CylinderMesh.new(); tr_m.top_radius = 0.10; tr_m.bottom_radius = 0.18; tr_m.height = 2.4; tr_m.radial_segments = 6; tr_m.material = tr_mat
-	var canopy_m := _create_botanical_tree_canopy_mesh()
+	var hd_oak_mesh := extract_glb_mesh("res://assets/models/hd/world/tree_oak_hd.glb")
+	if hd_oak_mesh != null and not oak_xfs.is_empty():
+		_spawn_mm("BaDanHillsideOaksHD", hd_oak_mesh, oak_xfs, 620.0)
 
-	if not tr_xfs.is_empty():
-		var tmm := MultiMesh.new(); tmm.transform_format = MultiMesh.TRANSFORM_3D; tmm.mesh = tr_m; tmm.instance_count = tr_xfs.size()
-		for i in range(tr_xfs.size()): tmm.set_instance_transform(i, tr_xfs[i])
-		var tmmi := MultiMeshInstance3D.new(); tmmi.name = "BaDanHillsideTreeTrunks"; tmmi.multimesh = tmm; tmmi.visibility_range_end = 560.0; tmmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(tmmi)
+func _spawn_mm(node_name: String, mesh: Mesh, xfs: Array[Transform3D], vis_end: float = 0.0) -> void:
+	_spawn_mm_on(self, node_name, mesh, xfs, vis_end)
 
-		var lmm := MultiMesh.new(); lmm.transform_format = MultiMesh.TRANSFORM_3D; lmm.mesh = canopy_m; lmm.instance_count = lf_xfs.size()
-		for i in range(lf_xfs.size()): lmm.set_instance_transform(i, lf_xfs[i])
-		var lmmi := MultiMeshInstance3D.new(); lmmi.name = "BaDanHillsideTreeCanopies"; lmmi.multimesh = lmm; lmmi.visibility_range_end = 620.0; lmmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(lmmi)
-
-func _spawn_mm(node_name: String, mesh: Mesh, xfs: Array[Transform3D]) -> void:
+func _spawn_mm_on(parent: Node3D, node_name: String, mesh: Mesh, xfs: Array[Transform3D], vis_end: float = 0.0) -> void:
 	if xfs.is_empty(): return
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = xfs.size()
 	for i in range(xfs.size()): mm.set_instance_transform(i, xfs[i])
-	var mmi := MultiMeshInstance3D.new(); mmi.name = node_name; mmi.multimesh = mm; add_child(mmi)
+	var mmi := MultiMeshInstance3D.new(); mmi.name = node_name; mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if vis_end > 0.0:
+		mmi.visibility_range_end = vis_end
+	parent.add_child(mmi)
 
 func _build_rain_system() -> void:
 	rain_particles = GPUParticles3D.new(); rain_particles.name = "IbbMonsoonRain"

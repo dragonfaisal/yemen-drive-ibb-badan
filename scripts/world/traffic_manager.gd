@@ -1,15 +1,14 @@
 class_name TrafficManager
 extends Node3D
 
-## Authentic Yemeni mountain highway AI traffic using real sculpted CC0 .glb models
-## (Shas 79, Hilux 4x4, HiAce Van, Corolla) gliding smoothly along the 34.11 km highway.
+## Authentic Yemeni highway AI traffic using REAL sculpted ~20k-triangle CC0 PBR .glb models
+## (Hilux 4x4, HiAce Bus, Corolla Sedan, Salon GXR, Rube 70) gliding smoothly along the corridor!
 
 class TrafficCar:
 	var node: Node3D
 	var dist_m: float
 	var speed_mps: float
 	var direction: float
-	var lane_offset: float
 
 var _world: YemenWorld
 var _cars: Array[TrafficCar] = []
@@ -19,21 +18,21 @@ func setup(world: YemenWorld) -> void:
 	if world.road_points.size() < 4:
 		return
 
-	var glb_paths: Array[String] = [
-		"res://assets/models/cars/shas_79.glb",
-		"res://assets/models/cars/hilux_4x4.glb",
-		"res://assets/models/cars/hiace_van.glb",
-		"res://assets/models/cars/corolla_sedan.glb",
+	var car_defs: Array[Dictionary] = [
+		{"path": "res://assets/models/hd/vehicles/hilux_4x4_hd.glb", "scale": Vector3(2.08, 2.08, 2.52), "min_y": -0.469},
+		{"path": "res://assets/models/hd/vehicles/hiace_bus_hd.glb", "scale": Vector3(2.36, 2.44, 2.48), "min_y": -0.453},
+		{"path": "res://assets/models/hd/vehicles/corolla_hd.glb", "scale": Vector3(2.18, 2.28, 2.36), "min_y": -0.313},
+		{"path": "res://assets/models/hd/vehicles/salon_gxr_hd.glb", "scale": Vector3(2.34, 2.48, 2.54), "min_y": -0.375},
+		{"path": "res://assets/models/hd/vehicles/rube_70_hd.glb", "scale": Vector3(1.70, 1.70, 2.14), "min_y": -0.590},
 	]
 
-	var car_count := clampi(int(world.total_distance_m / 260.0), 4, 12)
+	var car_count := clampi(int(world.total_distance_m / 200.0), 6, 12)
 	for i in range(car_count):
 		var tc := TrafficCar.new()
 		tc.direction = -1.0 if i % 2 == 0 else 1.0
-		tc.lane_offset = 2.65 * tc.direction
-		tc.speed_mps = randf_range(8.5, 13.0)
+		tc.speed_mps = randf_range(8.5, 13.5)
 		tc.dist_m = float(i + 1) * (world.total_distance_m / float(car_count + 1))
-		tc.node = _build_traffic_glb(glb_paths[i % glb_paths.size()])
+		tc.node = _build_traffic_glb(car_defs[i % car_defs.size()])
 		add_child(tc.node)
 		_cars.append(tc)
 
@@ -49,10 +48,11 @@ func _process(delta: float) -> void:
 		var idx: int = int(sample[2])
 		var right := fwd.cross(Vector3.UP).normalized()
 		var dyn_off := _world.get_right_lane_offset(idx) * tc.direction
-		var lane_pos := pos + right * dyn_off + Vector3(0, 0.34, 0)
+		var lane_pos := pos + right * dyn_off + Vector3(0, 0.28, 0)
 		tc.node.global_position = lane_pos
 		var look_dir := fwd * tc.direction
 		if look_dir.length_squared() > 0.001:
+			# HD GLB vehicles natively face +Z; look_at(pos - look_dir) points +Z along +look_dir!
 			tc.node.look_at(lane_pos - look_dir, Vector3.UP)
 
 func _sample_road_at_distance(dist: float) -> Array:
@@ -73,11 +73,14 @@ func _sample_road_at_distance(dist: float) -> Array:
 	var fwd := (pts[hi] - pts[lo]).normalized()
 	return [pos, fwd, lo]
 
-func _build_traffic_glb(glb_path: String) -> Node3D:
+func _build_traffic_glb(def: Dictionary) -> Node3D:
 	var root := Node3D.new()
-	var packed = load(glb_path)
+	var packed = load(str(def["path"]))
 	if packed is PackedScene:
 		var inst: Node3D = packed.instantiate()
-		inst.scale = Vector3(1.42, 1.42, 1.42)
+		var sc: Vector3 = def["scale"]
+		var min_y: float = float(def["min_y"])
+		inst.scale = sc
+		inst.position = Vector3(0.0, -min_y * sc.y, 0.0)
 		root.add_child(inst)
 	return root

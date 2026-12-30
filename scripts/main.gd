@@ -55,7 +55,7 @@ func _ready() -> void:
 	_connect_hud_signals()
 
 	_boot_ms = Time.get_ticks_msec() - _t0
-	print("[YEMEN DRIVE v8 PROOF] Jolt Core ready in %d ms | Chunks: %d | Active: %d" % [
+	print("[YEMEN DRIVE v9 QUANTUM LEAP] Jolt + HD PBR ready in %d ms | Chunks: %d | Active: %d" % [
 		_boot_ms,
 		world.polygon_city.total_chunk_count if world.polygon_city else 0,
 		world.polygon_city.active_chunk_count if world.polygon_city else 0,
@@ -170,8 +170,8 @@ func _run_capture_shots() -> void:
 	print("[CAPTURE] Saved %s (col_hits=%d bldg_guard=%d max_pen=%.3fm)" % [fname_col, col_hits, cruiser.building_collision_events, max_pen_m])
 
 	var metrics := {
-		"version": "8.0.0-proof-core",
-		"engine": "Godot 4.6.3 + Jolt Physics",
+		"version": "9.0.0-quantum-leap",
+		"engine": "Godot 4.6.3 + Jolt Physics + HD PBR + Real Audio",
 		"corridor": "مثلث المواصلات ← تقاطع المجد الرباعي ← بداية طلعة بعدان (1.66 كم)",
 		"boot_ms": _boot_ms,
 		"draw_calls_at_almajd": measured_dc,
