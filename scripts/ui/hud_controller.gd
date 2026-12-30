@@ -416,10 +416,10 @@ func _build_settings_drawer() -> void:
 
 	# Live On-Device Performance Diagnostics Badge (for real S22 Ultra RAM/FPS/DrawCalls/Boot verification!)
 	_perf_lbl = Label.new()
-	_perf_lbl.text = "FPS: -- | RAM: -- MB | DC: -- | Chunks: -- | Boot: -- ms"
+	_perf_lbl.text = "FPS: -- | Frame: --ms (P95 --) | DC: -- | Cells: -- | Jolt: -- | RAM: -- MB"
 	_perf_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_perf_lbl.anchor_left = 0.5; _perf_lbl.anchor_right = 0.5
-	_perf_lbl.offset_left = -260; _perf_lbl.offset_right = 260
+	_perf_lbl.offset_left = -380; _perf_lbl.offset_right = 380
 	_perf_lbl.offset_top = 46; _perf_lbl.offset_bottom = 72
 	_perf_lbl.add_theme_font_size_override("font_size", 13)
 	_perf_lbl.add_theme_color_override("font_color", Color(0.45, 0.98, 0.70))
@@ -605,10 +605,10 @@ func update_telemetry(speed_kmh: float, gear: String, rpm_norm: float, altitude_
 		var dist_txt := "نهاية مقطع الإثبات (طلعة بعدان) ★" if remain_km <= 0.12 else ("%.2f كم ← نهاية المقطع" % remain_km)
 		_alt_dist_lbl.text = "%d م  •  %s" % [int(round(altitude_m)), dist_txt]
 
-func update_perf(fps: int, ram_mb: float, draw_calls: int, act_chunks: int, tot_chunks: int, boot_ms: int) -> void:
+func update_perf(fps: int, avg_ms: float, p95_ms: float, ram_mb: float, draw_calls: int, near_cells: int, hlod_cells: int, tot_cells: int, jolt_cols: int) -> void:
 	if _perf_lbl and _perf_lbl.visible:
-		_perf_lbl.text = "FPS: %d  |  RAM: %.0f MB  |  DC: %d  |  Chunks: %d/%d  |  Boot: %.1fs" % [
-			fps, ram_mb, draw_calls, act_chunks, tot_chunks, float(boot_ms) / 1000.0
+		_perf_lbl.text = "FPS:%d | %.1fms (P95:%.1f) | DC:%d | Cells:%d+%d/%d | Jolt:%d | RAM:%.0fMB" % [
+			fps, avg_ms, p95_ms, draw_calls, near_cells, hlod_cells, tot_cells, jolt_cols, ram_mb
 		]
 
 func _is_modal_open() -> bool:

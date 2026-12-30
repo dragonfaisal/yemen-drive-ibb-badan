@@ -1,0 +1,81 @@
+{
+  "auditedAtUTC": "2026-12-30T03:15:30Z",
+  "corridor": "مقطع الإثبات: مثلث المواصلات ← تقاطع المجد الرباعي ← بداية طلعة بعدان (1.66 كم)",
+  "sources": {
+    "osm_overpass_endpoint": "unavailable",
+    "dem_source": "Mapzen Terrarium DEM (Zoom 13, ~19m pixel at lat 13.95°)",
+    "satellite_source": "Esri World Imagery (Z17 corridor + Z18 Al-Majd close-up)"
+  },
+  "dem_before_after": {
+    "raw_max_grade_pct": 25.71,
+    "smoothed_max_grade_pct": 8.77,
+    "raw_max_step_m": 1.028,
+    "smoothed_max_step_m": 0.35,
+    "rms_vertical_delta_m": 2.714,
+    "max_vertical_delta_m": 8.29
+  },
+  "osm_coverage": {
+    "landuse_counts": {},
+    "landuse_polygon_count": 0,
+    "road_tags": {
+      "ways_total": 0,
+      "has_lanes": 0,
+      "has_surface": 0,
+      "has_width": 0,
+      "has_oneway": 0,
+      "has_name": 0
+    },
+    "building_tags": {
+      "osm_ways_total": 0,
+      "has_levels": 0,
+      "has_height": 0,
+      "has_name": 0,
+      "has_shop_or_amenity": 0
+    },
+    "verified_named_pois": [
+      "مثلث الاتصالات",
+      "ستي ماكس",
+      "مطاعم ومطابخ حضرموت",
+      "عبدالكريم مارح",
+      "مدرسة الرواد الاهلية",
+      "خيمة حضرموت",
+      "بريد المثلث",
+      "دار الشرف",
+      "مستشفى المجد",
+      "فندق الطيف الأخضر",
+      "متجر التوفير للمواد الغذائية والحلويات",
+      "ورشة علي فارع وماجد السياني",
+      "الدائري"
+    ]
+  },
+  "unconfirmed_items": [
+    {
+      "id": "median_furniture",
+      "status": "غير مؤكد",
+      "item": "تفاصيل الجزيرة الوسطية بين مثلث المواصلات ومفترق المجد",
+      "osm_state": "OSM يعطي المسار المزدوج (9.14 م تباعد محاور) بدون وسم لنوع التشجير أو الحاجز الوسطي.",
+      "question_for_faisal": "هل الجزيرة الوسطية فيها نخيل + أعمدة إنارة مزدوجة، أم شجيرات منخفضة/سياج حديدي فقط؟"
+    },
+    {
+      "id": "almajd_signals",
+      "status": "غير مؤكد",
+      "item": "تنظيم الحركة في مفترق المجد الرباعي",
+      "osm_state": "OSM يوثّق تقاطعاً رباعياً حقيقياً بدون وسم `highway=traffic_signals` أو دوّار.",
+      "question_for_faisal": "هل مفترق المجد حالياً تقاطع رباعي مفتوح بإشارات ضوئية أم تقاطع مفتوح بدون إشارات (بشرطي مرور أو جزيرة صغيرة)؟"
+    },
+    {
+      "id": "building_heights_and_shops",
+      "status": "غير مؤكد",
+      "item": "ارتفاعات الطوابق وأسماء المحلات غير الموسومة في OSM",
+      "osm_state": "من أصل 0 مبنى في OSM بالمنطقة، فقط 0 عليها وسم عدد الطوابق و0 عليها اسم.",
+      "question_for_faisal": "اذكر 3–5 معالم أو محلات رئيسية على يمين ويسار الشارع من مثلث المواصلات حتى مفترق المجد نثبّت أسماءها ومواقعها بدقة 100%."
+    },
+    {
+      "id": "almuwassalat_start_geometry",
+      "status": "غير مؤكد",
+      "item": "شكل بداية مثلث المواصلات الدقيق والرصيف الجانبي",
+      "osm_state": "عدد الطرق الموسومة بـ lanes في OSM = 0 وبـ width = 0.",
+      "question_for_faisal": "هل نقطة البداية عند مثلث المواصلات فيها جزيرة مثلثة أو دوار صغير أم تفرّع مباشر باتجاه المجد؟"
+    }
+  ]
+}

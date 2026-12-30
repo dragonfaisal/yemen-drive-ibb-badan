@@ -5,6 +5,15 @@ extends Node3D
 ## - Partitions all real OSM building polygons & deduplicated POIs into 400m chunks (~23 chunks)
 ## - Dynamically toggles chunk visibility within 760m of player car -> low Draw Calls & low RAM on Galaxy S22 Ultra!
 
+class StreamCell:
+	var key: Vector2i
+	var center: Vector3
+	var lod0_root: Node3D
+	var hlod_mi: MeshInstance3D
+	var jolt_body: StaticBody3D
+	var jolt_shape: CollisionShape3D
+	var state: int = -1 # 0=UNLOADED_FAR, 1=HLOD_MID, 2=ACTIVE_NEAR
+
 class Pedestrian:
 	var is_woman: bool
 	var mm_idx: int
@@ -16,16 +25,25 @@ class Pedestrian:
 	var scale_f: float
 	var y_offset: float
 
+const STREAM_CELL_SIZE := 250.0
+const CELL_NEAR_RADIUS := 275.0
+const CELL_HLOD_RADIUS := 780.0
+
 var _pedestrians: Array[Pedestrian] = []
 var _ped_man_mm: MultiMesh = null
 var _ped_woman_mm: MultiMesh = null
 var _facade_mats: Array[ShaderMaterial] = []
 var _lamp_bulb_mat: StandardMaterial3D
-var _chunk_nodes: Dictionary = {}   # int -> Node3D
+var _chunk_nodes: Dictionary = {}   # int -> Node3D (POIs & hero landmarks)
 var _chunk_centers: Dictionary = {} # int -> Vector3
+var _stream_cells: Dictionary = {}  # Vector2i -> StreamCell (250m spatial cells with HLOD + Jolt unload)
 var _bldg_grid: Dictionary = {}     # Vector2i (50m cell) -> Array[Dictionary] (poly, minx, maxx, minz, maxz)
 var active_chunk_count: int = 0
 var total_chunk_count: int = 0
+var total_cell_count: int = 0
+var active_near_cells: int = 0
+var active_hlod_cells: int = 0
+var active_jolt_colliders: int = 0
 
 func build_segment1(world: YemenWorld, parsed: Dictionary) -> void:
 	_lamp_bulb_mat = StandardMaterial3D.new()
@@ -172,27 +190,53 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 		var cm := CylinderMesh.new(); cm.top_radius = 0.68; cm.bottom_radius = 0.68; cm.height = 1.40; cm.radial_segments = 8; cm.material = tank_mat
 		tank_m = cm
 
-	var by_chunk: Dictionary = {}
-	for b in buildings:
-		var ch: int = int(b.get("ch", 0))
-		if not by_chunk.has(ch):
-			by_chunk[ch] = []
-		by_chunk[ch].append(b)
+	var hlod_mat := StandardMaterial3D.new()
+	hlod_mat.albedo_texture = load("res://assets/textures/pbr_yemen/ibb_yellow_stone_diff.jpg")
+	hlod_mat.albedo_color = Color(0.86, 0.80, 0.68)
+	hlod_mat.roughness = 0.94
+	hlod_mat.metallic = 0.0
+	hlod_mat.cull_mode = BaseMaterial3D.CULL_BACK
 
-	for ch_key in by_chunk.keys():
-		var ch_id: int = int(ch_key)
-		var ch_parent := _get_chunk(ch_id)
-		var b_list: Array = by_chunk[ch_key]
+	_stream_cells.clear()
+	var by_cell: Dictionary = {}
+	for b in buildings:
+		var raw_p: Array = b["poly"]
+		if raw_p.size() < 3:
+			continue
+		var bx := 0.0; var bz := 0.0
+		for pt in raw_p:
+			bx += float(pt[0]); bz += float(pt[1])
+		bx /= float(raw_p.size()); bz /= float(raw_p.size())
+		var ckey := Vector2i(int(floor(bx / STREAM_CELL_SIZE)), int(floor(bz / STREAM_CELL_SIZE)))
+		if not by_cell.has(ckey):
+			by_cell[ckey] = []
+		by_cell[ckey].append(b)
+
+	total_cell_count = by_cell.size()
+	for cell_key in by_cell.keys():
+		var ckey: Vector2i = cell_key
+		var b_list: Array = by_cell[ckey]
+
+		var cell_root := Node3D.new()
+		cell_root.name = "StreamCell_%d_%d" % [ckey.x, ckey.y]
+		add_child(cell_root)
+
+		var lod0_root := Node3D.new()
+		lod0_root.name = "LOD0_Near"
+		cell_root.add_child(lod0_root)
 
 		var st_found := SurfaceTool.new(); st_found.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var st_roof := SurfaceTool.new(); st_roof.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var st_parapet := SurfaceTool.new(); st_parapet.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var st_hlod := SurfaceTool.new(); st_hlod.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var st_walls: Array[SurfaceTool] = []
 		for _k in range(5):
 			var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st_walls.append(st)
 		var col_st := SurfaceTool.new(); col_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var has_col := false
 		var tank_xfs: Array[Transform3D] = []
+		var sum_c := Vector3.ZERO
+		var cnt_c := 0
 
 		for b in b_list:
 			var raw_poly: Array = b["poly"]
@@ -207,7 +251,6 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 				minz = minf(minz, vz); maxz = maxf(maxz, vz)
 			cx /= float(poly2.size()); cz /= float(poly2.size())
 
-			# Register building footprint into 50m spatial collision hash (covers ALL cells it touches!)
 			var b_entry := {"poly": poly2, "minx": minx, "maxx": maxx, "minz": minz, "maxz": maxz}
 			var gx0 := int(floor(minx / 50.0)); var gx1 := int(floor(maxx / 50.0))
 			var gz0 := int(floor(minz / 50.0)); var gz1 := int(floor(maxz / 50.0))
@@ -218,8 +261,9 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 						_bldg_grid[gk] = []
 					_bldg_grid[gk].append(b_entry)
 
-			# Natural hillside embedding: anchor floor to centroid elevation cY (eliminates 15m dark cliff obelisks!)
 			var c_y: float = float(b.get("cY", b["maxY"]))
+			sum_c += Vector3(cx, c_y, cz)
+			cnt_c += 1
 			var f_top: float = maxf(c_y + 0.35, float(b["maxY"]) - 1.2)
 			var f_bot: float = maxf(float(b["minY"]) - 1.4, f_top - 4.8)
 			var h: float = float(b["h"])
@@ -228,6 +272,7 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 			var bkind: String = str(b["k"])
 			var style_idx: int = int(b["s"]) % 5
 			var rd: float = float(b["rd"])
+			var ch_id: int = int(b.get("ch", 0))
 
 			var base_bucket := 2
 			if bkind == "rural":
@@ -245,7 +290,6 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 				var edge_len := p0.distance_to(p1)
 				if edge_len < 0.4: continue
 
-				# Only place commercial shopfronts on wide walls (>= 5.4m) snapped to integer tiles (0 half-cut Arabic signs!)
 				var edge_bucket := base_bucket
 				var u_span := maxf(0.4, edge_len / 11.0)
 				if edge_bucket <= 1:
@@ -259,7 +303,6 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 				var ft0 := Vector3(p0.x, f_top, p0.y); var ft1 := Vector3(p1.x, f_top, p1.y)
 				var vf := maxf(0.35, (f_top - f_bot) / 4.2)
 
-				# TRUE OUTWARD-FACING CW WINDING (ft0 -> ft1 -> wt0 = outward normal into street/sunlight!)
 				st_found.set_uv(Vector2(u_span, vf)); st_found.add_vertex(fb0); st_found.set_uv(Vector2(0, vf)); st_found.add_vertex(fb1); st_found.set_uv(Vector2(u_span, 0)); st_found.add_vertex(ft0)
 				st_found.set_uv(Vector2(0, vf)); st_found.add_vertex(fb1); st_found.set_uv(Vector2(0, 0)); st_found.add_vertex(ft1); st_found.set_uv(Vector2(u_span, 0)); st_found.add_vertex(ft0)
 
@@ -269,12 +312,14 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 				wst.set_uv(Vector2(u_span, v_bot)); wst.add_vertex(ft0); wst.set_uv(Vector2(0, v_bot)); wst.add_vertex(ft1); wst.set_uv(Vector2(u_span, v_top)); wst.add_vertex(wt0)
 				wst.set_uv(Vector2(0, v_bot)); wst.add_vertex(ft1); wst.set_uv(Vector2(0, v_top)); wst.add_vertex(wt1); wst.set_uv(Vector2(u_span, v_top)); wst.add_vertex(wt0)
 
-				# 3D Raised Stone Roof Parapet Wall (outward winding)
+				# 1-Draw-Call Merged Cell HLOD Silhouette Proxy wall!
+				st_hlod.set_uv(Vector2(u_span, 1.0)); st_hlod.add_vertex(fb0); st_hlod.set_uv(Vector2(0, 1.0)); st_hlod.add_vertex(fb1); st_hlod.set_uv(Vector2(u_span, 0.0)); st_hlod.add_vertex(wt0)
+				st_hlod.set_uv(Vector2(0, 1.0)); st_hlod.add_vertex(fb1); st_hlod.set_uv(Vector2(0, 0.0)); st_hlod.add_vertex(wt1); st_hlod.set_uv(Vector2(u_span, 0.0)); st_hlod.add_vertex(wt0)
+
 				var pt0 := Vector3(p0.x, p_top, p0.y); var pt1 := Vector3(p1.x, p_top, p1.y)
 				st_parapet.set_uv(Vector2(u_span, 0.25)); st_parapet.add_vertex(wt0); st_parapet.set_uv(Vector2(0, 0.25)); st_parapet.add_vertex(wt1); st_parapet.set_uv(Vector2(u_span, 0)); st_parapet.add_vertex(pt0)
 				st_parapet.set_uv(Vector2(0, 0.25)); st_parapet.add_vertex(wt1); st_parapet.set_uv(Vector2(0, 0)); st_parapet.add_vertex(pt1); st_parapet.set_uv(Vector2(u_span, 0)); st_parapet.add_vertex(pt0)
 
-				# Solid outward collision wall for ALL buildings (NEVER ghost through ANY house!)
 				has_col = true
 				col_st.add_vertex(fb0); col_st.add_vertex(fb1); col_st.add_vertex(wt0)
 				col_st.add_vertex(fb1); col_st.add_vertex(wt1); col_st.add_vertex(wt0)
@@ -285,6 +330,9 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 				st_roof.set_uv(Vector2(a.x * 0.1, a.y * 0.1)); st_roof.add_vertex(Vector3(a.x, r_top, a.y))
 				st_roof.set_uv(Vector2(b2.x * 0.1, b2.y * 0.1)); st_roof.add_vertex(Vector3(b2.x, r_top, b2.y))
 				st_roof.set_uv(Vector2(c.x * 0.1, c.y * 0.1)); st_roof.add_vertex(Vector3(c.x, r_top, c.y))
+				st_hlod.set_uv(Vector2(a.x * 0.05, a.y * 0.05)); st_hlod.add_vertex(Vector3(a.x, r_top, a.y))
+				st_hlod.set_uv(Vector2(b2.x * 0.05, b2.y * 0.05)); st_hlod.add_vertex(Vector3(b2.x, r_top, b2.y))
+				st_hlod.set_uv(Vector2(c.x * 0.05, c.y * 0.05)); st_hlod.add_vertex(Vector3(c.x, r_top, c.y))
 
 			if int(b["id"]) % 5 < 2:
 				var tk_y := (r_top + 0.92) if tank_is_hd else (r_top + 0.72)
@@ -293,31 +341,57 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 		st_found.generate_normals(); var fm := st_found.commit()
 		if fm.get_surface_count() > 0:
 			fm.surface_set_material(0, f_mat)
-			var fmi := MeshInstance3D.new(); fmi.mesh = fm; fmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ch_parent.add_child(fmi)
+			var fmi := MeshInstance3D.new(); fmi.mesh = fm; fmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lod0_root.add_child(fmi)
 		for k in range(5):
 			st_walls[k].generate_normals(); var wm := st_walls[k].commit()
 			if wm.get_surface_count() > 0:
 				wm.surface_set_material(0, wall_mats[k])
-				var wmi := MeshInstance3D.new(); wmi.mesh = wm; ch_parent.add_child(wmi)
+				var wmi := MeshInstance3D.new(); wmi.mesh = wm; lod0_root.add_child(wmi)
 		st_parapet.generate_normals(); var pm := st_parapet.commit()
 		if pm.get_surface_count() > 0:
 			pm.surface_set_material(0, parapet_mat)
-			var pmi := MeshInstance3D.new(); pmi.mesh = pm; pmi.visibility_range_end = 420.0; pmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ch_parent.add_child(pmi)
+			var pmi := MeshInstance3D.new(); pmi.mesh = pm; pmi.visibility_range_end = 260.0; pmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lod0_root.add_child(pmi)
 		st_roof.generate_normals(); var rm := st_roof.commit()
 		if rm.get_surface_count() > 0:
 			rm.surface_set_material(0, r_mat)
-			var rmi := MeshInstance3D.new(); rmi.mesh = rm; rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ch_parent.add_child(rmi)
+			var rmi := MeshInstance3D.new(); rmi.mesh = rm; rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lod0_root.add_child(rmi)
 		if not tank_xfs.is_empty():
 			var tmm := MultiMesh.new(); tmm.transform_format = MultiMesh.TRANSFORM_3D; tmm.mesh = tank_m; tmm.instance_count = tank_xfs.size()
 			for ti in range(tank_xfs.size()): tmm.set_instance_transform(ti, tank_xfs[ti])
-			var tmmi := MultiMeshInstance3D.new(); tmmi.multimesh = tmm; tmmi.visibility_range_end = 340.0; tmmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ch_parent.add_child(tmmi)
+			var tmmi := MultiMeshInstance3D.new(); tmmi.multimesh = tmm; tmmi.visibility_range_end = 240.0; tmmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lod0_root.add_child(tmmi)
+
+		# Commit single-draw-call HLOD mid-range silhouette proxy
+		st_hlod.generate_normals(); var hm := st_hlod.commit()
+		var hlod_mi: MeshInstance3D = null
+		if hm.get_surface_count() > 0:
+			hm.surface_set_material(0, hlod_mat)
+			hlod_mi = MeshInstance3D.new()
+			hlod_mi.name = "LOD1_HLOD"
+			hlod_mi.mesh = hm
+			hlod_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			hlod_mi.visible = false
+			cell_root.add_child(hlod_mi)
+
+		# Detachable per-cell Jolt StaticBody3D (active ONLY in ACTIVE_NEAR -> ZERO physics leaks!)
+		var cbody: StaticBody3D = null
+		var cs: CollisionShape3D = null
 		if has_col:
-			var cbody := StaticBody3D.new(); cbody.collision_layer = 2
+			cbody = StaticBody3D.new(); cbody.name = "JoltCellCollider"; cbody.collision_layer = 2
 			var trimesh := col_st.commit().create_trimesh_shape()
 			if trimesh is ConcavePolygonShape3D:
 				(trimesh as ConcavePolygonShape3D).backface_collision = true
-			var cs := CollisionShape3D.new(); cs.shape = trimesh
-			cbody.add_child(cs); ch_parent.add_child(cbody)
+			cs = CollisionShape3D.new(); cs.shape = trimesh
+			cbody.add_child(cs); cell_root.add_child(cbody)
+
+		var scell := StreamCell.new()
+		scell.key = ckey
+		scell.center = (sum_c / float(maxi(1, cnt_c)))
+		scell.lod0_root = lod0_root
+		scell.hlod_mi = hlod_mi
+		scell.jolt_body = cbody
+		scell.jolt_shape = cs
+		scell.state = -1
+		_stream_cells[ckey] = scell
 
 func _build_side_streets(side_streets: Array) -> void:
 	if side_streets.is_empty(): return
@@ -728,13 +802,57 @@ func _build_yemeni_pedestrians(world: YemenWorld) -> void:
 	if kiosk_mesh != null and not kiosk_xfs.is_empty():
 		_spawn_mm("YemeniRoadsideKiosksHD", kiosk_mesh, kiosk_xfs)
 
-func update_city(dt: float, player_pos: Vector3, time_mode: int) -> void:
-	# 350m Chunk Streaming: keep ONLY chunks within 720m of car visible (cuts Draw Calls & mobile GPU/RAM load!)
+func update_city(dt: float, player_pos: Vector3, time_mode: int, player_vel: Vector3 = Vector3.ZERO) -> void:
+	# 1. Velocity-Predictive 250m Cellular Streaming + Zero-Leak Jolt Physics Unloading!
+	var lead := Vector3(player_vel.x, 0.0, player_vel.z) * 2.0
+	if lead.length() > 115.0:
+		lead = lead.normalized() * 115.0
+	var focus := player_pos + lead
+
+	var near_r2 := CELL_NEAR_RADIUS * CELL_NEAR_RADIUS
+	var hlod_r2 := CELL_HLOD_RADIUS * CELL_HLOD_RADIUS
+	var n_near := 0
+	var n_hlod := 0
+	var n_jolt := 0
+
+	for cell_val in _stream_cells.values():
+		var sc: StreamCell = cell_val
+		var d2 := minf(sc.center.distance_squared_to(player_pos), sc.center.distance_squared_to(focus))
+		var desired_state := 0
+		if d2 <= near_r2:
+			desired_state = 2 # ACTIVE_NEAR: Full PBR + Active Jolt Collider
+		elif d2 <= hlod_r2:
+			desired_state = 1 # HLOD_MID: 1-Draw-Call Merged Silhouette + Detached Jolt Collider
+
+		if sc.state != desired_state:
+			sc.state = desired_state
+			if sc.lod0_root != null:
+				sc.lod0_root.visible = (desired_state == 2)
+			if sc.hlod_mi != null:
+				sc.hlod_mi.visible = (desired_state == 1)
+			if sc.jolt_body != null and sc.jolt_shape != null:
+				var enable_jolt := (desired_state == 2)
+				sc.jolt_shape.disabled = not enable_jolt
+				sc.jolt_body.collision_layer = 2 if enable_jolt else 0
+				sc.jolt_body.process_mode = Node.PROCESS_MODE_INHERIT if enable_jolt else Node.PROCESS_MODE_DISABLED
+
+		if desired_state == 2:
+			n_near += 1
+			if sc.jolt_body != null:
+				n_jolt += 1
+		elif desired_state == 1:
+			n_hlod += 1
+
+	active_near_cells = n_near
+	active_hlod_cells = n_hlod
+	active_jolt_colliders = n_jolt
+
+	# POI / Hero Landmark chunks visibility
 	var act := 0
 	for ch_key in _chunk_nodes.keys():
 		var cnode: Node3D = _chunk_nodes[ch_key]
 		var cpos: Vector3 = _chunk_centers[ch_key]
-		var vis := (cpos.distance_squared_to(player_pos) <= 720.0 * 720.0)
+		var vis := (minf(cpos.distance_squared_to(player_pos), cpos.distance_squared_to(focus)) <= 650.0 * 650.0)
 		cnode.visible = vis
 		if vis: act += 1
 	active_chunk_count = act

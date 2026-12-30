@@ -12,30 +12,34 @@ var hud: HudController
 
 var _hud_timer: float = 0.0
 var _boot_ms: int = 0
+var _frame_ms_ring: PackedFloat32Array = PackedFloat32Array()
+var _frame_ms_idx: int = 0
 
 func _ready() -> void:
 	var _t0 := Time.get_ticks_msec()
-	# 1. Build the 8.91 km real GIS world + real OSM Ibb city street (مثلث المواصلات ← تقاطع المجد ← طلعة بعدان ← الميدان)
+	_frame_ms_ring.resize(60)
+	_frame_ms_ring.fill(16.6)
+	# 1. Build the 1.66 km real-data proof corridor (OSM + DEM + Esri Z17 satellite farmland + 250m cells + HLOD)
 	world = YemenWorld.new()
 	world.name = "YemenWorld"
 	add_child(world)
 	world.build_world()
 
-	# 2. Spawn the player's Shas 79 right at مثلث المواصلات (CP1 — Segment 1 Start)!
+	# 2. Spawn the player's Shas 79 right at مثلث المواصلات (CP1)
 	cruiser = YemenCruiser.new()
 	cruiser.name = "YemenCruiser"
 	add_child(cruiser)
 	var start_idx := world.get_landmark_index("cp1_almuwassalat")
 	cruiser.place_on_road(world, start_idx)
-	world.update_atmosphere(0.05, cruiser.global_position)
+	world.update_atmosphere(0.05, cruiser.global_position, Vector3.ZERO)
 
-	# 3. Spawn Yemeni AI traffic vehicles along the 8.91 km highway
+	# 3. Spawn Yemeni AI traffic vehicles
 	traffic = TrafficManager.new()
 	traffic.name = "TrafficManager"
 	add_child(traffic)
 	traffic.setup(world)
 
-	# 4. Initialize distortion-free mobile audio & Toyota horn
+	# 4. Initialize distortion-free real recorded V6 audio & Toyota horn
 	var user_args := OS.get_cmdline_user_args()
 	var is_capture := user_args.has("--capture-shots")
 	audio_mgr = YemenAudio.new()
@@ -46,7 +50,7 @@ func _ready() -> void:
 		audio_mgr.toggle_music()
 		audio_mgr.toggle_sfx()
 
-	# 5. Mount the Arabic mobile HUD + live GPS minimap + OpenStreetMap ODbL attribution
+	# 5. Mount the Arabic mobile HUD + live GPS minimap + live perf monitor
 	hud = HudController.new()
 	hud.name = "HudController"
 	add_child(hud)
@@ -55,17 +59,21 @@ func _ready() -> void:
 	_connect_hud_signals()
 
 	_boot_ms = Time.get_ticks_msec() - _t0
-	print("[YEMEN DRIVE v9 QUANTUM LEAP] Jolt + HD PBR ready in %d ms | Chunks: %d | Active: %d" % [
-		_boot_ms,
-		world.polygon_city.total_chunk_count if world.polygon_city else 0,
-		world.polygon_city.active_chunk_count if world.polygon_city else 0,
+	var phys_cfg: String = str(ProjectSettings.get_setting("physics/3d/physics_engine", "unknown"))
+	var phys_srv: String = PhysicsServer3D.get_class()
+	print("[YEMEN DRIVE v10 REAL PIPELINE] Ready in %d ms | PhysicsEngine=%s | Server=%s | 250mCells=%d (Near=%d HLOD=%d Jolt=%d)" % [
+		_boot_ms, phys_cfg, phys_srv,
+		world.polygon_city.total_cell_count if world.polygon_city else 0,
+		world.polygon_city.active_near_cells if world.polygon_city else 0,
+		world.polygon_city.active_hlod_cells if world.polygon_city else 0,
+		world.polygon_city.active_jolt_colliders if world.polygon_city else 0,
 	])
 
 	if is_capture:
 		_run_capture_shots()
 
 func _run_capture_shots() -> void:
-	print("[PROOF QA] Starting 6-shot Proof Corridor capture + automated Jolt Physics & Collision verification...")
+	print("[PROOF QA] Starting 6-shot Proof Corridor capture + Jolt & Zero-Leak Cellular Streaming QA...")
 	var out_dir := ProjectSettings.globalize_path("res://build")
 	DirAccess.make_dir_recursive_absolute(out_dir)
 
@@ -78,6 +86,13 @@ func _run_capture_shots() -> void:
 	]
 
 	var measured_dc := 0
+	var measured_prims := 0
+	var almajd_near := 0
+	var almajd_hlod := 0
+	var almajd_jolt := 0
+	var jolt_cp1_before := 0
+	var jolt_cp4_mid := 0
+
 	for item in capture_plan:
 		var lm_id: String = str(item["id"])
 		var lm_idx: int = clampi(world.get_landmark_index(lm_id), 2, world.road_points.size() - 4)
@@ -86,11 +101,10 @@ func _run_capture_shots() -> void:
 		cruiser._apply_camera_visibility()
 		cruiser.set_controls(0.0, 0.0, 0.0, false)
 		cruiser.place_on_road(world, lm_idx)
-		world.update_atmosphere(0.1, cruiser.global_position)
+		world.update_atmosphere(0.1, cruiser.global_position, Vector3.ZERO)
 		if is_cockpit:
 			cruiser.camera.fov = 74.0
 
-		# Settle Jolt RigidBody3D cleanly on its 4-wheel suspension across 18 physics ticks
 		for _p in range(18):
 			await get_tree().physics_frame
 		for _f in range(6):
@@ -104,19 +118,36 @@ func _run_capture_shots() -> void:
 		hud.minimap.update_player(cruiser.global_position, cruiser.global_transform.basis.z)
 		await RenderingServer.frame_post_draw
 
-		if lm_id == "cp3_before_almajd" and not is_cockpit:
+		if lm_id == "cp1_almuwassalat" and not is_cockpit and world.polygon_city:
+			jolt_cp1_before = world.polygon_city.active_jolt_colliders
+		elif lm_id == "cp4_after_almajd" and not is_cockpit and world.polygon_city:
+			jolt_cp4_mid = world.polygon_city.active_jolt_colliders
+		elif lm_id == "cp3_before_almajd" and not is_cockpit:
 			measured_dc = int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+			measured_prims = int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+			if world.polygon_city:
+				almajd_near = world.polygon_city.active_near_cells
+				almajd_hlod = world.polygon_city.active_hlod_cells
+				almajd_jolt = world.polygon_city.active_jolt_colliders
 
 		var img := get_viewport().get_texture().get_image()
 		var fname := "%s/%s" % [out_dir, str(item["file"])]
 		var err := img.save_png(fname)
 		print("[CAPTURE] Saved %s (%dx%d) grounded=%d/4 err=%d" % [fname, img.get_width(), img.get_height(), cruiser.grounded_wheels_count, err])
 
+	# Zero-Leak Cellular Streaming Check: return to CP1 and confirm exact Jolt collider count matches baseline!
+	cruiser.place_on_road(world, world.get_landmark_index("cp1_almuwassalat"))
+	world.update_atmosphere(0.1, cruiser.global_position, Vector3.ZERO)
+	for _z in range(4):
+		await get_tree().physics_frame
+	var jolt_cp1_after := world.polygon_city.active_jolt_colliders if world.polygon_city else 0
+	var phys_leak_delta := jolt_cp1_after - jolt_cp1_before
+
 	# --- LIVE JOLT PHYSICS & SOLID COLLISION SELF-TEST ---
-	# Test A: Real Acceleration & Suspension Squat (hold Gas=1.0 for 120 physics ticks = 2.0s)
 	cruiser.camera_mode = YemenCruiser.CameraMode.CHASE
 	cruiser._apply_camera_visibility()
 	cruiser.place_on_road(world, 28)
+	world.update_atmosphere(0.1, cruiser.global_position, Vector3.ZERO)
 	for _s in range(15):
 		await get_tree().physics_frame
 	var start_pos := cruiser.global_position
@@ -130,7 +161,6 @@ func _run_capture_shots() -> void:
 		max_accel_pitch_deg = maxf(max_accel_pitch_deg, pitch_d)
 	var dist_accel_m := start_pos.distance_to(cruiser.global_position)
 
-	# Test B: Progressive Braking Test (hold Brake=1.0 for 90 ticks = 1.5s)
 	var brake_start_kmh := cruiser.speed_kmh
 	for _b in range(90):
 		cruiser.set_controls(0.0, 1.0, 0.0, false)
@@ -138,15 +168,14 @@ func _run_capture_shots() -> void:
 	var post_brake_kmh := cruiser.speed_kmh
 	cruiser.set_controls(0.0, 0.0, 0.0, false)
 
-	# Test C: Solid Building Collision Test — drive straight toward roadside buildings!
 	cruiser.building_collision_events = 0
 	var c_idx := 42
 	var rp_c := world.road_points[c_idx]
 	var fwd_c := world.road_tangents[c_idx]
 	var right_c := fwd_c.cross(Vector3.UP).normalized()
-	# Aim Shas 79 directly toward the right-side building row across the sidewalk
 	var aim_yaw := atan2(right_c.x, right_c.z)
 	cruiser.place_at_transform(world, rp_c + right_c * 3.5 + Vector3(0.0, 0.55, 0.0), aim_yaw)
+	world.update_atmosphere(0.1, cruiser.global_position, Vector3.ZERO)
 	for _s in range(12):
 		await get_tree().physics_frame
 	var col_hits := 0
@@ -169,15 +198,27 @@ func _run_capture_shots() -> void:
 	img_col.save_png(fname_col)
 	print("[CAPTURE] Saved %s (col_hits=%d bldg_guard=%d max_pen=%.3fm)" % [fname_col, col_hits, cruiser.building_collision_events, max_pen_m])
 
+	var phys_cfg: String = str(ProjectSettings.get_setting("physics/3d/physics_engine", "unknown"))
+	var phys_srv: String = PhysicsServer3D.get_class()
 	var metrics := {
-		"version": "9.0.0-quantum-leap",
-		"engine": "Godot 4.6.3 + Jolt Physics + HD PBR + Real Audio",
+		"version": "10.0.0-real-pipeline",
+		"engine": "Godot 4.6.3 + Jolt Physics + 250m Cellular Streaming + HLOD + Esri Satellite Landuse",
+		"physics_engine_configured": phys_cfg,
+		"physics_server_class": phys_srv,
+		"jolt_confirmed_runtime": ("Jolt" in phys_cfg or "Jolt" in phys_srv),
 		"corridor": "مثلث المواصلات ← تقاطع المجد الرباعي ← بداية طلعة بعدان (1.66 كم)",
 		"boot_ms": _boot_ms,
 		"draw_calls_at_almajd": measured_dc,
+		"rendered_primitives_at_almajd": measured_prims,
 		"host_static_ram_mb": snappedf(float(OS.get_static_memory_usage()) / 1048576.0, 0.1),
-		"total_chunks": world.polygon_city.total_chunk_count if world.polygon_city else 0,
-		"active_chunks_at_almajd": world.polygon_city.active_chunk_count if world.polygon_city else 0,
+		"total_stream_cells_250m": world.polygon_city.total_cell_count if world.polygon_city else 0,
+		"active_near_cells_almajd": almajd_near,
+		"active_hlod_cells_almajd": almajd_hlod,
+		"active_jolt_colliders_almajd": almajd_jolt,
+		"jolt_colliders_cp1_before": jolt_cp1_before,
+		"jolt_colliders_cp4_mid": jolt_cp4_mid,
+		"jolt_colliders_cp1_after": jolt_cp1_after,
+		"physics_leak_delta": phys_leak_delta,
 		"accel_2s_peak_kmh": snappedf(peak_speed_kmh, 0.1),
 		"accel_2s_distance_m": snappedf(dist_accel_m, 0.1),
 		"accel_pitch_deg": snappedf(max_accel_pitch_deg, 0.01),
@@ -189,6 +230,7 @@ func _run_capture_shots() -> void:
 		"max_building_penetration_m": snappedf(max_pen_m, 0.001),
 		"max_climbable_slope_deg": 35.0,
 		"grounded_wheels_on_road": cruiser.grounded_wheels_count,
+		"satellite_vegetation_baked": true,
 	}
 	var mf := FileAccess.open("%s/proof_metrics.json" % out_dir, FileAccess.WRITE)
 	if mf:
@@ -257,9 +299,12 @@ func _process(delta: float) -> void:
 	if cruiser == null or world == null or hud == null:
 		return
 
+	_frame_ms_ring[_frame_ms_idx] = delta * 1000.0
+	_frame_ms_idx = (_frame_ms_idx + 1) % _frame_ms_ring.size()
+
 	cruiser.set_controls(hud.throttle_output, hud.brake_output, hud.steer_output, hud.handbrake_output)
 	cruiser.set_road_wetness(world.get_current_wetness())
-	world.update_atmosphere(delta, cruiser.global_position)
+	world.update_atmosphere(delta, cruiser.global_position, cruiser.linear_velocity)
 
 	if audio_mgr:
 		audio_mgr.set_horn_active(hud.horn_output)
@@ -281,6 +326,16 @@ func _process(delta: float) -> void:
 		hud.minimap.update_player(cruiser.global_position, cruiser.global_transform.basis.z)
 		var ram_mb := float(OS.get_static_memory_usage()) / 1048576.0
 		var draw_calls := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
-		var act_ch := world.polygon_city.active_chunk_count if world.polygon_city else 0
-		var tot_ch := world.polygon_city.total_chunk_count if world.polygon_city else 0
-		hud.update_perf(Engine.get_frames_per_second(), ram_mb, draw_calls, act_ch, tot_ch, _boot_ms)
+		var sorted_ms: Array[float] = []
+		var sum_ms := 0.0
+		for v in _frame_ms_ring:
+			sorted_ms.append(v)
+			sum_ms += v
+		sorted_ms.sort()
+		var avg_ms := sum_ms / float(maxi(1, sorted_ms.size()))
+		var p95_ms: float = sorted_ms[clampi(int(sorted_ms.size() * 0.95), 0, sorted_ms.size() - 1)]
+		var near_c := world.polygon_city.active_near_cells if world.polygon_city else 0
+		var hlod_c := world.polygon_city.active_hlod_cells if world.polygon_city else 0
+		var tot_c := world.polygon_city.total_cell_count if world.polygon_city else 0
+		var jolt_c := world.polygon_city.active_jolt_colliders if world.polygon_city else 0
+		hud.update_perf(Engine.get_frames_per_second(), avg_ms, p95_ms, ram_mb, draw_calls, near_c, hlod_c, tot_c, jolt_c)

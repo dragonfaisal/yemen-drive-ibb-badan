@@ -259,10 +259,10 @@ func _build_terrain_mesh() -> void:
 			var v01 := Vector3(x0, terrain_heights[i01], z1)
 			var v11 := Vector3(x1, terrain_heights[i11], z1)
 
-			var c00 := Color(1.0 if ((urban_mask[i00] & 1) != 0) else 0.0, 0.0, 0.0, 1.0)
-			var c10 := Color(1.0 if ((urban_mask[i10] & 1) != 0) else 0.0, 0.0, 0.0, 1.0)
-			var c01 := Color(1.0 if ((urban_mask[i01] & 1) != 0) else 0.0, 0.0, 0.0, 1.0)
-			var c11 := Color(1.0 if ((urban_mask[i11] & 1) != 0) else 0.0, 0.0, 0.0, 1.0)
+			var c00 := Color(1.0 if ((urban_mask[i00] & 1) != 0) else 0.0, 1.0 if ((urban_mask[i00] & 2) != 0) else 0.0, 0.0, 1.0)
+			var c10 := Color(1.0 if ((urban_mask[i10] & 1) != 0) else 0.0, 1.0 if ((urban_mask[i10] & 2) != 0) else 0.0, 0.0, 1.0)
+			var c01 := Color(1.0 if ((urban_mask[i01] & 1) != 0) else 0.0, 1.0 if ((urban_mask[i01] & 2) != 0) else 0.0, 0.0, 1.0)
+			var c11 := Color(1.0 if ((urban_mask[i11] & 1) != 0) else 0.0, 1.0 if ((urban_mask[i11] & 2) != 0) else 0.0, 0.0, 1.0)
 
 			st.set_color(c00); st.add_vertex(v00)
 			st.set_color(c10); st.add_vertex(v10)
@@ -380,10 +380,11 @@ func _build_dual_and_mountain_highway() -> void:
 					var l_sc := 4.42
 					var basis := Basis(Vector3.UP, yaw).scaled(Vector3(l_sc, l_sc, l_sc))
 					lamp_pole_xfs.append(Transform3D(basis, p0 + Vector3(0, 0.52 + 0.948 * l_sc, 0)))
-				if not near_gantry and i % 10 == 0:
-					var p_sc := 2.85
-					var p_rot := Basis(Vector3.UP, float(i) * 1.13).scaled(Vector3(p_sc, p_sc, p_sc))
-					med_tree_xfs.append(Transform3D(p_rot, p0 + Vector3(0, 0.52 + 0.959 * p_sc, 0)))
+				if not near_gantry and i % 9 == 0:
+					# Low trimmed highland ornamental median shrubs (honest to real Esri Z18 Ibb imagery — no beach palms!)
+					var s_sc := 0.88
+					var s_rot := Basis(Vector3.UP, float(i) * 1.13).scaled(Vector3(s_sc, s_sc * 0.72, s_sc))
+					med_tree_xfs.append(Transform3D(s_rot, p0 + Vector3(0, 0.52 + 0.721 * s_sc * 0.72, 0)))
 		else:
 			mtn_st.set_uv(Vector2(0.0, v0)); mtn_st.add_vertex(l0)
 			mtn_st.set_uv(Vector2(0.0, v1)); mtn_st.add_vertex(l1)
@@ -521,12 +522,12 @@ func _build_dual_and_mountain_highway() -> void:
 		var pole_m := CylinderMesh.new(); pole_m.top_radius = 0.09; pole_m.bottom_radius = 0.14; pole_m.height = 8.4; pole_m.radial_segments = 8; pole_m.material = pole_mat
 		_spawn_mm("MedianLampPoles", pole_m, lamp_pole_xfs, 460.0)
 
-	var hd_palm_mesh := extract_glb_mesh("res://assets/models/hd/world/tree_palm_hd.glb")
-	if hd_palm_mesh != null:
-		_spawn_mm("MedianPalmTreesHD", hd_palm_mesh, med_tree_xfs, 480.0)
+	var hd_shrub_mesh := extract_glb_mesh("res://assets/models/hd/world/tree_oak_hd.glb")
+	if hd_shrub_mesh != null:
+		_spawn_mm("MedianHighlandShrubsHD", hd_shrub_mesh, med_tree_xfs, 340.0)
 	else:
 		var canopy_mesh := _create_botanical_tree_canopy_mesh()
-		_spawn_mm("MedianTreeBotanicalCrowns", canopy_mesh, med_tree_xfs, 480.0)
+		_spawn_mm("MedianTreeBotanicalCrowns", canopy_mesh, med_tree_xfs, 340.0)
 
 static func extract_glb_mesh(glb_path: String) -> Mesh:
 	var packed = load(glb_path)
@@ -839,7 +840,7 @@ func get_waterfall_proximity(pos: Vector3) -> float:
 	if not _has_waterfall: return 0.0
 	return clampf(1.0 - pos.distance_to(_waterfall_pos) / 110.0, 0.0, 1.0)
 
-func update_atmosphere(dt: float, player_pos: Vector3) -> void:
+func update_atmosphere(dt: float, player_pos: Vector3, player_vel: Vector3 = Vector3.ZERO) -> void:
 	var alpha := 1.0 - exp(-2.6 * dt)
 	_current_wetness = lerpf(_current_wetness, _target_wetness, alpha)
 	if terrain_shader_mat: terrain_shader_mat.set_shader_parameter("wetness", _current_wetness)
@@ -858,7 +859,7 @@ func update_atmosphere(dt: float, player_pos: Vector3) -> void:
 		sun_light.light_color = sun_light.light_color.lerp(_target_sun_color, alpha)
 		sun_light.rotation_degrees.x = lerpf(sun_light.rotation_degrees.x, _target_sun_pitch, alpha)
 	if rain_particles: rain_particles.global_position = player_pos + Vector3(0, 18.0, 0)
-	if polygon_city: polygon_city.update_city(dt, player_pos, time_mode)
+	if polygon_city: polygon_city.update_city(dt, player_pos, time_mode, player_vel)
 
 func find_nearest_road_index(pos: Vector3) -> int:
 	var best_idx := 0; var best_d2 := 1e12
