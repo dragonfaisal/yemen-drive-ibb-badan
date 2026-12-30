@@ -211,17 +211,41 @@ func _setup_atmosphere() -> void:
 	sun_light.light_energy = _target_sun_energy
 	sun_light.shadow_enabled = true
 	sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun_light.directional_shadow_max_distance = 100.0
+	sun_light.directional_shadow_max_distance = 95.0
 	sun_light.directional_shadow_blend_splits = false
 	sun_light.shadow_blur = 0.8
 	sun_light.shadow_bias = 0.045
 	sun_light.rotation_degrees = Vector3(_target_sun_pitch, -54.0, 0.0)
 	add_child(sun_light)
 
+var _lamp_pole_xz: Array[Vector2] = []
+
 func resolve_building_collision(pos: Vector3, radius: float) -> Dictionary:
 	if polygon_city:
 		return polygon_city.resolve_building_collision(pos, radius)
 	return {"hit": false, "pos": pos, "normal": Vector3.ZERO}
+
+func resolve_pole_collision(pos: Vector3, radius: float) -> Dictionary:
+	# Solid street lamp pole collision along central median (zero ghosting through poles, 0 Jolt node overhead!)
+	var out_pos := pos
+	var hit_any := false
+	var hit_normal := Vector3.ZERO
+	var min_d := radius + 0.24
+	var min_d2 := min_d * min_d
+	for lp in _lamp_pole_xz:
+		var dx := out_pos.x - lp.x
+		var dz := out_pos.z - lp.y
+		var d2 := dx * dx + dz * dz
+		if d2 < min_d2 and d2 > 0.00001:
+			var d := sqrt(d2)
+			var nx := dx / d
+			var nz := dz / d
+			var push := (min_d - d) + 0.04
+			out_pos.x += nx * push
+			out_pos.z += nz * push
+			hit_any = true
+			hit_normal = Vector3(nx, 0.0, nz)
+	return {"hit": hit_any, "pos": out_pos, "normal": hit_normal}
 
 func sample_terrain_height(wx: float, wz: float) -> float:
 	var u := clampf((wx - min_x) / maxf(1.0, max_x - min_x), 0.0, 1.0) * float(grid_size - 1)
@@ -377,6 +401,7 @@ func _build_dual_and_mountain_highway() -> void:
 					var l_sc := 4.42
 					var basis := Basis(Vector3.UP, yaw).scaled(Vector3(l_sc, l_sc, l_sc))
 					lamp_pole_xfs.append(Transform3D(basis, p0 + Vector3(0, 0.52 + 0.948 * l_sc, 0)))
+					_lamp_pole_xz.append(Vector2(p0.x, p0.z))
 					# Twin warm LED bulb emitters aligned cleanly under both horizontal lamp arms (1 draw call!)
 					lamp_bulb_xfs.append(Transform3D(Basis(Vector3.UP, yaw), p0 + r0 * 1.48 + Vector3(0, 8.22, 0)))
 					lamp_bulb_xfs.append(Transform3D(Basis(Vector3.UP, yaw), p0 - r0 * 1.48 + Vector3(0, 8.22, 0)))
@@ -699,20 +724,8 @@ func _build_almajd_4way_intersection(branches: Dictionary) -> void:
 	cw_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	j_root.add_child(cw_mi)
 
-	var pole_m := StandardMaterial3D.new(); pole_m.albedo_color = Color(0.24, 0.27, 0.30); pole_m.metallic = 0.72; pole_m.roughness = 0.35
-	var green_glow := StandardMaterial3D.new(); green_glow.albedo_color = Color(0.15, 0.95, 0.35); green_glow.emission_enabled = true; green_glow.emission = Color(0.15, 0.95, 0.35); green_glow.emission_energy_multiplier = 3.2
-	var corners: Array[Vector2] = [Vector2(-13.8, -13.8), Vector2(13.8, -13.8), Vector2(-13.8, 13.8), Vector2(13.8, 13.8)]
-	var sig_p_xfs: Array[Transform3D] = []; var sig_b_xfs: Array[Transform3D] = []; var sig_g_xfs: Array[Transform3D] = []
-	for c in corners:
-		sig_p_xfs.append(Transform3D(Basis.IDENTITY, Vector3(c.x, 2.9, c.y)))
-		sig_b_xfs.append(Transform3D(Basis.IDENTITY, Vector3(c.x, 5.4, c.y)))
-		sig_g_xfs.append(Transform3D(Basis.IDENTITY, Vector3(c.x, 5.15, c.y + (0.18 if c.y < 0 else -0.18))))
-	var pm_c := CylinderMesh.new(); pm_c.top_radius = 0.12; pm_c.bottom_radius = 0.16; pm_c.height = 5.8; pm_c.radial_segments = 8; pm_c.material = pole_m
-	var sm_b := BoxMesh.new(); sm_b.size = Vector3(0.42, 1.05, 0.32); sm_b.material = pole_m
-	var gm_s := SphereMesh.new(); gm_s.radius = 0.13; gm_s.height = 0.26; gm_s.material = green_glow
-	_spawn_mm_on(j_root, "AlMajdSignalPoles", pm_c, sig_p_xfs, 360.0)
-	_spawn_mm_on(j_root, "AlMajdSignalHeads", sm_b, sig_b_xfs, 360.0)
-	_spawn_mm_on(j_root, "AlMajdSignalGreens", gm_s, sig_g_xfs, 360.0)
+	# UNCONFIRMED (Q2): Do NOT invent traffic signals or center monument at Al-Majd 4-Way until Faisal confirms!
+	# Keep clean open 4-way asphalt intersection with merged crosswalks & approach lane arrows (1 draw call).
 
 func _add_flat_quad(st: SurfaceTool, basis: Basis, center: Vector3, width: float, depth: float) -> void:
 	var hw := width * 0.5; var hd := depth * 0.5

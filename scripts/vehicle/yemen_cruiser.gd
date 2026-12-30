@@ -338,19 +338,23 @@ func add_orbit_drag(dx: float, dy: float) -> void:
 
 func adjust_seat_height(delta_y: float) -> float:
 	seat_height_offset = clampf(seat_height_offset + delta_y, -0.14, 0.20)
+	save_driver_prefs()
 	return seat_height_offset
 
 func adjust_seat_depth(delta_z: float) -> float:
 	seat_depth_offset = clampf(seat_depth_offset + delta_z, -0.20, 0.24)
+	save_driver_prefs()
 	return seat_depth_offset
 
 func cycle_camera_fov() -> float:
 	cockpit_fov_idx = (cockpit_fov_idx + 1) % 3
+	save_driver_prefs()
 	var fovs: Array[float] = [64.0, 74.0, 84.0]
 	return fovs[cockpit_fov_idx]
 
 func toggle_camera_free_lock() -> bool:
 	camera_auto_recenter = not camera_auto_recenter
+	save_driver_prefs()
 	return camera_auto_recenter
 
 func reset_camera_angle() -> void:
@@ -359,13 +363,44 @@ func reset_camera_angle() -> void:
 	seat_height_offset = 0.0
 	seat_depth_offset = 0.0
 	_orbit_idle_time = 10.0
+	save_driver_prefs()
 
 func cycle_steer_sensitivity() -> String:
 	steer_sensitivity_idx = (steer_sensitivity_idx + 1) % 3
+	save_driver_prefs()
 	match steer_sensitivity_idx:
 		0: return "هادئ"
 		1: return "متوازن"
 		_: return "سريع"
+
+func get_steer_sensitivity_label() -> String:
+	match steer_sensitivity_idx:
+		0: return "هادئ"
+		1: return "متوازن"
+		_: return "سريع"
+
+func get_current_fov_deg() -> float:
+	var fovs: Array[float] = [64.0, 74.0, 84.0]
+	return fovs[clampi(cockpit_fov_idx, 0, 2)]
+
+func save_driver_prefs() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("camera", "seat_height_offset", seat_height_offset)
+	cfg.set_value("camera", "seat_depth_offset", seat_depth_offset)
+	cfg.set_value("camera", "cockpit_fov_idx", cockpit_fov_idx)
+	cfg.set_value("camera", "camera_auto_recenter", camera_auto_recenter)
+	cfg.set_value("controls", "steer_sensitivity_idx", steer_sensitivity_idx)
+	cfg.save("user://driver_prefs.cfg")
+
+func load_driver_prefs() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load("user://driver_prefs.cfg") != OK:
+		return
+	seat_height_offset = clampf(float(cfg.get_value("camera", "seat_height_offset", 0.0)), -0.14, 0.20)
+	seat_depth_offset = clampf(float(cfg.get_value("camera", "seat_depth_offset", 0.0)), -0.20, 0.24)
+	cockpit_fov_idx = clampi(int(cfg.get_value("camera", "cockpit_fov_idx", 1)), 0, 2)
+	camera_auto_recenter = bool(cfg.get_value("camera", "camera_auto_recenter", true))
+	steer_sensitivity_idx = clampi(int(cfg.get_value("controls", "steer_sensitivity_idx", 1)), 0, 2)
 
 func repair_vehicle() -> void:
 	vehicle_health = 100.0
@@ -433,7 +468,7 @@ func _pacejka(slip: float, b_param: float, c_param: float, e_param: float) -> fl
 	return sin(c_param * atan(bx - e_param * (bx - atan(bx))))
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
-	# Dual-layer impenetrable solid collision guard (Buildings + Solid AI Traffic) with realistic elastic recoil!
+	# Dual-layer impenetrable solid collision guard (Buildings + Street Lamp Poles + Solid AI Traffic) with realistic elastic recoil!
 	if _world == null:
 		return
 	var xf := state.transform
@@ -472,6 +507,24 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 						state.angular_velocity.y += clampf(glance * lever * imp * 0.22, -1.8, 1.8)
 						if imp > 1.6:
 							_trigger_impact(imp / 13.5)
+
+		var res_p := _world.resolve_pole_collision(hp, 1.02)
+		if bool(res_p["hit"]):
+			var corr_p: Vector3 = res_p["pos"]
+			var delta_lp := Vector3(corr_p.x - hp.x, 0.0, corr_p.z - hp.z)
+			if delta_lp.length() > 0.001:
+				xf.origin += delta_lp
+				pushed = true
+				var pn: Vector3 = res_p["normal"]
+				if pn.length_squared() > 0.001:
+					var into_p := state.linear_velocity.dot(pn)
+					if into_p < 0.0:
+						var imp_p := absf(into_p)
+						state.linear_velocity -= pn * into_p * 1.22
+						state.linear_velocity.x *= 0.76
+						state.linear_velocity.z *= 0.76
+						if imp_p > 1.5:
+							_trigger_impact(imp_p / 15.0)
 
 		if _traffic != null:
 			var res_t := _traffic.resolve_traffic_collision(hp, 1.10)

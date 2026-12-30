@@ -51,11 +51,15 @@ func _ready() -> void:
 		audio_mgr.toggle_sfx()
 
 	# 5. Mount the Arabic mobile HUD + live GPS minimap + live perf monitor (visible by default!)
+	cruiser.load_driver_prefs()
 	hud = HudController.new()
 	hud.name = "HudController"
 	add_child(hud)
 	hud.minimap.setup_route(world.road_points, world.landmarks)
 	hud.set_car_title(str(cruiser.current_spec["name"]))
+	hud.set_steer_sens_label(cruiser.get_steer_sensitivity_label())
+	hud.set_fov_label(cruiser.get_current_fov_deg())
+	hud.set_cam_free_state(cruiser.camera_auto_recenter)
 	_connect_hud_signals()
 
 	_boot_ms = Time.get_ticks_msec() - _t0
