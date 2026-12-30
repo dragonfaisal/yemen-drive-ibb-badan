@@ -109,10 +109,10 @@ static func build_exterior(root: Node3D, spec: Dictionary) -> Dictionary:
 	head_mat.emission_energy_multiplier = 1.8
 
 	var brake_mat := StandardMaterial3D.new()
-	brake_mat.albedo_color = Color(0.82, 0.08, 0.06)
+	brake_mat.albedo_color = Color(0.64, 0.04, 0.04)
 	brake_mat.emission_enabled = true
-	brake_mat.emission = Color(1.0, 0.12, 0.05)
-	brake_mat.emission_energy_multiplier = 1.15
+	brake_mat.emission = Color(0.95, 0.08, 0.04)
+	brake_mat.emission_energy_multiplier = 0.25
 
 	var front_z: float = float(spec.get("front_z", 2.48))
 	var rear_z: float = float(spec.get("rear_z", -2.48))
@@ -135,30 +135,27 @@ static func build_exterior(root: Node3D, spec: Dictionary) -> Dictionary:
 			loaded_hd = true
 
 	if not loaded_hd:
-		# Safe fallback only if GLB missing
 		var paint := StandardMaterial3D.new()
 		paint.albedo_color = spec["paint"]
 		paint.metallic = 0.28; paint.roughness = 0.22; paint.clearcoat_enabled = true; paint.clearcoat = 0.90
 		_box(root, Vector3(1.90, 1.35, 4.70), Vector3(0.0, 1.10, 0.0), paint)
 
-	# Authentic Yemeni Ibb License Plate & Subtle Glowing Brake/Headlight Lenses flush on the HD sculpted body
+	# Sleek Yemeni license plate & flush recessed brake/headlight glow strips (NEVER sticking past fender corners!)
 	var plate_mat := StandardMaterial3D.new()
-	plate_mat.albedo_color = Color(0.95, 0.95, 0.90); plate_mat.roughness = 0.38
-	_box(root, Vector3(0.46, 0.14, 0.03), Vector3(0.0, light_y - 0.22, rear_z - 0.01), plate_mat)
-	_box(root, Vector3(0.46, 0.14, 0.03), Vector3(0.0, light_y - 0.24, front_z + 0.01), plate_mat)
+	plate_mat.albedo_color = Color(0.92, 0.92, 0.88); plate_mat.roughness = 0.45
+	_box(root, Vector3(0.32, 0.10, 0.02), Vector3(0.0, light_y - 0.22, rear_z + 0.06), plate_mat)
 
-	# Subtle crisp emissive taillight & headlight glow strips so braking & night driving shine realistically
-	var l_xs: Array[float] = [-light_x, light_x]
+	var l_xs: Array[float] = [-light_x * 0.90, light_x * 0.90]
 	for sx in l_xs:
-		_box(root, Vector3(0.24, 0.13, 0.03), Vector3(sx, light_y, front_z + 0.01), head_mat)
-		_box(root, Vector3(0.18, 0.24, 0.03), Vector3(sx * 1.06, light_y + 0.02, rear_z - 0.01), brake_mat)
+		_box(root, Vector3(0.20, 0.11, 0.02), Vector3(sx, light_y + 0.02, front_z - 0.04), head_mat)
+		_box(root, Vector3(0.08, 0.20, 0.02), Vector3(sx * 1.18, light_y + 0.08, rear_z + 0.06), brake_mat)
 
 	# Authentic Yemeni Shas 79 off-road snorkel along right A-pillar (iconic in Ibb & Ba'dan!)
 	if str(spec.get("body_type", "")) == "shas":
 		var trim := StandardMaterial3D.new()
 		trim.albedo_color = Color(0.08, 0.09, 0.10); trim.roughness = 0.68
-		_cyl(root, 0.044, 0.72, Vector3(-0.96, 1.56, 0.62), Vector3(-22.0, 0.0, 0.0), trim)
-		_box(root, Vector3(0.12, 0.13, 0.16), Vector3(-0.96, 1.92, 0.52), trim)
+		_cyl(root, 0.042, 0.72, Vector3(-0.92, 1.56, 0.58), Vector3(-22.0, 0.0, 0.0), trim)
+		_box(root, Vector3(0.11, 0.12, 0.15), Vector3(-0.92, 1.92, 0.48), trim)
 
 	return {"head_mat": head_mat, "brake_mat": brake_mat, "front_z": front_z, "loaded_hd": loaded_hd}
 
@@ -182,49 +179,35 @@ static func build_interior(root: Node3D, spec: Dictionary) -> Node3D:
 	var dash_z := 1.76 if is_van else 0.96
 	var dash_y := 1.20 if is_van else 1.10
 
-	# Rich tactile PBR automotive cabin materials (soft-touch dark leather, brushed aluminum, walnut trim, clearcoat hood)
 	var dash_mat := StandardMaterial3D.new()
 	dash_mat.albedo_color = Color(0.10, 0.10, 0.11); dash_mat.roughness = 0.72; dash_mat.metallic = 0.04
 	var leather_mat := StandardMaterial3D.new()
 	leather_mat.albedo_color = Color(0.14, 0.13, 0.13); leather_mat.roughness = 0.44; leather_mat.metallic = 0.06
 	var wood_mat := StandardMaterial3D.new()
 	wood_mat.albedo_color = Color(0.40, 0.20, 0.09); wood_mat.roughness = 0.18; wood_mat.clearcoat_enabled = true; wood_mat.clearcoat = 0.85
-	var chrome_mat := StandardMaterial3D.new()
-	chrome_mat.albedo_color = Color(0.88, 0.90, 0.94); chrome_mat.metallic = 0.95; chrome_mat.roughness = 0.12
 	var hood_mat := StandardMaterial3D.new()
 	hood_mat.albedo_color = (spec["paint"] as Color).darkened(0.04)
-	hood_mat.metallic = 0.26; hood_mat.roughness = 0.20; hood_mat.clearcoat_enabled = true; hood_mat.clearcoat = 0.92
+	hood_mat.metallic = 0.24; hood_mat.roughness = 0.22; hood_mat.clearcoat_enabled = true; hood_mat.clearcoat = 0.92
 	var cluster_bg := StandardMaterial3D.new()
 	cluster_bg.albedo_color = Color(0.02, 0.04, 0.06); cluster_bg.roughness = 0.24
 	var dial_glow := StandardMaterial3D.new()
 	dial_glow.albedo_color = Color(0.20, 0.90, 0.68); dial_glow.emission_enabled = true
-	dial_glow.emission = Color(0.24, 0.94, 0.72); dial_glow.emission_energy_multiplier = 1.8
+	dial_glow.emission = Color(0.24, 0.94, 0.72); dial_glow.emission_energy_multiplier = 2.0
 	var needle_glow := StandardMaterial3D.new()
 	needle_glow.albedo_color = Color(1.0, 0.34, 0.14); needle_glow.emission_enabled = true
-	needle_glow.emission = Color(1.0, 0.36, 0.14); needle_glow.emission_energy_multiplier = 2.2
+	needle_glow.emission = Color(1.0, 0.36, 0.14); needle_glow.emission_energy_multiplier = 2.4
 	var screen_glow := StandardMaterial3D.new()
 	screen_glow.albedo_color = Color(0.08, 0.24, 0.36); screen_glow.emission_enabled = true
 	screen_glow.emission = Color(0.12, 0.42, 0.62); screen_glow.emission_energy_multiplier = 0.75
 
-	# Sculpted slightly-sloped front hood ("الكبوت") with authentic twin creases — visible cleanly ahead!
+	# Smooth clean front hood ("الكبوت") clearly visible ahead without blocky ridges or floating mirror cubes
 	if not is_van:
-		var hood_main := _box(root, Vector3(1.76, 0.09, 1.38), Vector3(0.0, dash_y + 0.08, dash_z + 0.86), hood_mat)
-		hood_main.rotation_degrees = Vector3(2.6, 0.0, 0.0)
-		var hood_bulge := _box(root, Vector3(0.84, 0.045, 1.24), Vector3(0.0, dash_y + 0.135, dash_z + 0.84), hood_mat)
-		hood_bulge.rotation_degrees = Vector3(2.6, 0.0, 0.0)
-		# Crisp sculpted side ridges & low-profile wipers
-		var ridge_xs: Array[float] = [-0.74, 0.74]
-		for rx in ridge_xs:
-			var r_b := _box(root, Vector3(0.12, 0.04, 1.28), Vector3(rx, dash_y + 0.13, dash_z + 0.84), hood_mat)
-			r_b.rotation_degrees = Vector3(2.6, 0.0, 0.0)
-		_box(root, Vector3(0.54, 0.014, 0.018), Vector3(0.28, dash_y + 0.14, dash_z + 0.24), dash_mat)
-		_box(root, Vector3(0.52, 0.014, 0.018), Vector3(-0.34, dash_y + 0.14, dash_z + 0.24), dash_mat)
-		# Exterior chrome/matte mirrors + Shas snorkel at right A-pillar
-		var m_xs: Array[float] = [-1.08, 1.08]
-		for sx in m_xs:
-			_box(root, Vector3(0.13, 0.085, 0.055), Vector3(sx, dash_y + 0.24, dash_z + 0.08), chrome_mat)
+		var hood_main := _box(root, Vector3(1.74, 0.08, 1.38), Vector3(0.0, dash_y + 0.06, dash_z + 0.86), hood_mat)
+		hood_main.rotation_degrees = Vector3(2.8, 0.0, 0.0)
+		_box(root, Vector3(0.54, 0.012, 0.016), Vector3(0.28, dash_y + 0.11, dash_z + 0.24), dash_mat)
+		_box(root, Vector3(0.52, 0.012, 0.016), Vector3(-0.34, dash_y + 0.11, dash_z + 0.24), dash_mat)
 		if str(spec.get("body_type", "")) == "shas":
-			var sn := _cyl(root, 0.040, 0.72, Vector3(-1.02, dash_y + 0.56, dash_z - 0.12), Vector3(-22.0, 0.0, 0.0), dash_mat)
+			var sn := _cyl(root, 0.038, 0.72, Vector3(-1.02, dash_y + 0.56, dash_z - 0.12), Vector3(-22.0, 0.0, 0.0), dash_mat)
 			sn.name = "CockpitSnorkel"
 
 	# Sleek curved-edge low-profile dashboard + walnut wood trim + infotainment screen + air vents
@@ -237,17 +220,17 @@ static func build_interior(root: Node3D, spec: Dictionary) -> Node3D:
 	for vx in v_xs:
 		_box(root, Vector3(0.085, 0.06, 0.036), Vector3(vx, dash_y + 0.075, dash_z - 0.275), cluster_bg)
 
-	# Hooded Optitron Instrument Cluster right behind the sculpted HD steering wheel
+	# Hooded Optitron Instrument Cluster peeking cleanly right through the sculpted HD steering wheel!
 	var drv_x := 0.42
-	_box(root, Vector3(0.42, 0.135, 0.12), Vector3(drv_x, dash_y + 0.14, dash_z - 0.10), leather_mat)
-	_box(root, Vector3(0.36, 0.105, 0.025), Vector3(drv_x, dash_y + 0.135, dash_z - 0.155), cluster_bg)
+	_box(root, Vector3(0.42, 0.14, 0.12), Vector3(drv_x, dash_y + 0.17, dash_z - 0.08), leather_mat)
+	_box(root, Vector3(0.36, 0.11, 0.025), Vector3(drv_x, dash_y + 0.165, dash_z - 0.135), cluster_bg)
 	var d_xs: Array[float] = [drv_x - 0.09, drv_x + 0.09]
 	for dx in d_xs:
 		var ring_d := MeshInstance3D.new()
-		var td := TorusMesh.new(); td.inner_radius = 0.031; td.outer_radius = 0.039; td.rings = 20; td.ring_segments = 8; td.material = dial_glow
-		ring_d.mesh = td; ring_d.position = Vector3(dx, dash_y + 0.135, dash_z - 0.168); ring_d.rotation_degrees = Vector3(90, 0, 0)
+		var td := TorusMesh.new(); td.inner_radius = 0.032; td.outer_radius = 0.040; td.rings = 20; td.ring_segments = 8; td.material = dial_glow
+		ring_d.mesh = td; ring_d.position = Vector3(dx, dash_y + 0.165, dash_z - 0.150); ring_d.rotation_degrees = Vector3(90, 0, 0)
 		root.add_child(ring_d)
-		_box(root, Vector3(0.007, 0.029, 0.008), Vector3(dx, dash_y + 0.142, dash_z - 0.172), needle_glow)
+		_box(root, Vector3(0.007, 0.030, 0.008), Vector3(dx, dash_y + 0.172, dash_z - 0.154), needle_glow)
 
 	# Ultra-slim wide A-pillars pushed to outer edges + sleek roof header -> >85% UNOBSTRUCTED SCENIC VIEW!
 	var a_xs: Array[float] = [-1.05, 1.05]

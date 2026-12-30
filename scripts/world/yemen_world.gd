@@ -374,12 +374,13 @@ func _build_dual_and_mountain_highway() -> void:
 				med_st.set_uv(Vector2(0.95, mv1)); med_st.add_vertex(mb_r1)
 				has_med = true
 
-				if i % 8 == 3:
+				var near_gantry := (absi(i - 34) <= 5 or absi(i - (junction_index - 8)) <= 6 or absi(i - (junction_index + 42)) <= 5 or absi(i - (count - 14)) <= 5)
+				if not near_gantry and i % 8 == 3:
 					var yaw := atan2(road_tangents[i].x, road_tangents[i].z)
 					var l_sc := 4.42
 					var basis := Basis(Vector3.UP, yaw).scaled(Vector3(l_sc, l_sc, l_sc))
 					lamp_pole_xfs.append(Transform3D(basis, p0 + Vector3(0, 0.52 + 0.948 * l_sc, 0)))
-				if i % 10 == 0:
+				if not near_gantry and i % 10 == 0:
 					var p_sc := 2.85
 					var p_rot := Basis(Vector3.UP, float(i) * 1.13).scaled(Vector3(p_sc, p_sc, p_sc))
 					med_tree_xfs.append(Transform3D(p_rot, p0 + Vector3(0, 0.52 + 0.959 * p_sc, 0)))

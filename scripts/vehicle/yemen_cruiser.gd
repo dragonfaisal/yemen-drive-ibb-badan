@@ -613,7 +613,7 @@ func _physics_process(delta: float) -> void:
 	engine_rpm_norm = clampf((engine_rpm - 850.0) / 5350.0, 0.0, 1.0)
 
 	if _brake_light_mat:
-		_brake_light_mat.emission_energy_multiplier = 4.8 if (_smooth_brake > 0.08 or _handbrake_in) else 1.05
+		_brake_light_mat.emission_energy_multiplier = 4.2 if (_smooth_brake > 0.08 or _handbrake_in) else 0.25
 	if _steering_wheel_pivot:
 		_steering_wheel_pivot.rotation.z = lerpf(_steering_wheel_pivot.rotation.z, _smooth_steer * 2.2, 1.0 - exp(-12.0 * dt))
 
