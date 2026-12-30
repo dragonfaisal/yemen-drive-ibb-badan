@@ -448,8 +448,8 @@ func _build_handcrafted_ibb_landmarks(world: YemenWorld, parsed: Dictionary) -> 
 		h_pos.y = world.sample_terrain_height(h_pos.x, h_pos.z) - 1.2
 
 		var h_root := Node3D.new(); h_root.name = "HeroLandmark_AlMajdHospital"; h_root.position = h_pos
-		h_root.look_at(h_pos - b_right, Vector3.UP)
 		_get_chunk(int(world.road_cum_dist[world.junction_index] / 350.0)).add_child(h_root)
+		h_root.look_at(h_pos - b_right, Vector3.UP)
 
 		var hosp_packed = load("res://assets/models/hd/world/hospital_almajd_hd.glb")
 		if hosp_packed is PackedScene:
@@ -513,7 +513,7 @@ func _build_handcrafted_ibb_landmarks(world: YemenWorld, parsed: Dictionary) -> 
 		t_root.add_child(t_lbl)
 
 func _build_branch_sign(pos: Vector3, fwd_dir: Vector3, title_txt: String, sub_txt: String) -> void:
-	var s_root := Node3D.new(); s_root.position = pos; s_root.look_at(pos + fwd_dir, Vector3.UP); add_child(s_root)
+	var s_root := Node3D.new(); s_root.position = pos; add_child(s_root); s_root.look_at(pos + fwd_dir, Vector3.UP)
 	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.58, 0.62, 0.66); steel.metallic = 0.65; steel.roughness = 0.42
 	var board_m := StandardMaterial3D.new(); board_m.albedo_color = Color(0.04, 0.30, 0.18); board_m.roughness = 0.55
 	var pxs: Array[float] = [-1.4, 1.4]
@@ -536,7 +536,7 @@ func _build_branch_sign(pos: Vector3, fwd_dir: Vector3, title_txt: String, sub_t
 func _build_overhead_gantry(world: YemenWorld, road_idx: int, title_txt: String, sub_txt: String) -> void:
 	var idx := clampi(road_idx, 0, world.road_points.size() - 1)
 	var rp := world.road_points[idx]; var fwd := world.road_tangents[idx]
-	var g_root := Node3D.new(); g_root.position = rp; g_root.look_at(rp + fwd, Vector3.UP); add_child(g_root)
+	var g_root := Node3D.new(); g_root.position = rp; add_child(g_root); g_root.look_at(rp + fwd, Vector3.UP)
 
 	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.58, 0.62, 0.66); steel.metallic = 0.65; steel.roughness = 0.42
 	var board_m := StandardMaterial3D.new(); board_m.albedo_color = Color(0.03, 0.28, 0.16); board_m.roughness = 0.55

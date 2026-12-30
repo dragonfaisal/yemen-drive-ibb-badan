@@ -131,7 +131,7 @@ jobs:
           mkdir -p build
           touch build/.gdignore
           LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" \
-            timeout 200 godot --rendering-driver opengl3 --windowed --resolution 1280x720 --path . -- --capture-shots \
+            timeout 260 godot --rendering-driver opengl3 --windowed --resolution 1280x720 --path . -- --capture-shots \
             2>&1 | tee /tmp/godot_capture.log
           ls -lh build/shot_*.png build/proof_metrics.json
           cat build/proof_metrics.json
