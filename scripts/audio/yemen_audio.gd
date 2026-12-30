@@ -24,6 +24,9 @@ var _horn_active: bool = false
 var _horn_env: float = 0.0
 var _impact_env: float = 0.0
 var _impact_phase: float = 0.0
+var _skid_env: float = 0.0
+var _skid_p1: float = 0.0
+var _skid_p2: float = 0.0
 var _smooth_rpm: float = 900.0
 
 func _ready() -> void:
@@ -112,7 +115,7 @@ func toggle_sfx() -> bool:
 		_sfx_playback = null
 	return sfx_enabled
 
-func update_vehicle_audio(speed_kmh: float, rpm_norm: float, weather_mode: int, waterfall_prox: float = 0.0) -> void:
+func update_vehicle_audio(speed_kmh: float, rpm_norm: float, weather_mode: int, waterfall_prox: float = 0.0, tire_slip: float = 0.0) -> void:
 	if not sfx_enabled:
 		return
 
@@ -146,8 +149,11 @@ func update_vehicle_audio(speed_kmh: float, rpm_norm: float, weather_mode: int, 
 		pl.volume_db = -60.0 if g < 0.004 else clampf(linear_to_db(g), -48.0, -5.5)
 		pl.pitch_scale = clampf((_smooth_rpm / ANCHOR_RPMS[i]) * _engine_pitch_mult, 0.55, 1.75)
 
-	# ZERO idle CPU cost: only run horn/impact generator when actively sounding!
-	var need_sfx := (_horn_active or _horn_env > 0.005 or _impact_env > 0.005)
+	var skid_target := clampf((tire_slip - 0.28) / 0.72, 0.0, 1.0) if speed_kmh > 10.0 else 0.0
+	_skid_env = lerpf(_skid_env, skid_target, 0.22)
+
+	# ZERO idle CPU cost: only run generator when horn, impact, or tire slip is actively sounding!
+	var need_sfx := (_horn_active or _horn_env > 0.005 or _impact_env > 0.005 or _skid_env > 0.02)
 	if need_sfx:
 		if not _sfx_player.playing:
 			_sfx_player.play()
@@ -180,8 +186,14 @@ func _fill_horn_and_impact_buffer() -> void:
 		if _impact_env > 0.004:
 			var imp_f := lerpf(40.0, 92.0, _impact_env)
 			_impact_phase = fmod(_impact_phase + imp_f / mix_rate, 1.0)
-			thud = sin(_impact_phase * TAU) * _impact_env * 0.55
+			thud = sin(_impact_phase * TAU) * _impact_env * 0.58
 			_impact_env *= 0.9985
 
-		var sample := clampf(horn + thud, -0.78, 0.78)
+		var skid := 0.0
+		if _skid_env > 0.02:
+			_skid_p1 = fmod(_skid_p1 + 740.0 / mix_rate, 1.0)
+			_skid_p2 = fmod(_skid_p2 + 1090.0 / mix_rate, 1.0)
+			skid = (sin(_skid_p1 * TAU) * 0.6 + sin(_skid_p2 * TAU) * 0.4) * 0.11 * _skid_env
+
+		var sample := clampf(horn + thud + skid, -0.78, 0.78)
 		_sfx_playback.push_frame(Vector2(sample, sample))

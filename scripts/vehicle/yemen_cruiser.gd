@@ -26,10 +26,13 @@ var current_spec: Dictionary = {}
 var haptics_enabled: bool = true
 
 var _world: YemenWorld = null
+var _traffic: TrafficManager = null
 var _hull_shape: CollisionShape3D
 var _exterior_root: Node3D
 var _interior_root: Node3D
 var _steering_wheel_pivot: Node3D
+var _tire_dust_fx: CPUParticles3D
+var _damage_smoke_fx: CPUParticles3D
 var _wheel_pivots: Array[Node3D] = []
 var _wheel_spins: Array[Node3D] = []
 var _wheel_mount_local: Array[Vector3] = []
@@ -54,17 +57,22 @@ var _smooth_throttle: float = 0.0
 var _smooth_brake: float = 0.0
 var _smooth_steer: float = 0.0
 var _wetness: float = 0.0
+var steer_sensitivity_idx: int = 1 # 0=هادئ(0.78x), 1=متوازن(1.0x), 2=سريع(1.25x)
 
-# Dynamic state & telemetry
+# Dynamic state, tire slip, ABS & realistic damage telemetry
 var speed_kmh: float = 0.0
 var forward_speed_mps: float = 0.0
 var current_gear: int = 1
 var current_gear_label: String = "D1"
 var engine_rpm: float = 850.0
 var engine_rpm_norm: float = 0.14
+var tire_slip_norm: float = 0.0
+var abs_active: bool = false
+var vehicle_health: float = 100.0
 var grounded_wheels_count: int = 0
 var max_building_penetration_m: float = 0.0
 var building_collision_events: int = 0
+var traffic_collision_events: int = 0
 var cliff_reject_events: int = 0
 var _wheel_spin_angle: float = 0.0
 var _shift_cooldown: float = 0.0
@@ -72,7 +80,7 @@ var _impact_shake: float = 0.0
 var _impact_cooldown: float = 0.0
 var _prev_lin_vel: Vector3 = Vector3.ZERO
 
-# Camera state
+# Adjustable free driver & chase camera state
 var _cam_pos: Vector3 = Vector3.ZERO
 var _cam_look: Vector3 = Vector3.ZERO
 var _cam_initialized: bool = false
@@ -80,6 +88,10 @@ var _orbit_yaw: float = 0.0
 var _orbit_pitch: float = 0.14
 var _orbit_idle_time: float = 10.0
 var _look_into_turn: float = 0.0
+var seat_height_offset: float = 0.0
+var seat_depth_offset: float = 0.0
+var cockpit_fov_idx: int = 1 # 0=64°, 1=74°, 2=84°
+var camera_auto_recenter: bool = true
 
 func _ready() -> void:
 	# Configure real Jolt RigidBody3D chassis
@@ -98,7 +110,7 @@ func _ready() -> void:
 
 	var pmat := PhysicsMaterial.new()
 	pmat.friction = 0.08
-	pmat.bounce = 0.10
+	pmat.bounce = 0.16
 	physics_material_override = pmat
 
 	_hull_shape = CollisionShape3D.new()
@@ -117,10 +129,69 @@ func _ready() -> void:
 	_interior_root.name = "CockpitInterior"
 	add_child(_interior_root)
 
+	_build_contact_shadow_and_fx()
 	_build_wheels()
 	_build_headlights()
 	_build_camera()
 	select_vehicle(0)
+
+func _build_contact_shadow_and_fx() -> void:
+	# Subtle grounded ambient contact shadow right beneath chassis -> heavy, planted look on asphalt (0 shadow pass cost!)
+	var shad := MeshInstance3D.new()
+	shad.name = "ChassisContactShadow"
+	var sm := PlaneMesh.new(); sm.size = Vector2(2.35, 5.10)
+	var smat := StandardMaterial3D.new()
+	smat.albedo_color = Color(0.03, 0.04, 0.05, 0.36)
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.material = smat
+	shad.mesh = sm
+	shad.position = Vector3(0.0, 0.09, 0.0)
+	shad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(shad)
+
+	# Lightweight gl_compatibility-safe CPUParticles3D for rear tire slip dust/smoke (sleeps when not slipping!)
+	_tire_dust_fx = CPUParticles3D.new()
+	_tire_dust_fx.name = "RearTireSlipDust"
+	_tire_dust_fx.amount = 18; _tire_dust_fx.lifetime = 0.55; _tire_dust_fx.emitting = false
+	_tire_dust_fx.position = Vector3(0.0, 0.24, -1.55)
+	_tire_dust_fx.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_tire_dust_fx.emission_box_extents = Vector3(0.95, 0.08, 0.20)
+	_tire_dust_fx.direction = Vector3(0.0, 0.65, -1.0); _tire_dust_fx.spread = 32.0
+	_tire_dust_fx.initial_velocity_min = 1.2; _tire_dust_fx.initial_velocity_max = 2.6
+	_tire_dust_fx.gravity = Vector3(0.0, 0.8, 0.0)
+	var dm := SphereMesh.new(); dm.radius = 0.26; dm.height = 0.52; dm.radial_segments = 6; dm.rings = 4
+	var dmat := StandardMaterial3D.new()
+	dmat.albedo_color = Color(0.84, 0.82, 0.76, 0.42)
+	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dm.material = dmat
+	_tire_dust_fx.mesh = dm
+	_tire_dust_fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_tire_dust_fx)
+
+	# Lightweight engine hood smoke when vehicle_health < 58% (sleeps at 100% health!)
+	_damage_smoke_fx = CPUParticles3D.new()
+	_damage_smoke_fx.name = "EngineDamageSmoke"
+	_damage_smoke_fx.amount = 14; _damage_smoke_fx.lifetime = 0.95; _damage_smoke_fx.emitting = false
+	_damage_smoke_fx.position = Vector3(0.0, 1.22, 1.65)
+	_damage_smoke_fx.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_damage_smoke_fx.emission_box_extents = Vector3(0.42, 0.10, 0.26)
+	_damage_smoke_fx.direction = Vector3(0.0, 1.0, -0.25); _damage_smoke_fx.spread = 24.0
+	_damage_smoke_fx.initial_velocity_min = 1.4; _damage_smoke_fx.initial_velocity_max = 2.8
+	_damage_smoke_fx.gravity = Vector3(0.0, 0.6, 0.0)
+	var hm := SphereMesh.new(); hm.radius = 0.24; hm.height = 0.48; hm.radial_segments = 6; hm.rings = 4
+	var hmat := StandardMaterial3D.new()
+	hmat.albedo_color = Color(0.28, 0.28, 0.30, 0.48)
+	hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hm.material = hmat
+	_damage_smoke_fx.mesh = hm
+	_damage_smoke_fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_damage_smoke_fx)
+
+func set_traffic_manager(tm: TrafficManager) -> void:
+	_traffic = tm
 
 func _build_wheels() -> void:
 	var names: Array[String] = ["WheelFL", "WheelFR", "WheelRL", "WheelRR"]
@@ -257,13 +328,49 @@ func _apply_camera_visibility() -> void:
 
 func add_orbit_drag(dx: float, dy: float) -> void:
 	if camera_mode == CameraMode.COCKPIT:
-		_orbit_yaw = clampf(_orbit_yaw - dx * 0.0045, -1.25, 1.25)
-		_orbit_pitch = clampf(_orbit_pitch - dy * 0.0032, -0.35, 0.35)
+		_orbit_yaw = clampf(_orbit_yaw - dx * 0.0048, -1.45, 1.45)
+		_orbit_pitch = clampf(_orbit_pitch - dy * 0.0034, -0.38, 0.38)
 		_orbit_idle_time = 0.0
-	elif camera_mode == CameraMode.CHASE or camera_mode == CameraMode.SCENIC:
+	elif camera_mode == CameraMode.CHASE or camera_mode == CameraMode.SCENIC or camera_mode == CameraMode.HOOD:
 		_orbit_yaw = wrapf(_orbit_yaw - dx * 0.0052, -PI, PI)
 		_orbit_pitch = clampf(_orbit_pitch + dy * 0.0038, 0.04, 0.68)
 		_orbit_idle_time = 0.0
+
+func adjust_seat_height(delta_y: float) -> float:
+	seat_height_offset = clampf(seat_height_offset + delta_y, -0.14, 0.20)
+	return seat_height_offset
+
+func adjust_seat_depth(delta_z: float) -> float:
+	seat_depth_offset = clampf(seat_depth_offset + delta_z, -0.20, 0.24)
+	return seat_depth_offset
+
+func cycle_camera_fov() -> float:
+	cockpit_fov_idx = (cockpit_fov_idx + 1) % 3
+	var fovs: Array[float] = [64.0, 74.0, 84.0]
+	return fovs[cockpit_fov_idx]
+
+func toggle_camera_free_lock() -> bool:
+	camera_auto_recenter = not camera_auto_recenter
+	return camera_auto_recenter
+
+func reset_camera_angle() -> void:
+	_orbit_yaw = 0.0
+	_orbit_pitch = 0.0 if camera_mode == CameraMode.COCKPIT else 0.14
+	seat_height_offset = 0.0
+	seat_depth_offset = 0.0
+	_orbit_idle_time = 10.0
+
+func cycle_steer_sensitivity() -> String:
+	steer_sensitivity_idx = (steer_sensitivity_idx + 1) % 3
+	match steer_sensitivity_idx:
+		0: return "هادئ"
+		1: return "متوازن"
+		_: return "سريع"
+
+func repair_vehicle() -> void:
+	vehicle_health = 100.0
+	if _damage_smoke_fx:
+		_damage_smoke_fx.emitting = false
 
 func place_at_transform(world: YemenWorld, pos: Vector3, yaw_rad: float) -> void:
 	_world = world
@@ -282,6 +389,8 @@ func place_at_transform(world: YemenWorld, pos: Vector3, yaw_rad: float) -> void
 	cruise_active = false
 	current_gear = 1
 	current_gear_label = "D1"
+	tire_slip_norm = 0.0
+	abs_active = false
 	_impact_shake = 0.0
 	_orbit_yaw = 0.0
 	_orbit_pitch = 0.0 if camera_mode == CameraMode.COCKPIT else 0.14
@@ -304,24 +413,27 @@ func place_on_road(world: YemenWorld, road_idx: int) -> void:
 func reset_to_nearest_road(world: YemenWorld) -> void:
 	if world == null:
 		return
+	repair_vehicle()
 	place_on_road(world, world.find_nearest_road_index(global_position))
 
 func _trigger_impact(strength: float) -> void:
 	if _impact_cooldown > 0.0:
 		return
 	var s := clampf(strength, 0.16, 1.0)
-	_impact_shake = maxf(_impact_shake, s * 0.28)
-	_impact_cooldown = 0.16
+	_impact_shake = maxf(_impact_shake, s * 0.34)
+	_impact_cooldown = 0.18
+	if s >= 0.20:
+		vehicle_health = maxf(0.0, vehicle_health - s * 24.0)
 	emit_signal("impact_occurred", s)
 	if haptics_enabled and OS.has_feature("mobile"):
-		Input.vibrate_handheld(int(lerpf(18.0, 55.0, s)))
+		Input.vibrate_handheld(int(lerpf(20.0, 65.0, s)))
 
 func _pacejka(slip: float, b_param: float, c_param: float, e_param: float) -> float:
 	var bx := b_param * slip
 	return sin(c_param * atan(bx - e_param * (bx - atan(bx))))
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
-	# Belt-and-suspenders mathematical 2D building polygon guard on top of Jolt CCD + trimesh collision!
+	# Dual-layer impenetrable solid collision guard (Buildings + Solid AI Traffic) with realistic elastic recoil!
 	if _world == null:
 		return
 	var xf := state.transform
@@ -336,13 +448,13 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		xf.origin - fwd * 1.25,
 	]
 	var pushed := false
-	for hp in hull_pts:
+	for h_i in range(hull_pts.size()):
+		var hp := hull_pts[h_i]
 		var res_b := _world.resolve_building_collision(hp, 1.15)
 		if bool(res_b["hit"]):
 			var corr: Vector3 = res_b["pos"]
 			var delta_p := Vector3(corr.x - hp.x, 0.0, corr.z - hp.z)
-			var pen_d := delta_p.length()
-			if pen_d > 0.001:
+			if delta_p.length() > 0.001:
 				xf.origin += delta_p
 				pushed = true
 				building_collision_events += 1
@@ -351,11 +463,39 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 					var into := state.linear_velocity.dot(bn)
 					if into < 0.0:
 						var imp := absf(into)
-						state.linear_velocity -= bn * into * 1.18
-						state.linear_velocity.x *= 0.72
-						state.linear_velocity.z *= 0.72
-						if imp > 1.8:
-							_trigger_impact(imp / 14.0)
+						# Authentic damped elastic recoil + slight glancing yaw kick!
+						state.linear_velocity -= bn * into * 1.26
+						state.linear_velocity.x *= 0.70
+						state.linear_velocity.z *= 0.70
+						var lever := (1.0 if h_i == 0 else -1.0)
+						var glance := fwd.cross(bn).y
+						state.angular_velocity.y += clampf(glance * lever * imp * 0.22, -1.8, 1.8)
+						if imp > 1.6:
+							_trigger_impact(imp / 13.5)
+
+		if _traffic != null:
+			var res_t := _traffic.resolve_traffic_collision(hp, 1.10)
+			if bool(res_t["hit"]):
+				var corr_t: Vector3 = res_t["pos"]
+				var delta_t := Vector3(corr_t.x - hp.x, 0.0, corr_t.z - hp.z)
+				if delta_t.length() > 0.001:
+					xf.origin += delta_t
+					pushed = true
+					traffic_collision_events += 1
+					var tn: Vector3 = res_t["normal"]
+					var tv: Vector3 = res_t["vel"]
+					if tn.length_squared() > 0.001:
+						var rel_v := state.linear_velocity - tv
+						var into_t := rel_v.dot(tn)
+						if into_t < 0.0:
+							var imp_t := absf(into_t)
+							state.linear_velocity -= tn * into_t * 1.28
+							state.linear_velocity.x *= 0.76
+							state.linear_velocity.z *= 0.76
+							var lever_t := (1.0 if h_i == 0 else -1.0)
+							state.angular_velocity.y += clampf(fwd.cross(tn).y * lever_t * imp_t * 0.25, -2.0, 2.0)
+							if imp_t > 1.5:
+								_trigger_impact(imp_t / 12.5)
 	if pushed:
 		state.transform = xf
 
@@ -464,15 +604,22 @@ func _physics_process(delta: float) -> void:
 		spring_forces[2] = maxf(0.0, spring_forces[2] + arb_r)
 		spring_forces[3] = maxf(0.0, spring_forces[3] - arb_r)
 
-	# 5. PACEJKA TIRE FORCES + DRIVETRAIN + FRICTION CIRCLE (Applied at Exact 4-Wheel World Contact Points!)
+	# 5. PACEJKA TIRE FORCES + PROGRESSIVE ABS BRAKING + DRIVETRAIN + FRICTION CIRCLE
 	var max_spd_kmh: float = 52.0 if low_range_4l else float(current_spec.get("max_speed_kmh", 136.0))
 	var max_mps := max_spd_kmh / 3.6
-	var base_accel: float = float(current_spec.get("accel", 11.0)) * (1.85 if low_range_4l else 1.0)
+	var health_power := 1.0 if vehicle_health >= 40.0 else lerpf(0.76, 1.0, vehicle_health / 40.0)
+	var base_accel: float = float(current_spec.get("accel", 11.0)) * (1.85 if low_range_4l else 1.0) * health_power
 	var brake_dec: float = float(current_spec.get("brake_dec", 24.0))
 
+	var sens_mul := 0.78 if steer_sensitivity_idx == 0 else (1.24 if steer_sensitivity_idx == 2 else 1.0)
 	var spd_ratio := clampf(speed_kmh / 110.0, 0.0, 1.0)
-	var max_steer_rad := deg_to_rad(lerpf(27.0, 7.2, pow(spd_ratio, 0.72)))
+	var max_steer_rad := deg_to_rad(lerpf(27.0, 7.2, pow(spd_ratio, 0.72)) * sens_mul)
 	var steer_angle := -_smooth_steer * max_steer_rad # Negative Y turns toward -X (driver's right)
+
+	# Progressive brake pedal curve + realistic ABS pulse modulation at speed!
+	var prog_brake := pow(clampf(_smooth_brake, 0.0, 1.0), 1.35)
+	abs_active = (_smooth_brake > 0.72 and forward_speed_mps > 6.5 and grounded_wheels_count >= 2)
+	var abs_pulse := (0.86 + 0.14 * sin(float(Time.get_ticks_msec()) * 0.075)) if abs_active else 1.0
 
 	var is_parked_hold := (grounded_wheels_count >= 2 and eff_throttle < 0.02 and _smooth_brake < 0.05 and not _handbrake_in and speed_kmh < 1.2 and absf(fwd.y) < 0.16)
 	var total_drive_force := 0.0
@@ -484,10 +631,10 @@ func _physics_process(delta: float) -> void:
 			total_drive_force = mass * base_accel * (1.0 - pow(st, 1.45)) * eff_throttle
 	elif _smooth_brake > 0.05:
 		if forward_speed_mps > 0.45:
-			total_drive_force = -mass * brake_dec * _smooth_brake
+			total_drive_force = -mass * brake_dec * prog_brake * abs_pulse
 		else:
 			var rev_t := clampf(-forward_speed_mps / 10.5, 0.0, 1.0)
-			total_drive_force = -mass * 7.8 * (1.0 - rev_t) * _smooth_brake
+			total_drive_force = -mass * 7.8 * (1.0 - rev_t) * prog_brake
 			current_gear_label = "R"
 	elif _handbrake_in:
 		total_drive_force = -signf(forward_speed_mps) * mass * brake_dec * 1.05 if absf(forward_speed_mps) > 0.1 else 0.0
@@ -496,6 +643,7 @@ func _physics_process(delta: float) -> void:
 		current_gear_label = "H" if absf(fwd.y) > 0.025 else "N"
 
 	var fwd_only := (str(current_spec.get("body_type", "")) == "corolla")
+	var peak_slip := 0.0
 
 	for i in range(4):
 		if not _wheel_grounded[i]:
@@ -520,22 +668,23 @@ func _physics_process(delta: float) -> void:
 
 		# Pacejka Lateral Cornering Force (smooth low-speed damping -> zero parked jitter!)
 		var f_lat := 0.0
-		var rear_hb_mul := 0.45 if (_handbrake_in and i >= 2 and speed_kmh > 14.0) else 1.0
+		var rear_hb_mul := 0.42 if (_handbrake_in and i >= 2 and speed_kmh > 14.0) else 1.0
 		if absf(v_long) < 1.6:
 			f_lat = clampf(-v_lat * (mass * 2.2), -mu_surf * fn, mu_surf * fn)
 		else:
 			var slip_ang := atan2(v_lat, absf(v_long) + 0.55)
+			peak_slip = maxf(peak_slip, clampf(absf(slip_ang) / 0.42, 0.0, 1.0))
 			var pacejka_y := _pacejka(slip_ang, 8.2, 1.35, -0.45)
 			f_lat = -mu_surf * fn * pacejka_y * 1.18 * rear_hb_mul
 
-		# Per-wheel Longitudinal Force (4WD 42/58 split on SUVs, FWD on Corolla)
+		# Per-wheel Longitudinal Force (4WD 42/58 split on SUVs, FWD on Corolla; 62/38 front brake bias!)
 		var f_long := 0.0
 		if is_parked_hold:
 			f_long = clampf(-v_long * (mass * 2.4), -mu_surf * fn * 0.8, mu_surf * fn * 0.8)
 		else:
 			var share := (0.50 if i < 2 else 0.0) if fwd_only else (0.21 if i < 2 else 0.29)
 			if _smooth_brake > 0.05 and forward_speed_mps > 0.45:
-				share = 0.28 if i < 2 else 0.22 # Front brake bias -> authentic nose dive!
+				share = 0.31 if i < 2 else 0.19 # 62/38 front brake bias -> authentic suspension nose dive!
 			elif _handbrake_in:
 				share = 0.0 if i < 2 else 0.50
 			f_long = total_drive_force * share
@@ -553,8 +702,22 @@ func _physics_process(delta: float) -> void:
 			var sc := max_grip / f_mag
 			f_long *= sc
 			f_lat *= sc
+			peak_slip = maxf(peak_slip, clampf((f_mag / max_grip - 1.0) * 1.6, 0.0, 1.0))
 
 		apply_force(w_fwd * f_long + w_right * f_lat, force_off)
+
+	if _handbrake_in and speed_kmh > 14.0 and grounded_wheels_count >= 2:
+		peak_slip = maxf(peak_slip, 0.88)
+	elif abs_active:
+		peak_slip = maxf(peak_slip, 0.52)
+	elif not on_asphalt and speed_kmh > 18.0 and grounded_wheels_count >= 2:
+		peak_slip = maxf(peak_slip, 0.42)
+	tire_slip_norm = lerpf(tire_slip_norm, peak_slip, 1.0 - exp(-10.0 * dt))
+
+	if _tire_dust_fx:
+		_tire_dust_fx.emitting = (tire_slip_norm > 0.30 and speed_kmh > 12.0 and grounded_wheels_count >= 2)
+	if _damage_smoke_fx:
+		_damage_smoke_fx.emitting = (vehicle_health < 58.0)
 
 	# 6. Gentle Aerodynamic Drag + ESP Yaw Stability + Anti-Flip Safety
 	if grounded_wheels_count >= 2:
@@ -603,7 +766,7 @@ func _physics_process(delta: float) -> void:
 	engine_rpm_norm = clampf((engine_rpm - 850.0) / 5350.0, 0.0, 1.0)
 
 	if _brake_light_mat:
-		_brake_light_mat.emission_energy_multiplier = 4.2 if (_smooth_brake > 0.08 or _handbrake_in) else 0.25
+		_brake_light_mat.emission_energy_multiplier = 4.4 if (_smooth_brake > 0.08 or _handbrake_in) else 0.25
 	if _steering_wheel_pivot:
 		_steering_wheel_pivot.rotation.z = lerpf(_steering_wheel_pivot.rotation.z, _smooth_steer * 2.2, 1.0 - exp(-12.0 * dt))
 
@@ -614,7 +777,7 @@ func _update_camera(delta: float) -> void:
 	if camera == null:
 		return
 
-	# Read native Godot 4.6 interpolated transform -> 100% SILKY ZERO-STUTTER at 120Hz on S22 Ultra!
+	# Read native Godot 4.6 interpolated transform -> 100% SILKY ZERO-STUTTER on S22 Ultra!
 	var ixf := get_global_transform_interpolated()
 	var pos := ixf.origin
 	var fwd := ixf.basis.z.normalized()
@@ -622,7 +785,7 @@ func _update_camera(delta: float) -> void:
 	var right := -ixf.basis.x.normalized()
 
 	_orbit_idle_time += delta
-	if _orbit_idle_time > 2.4 and speed_kmh > 5.0:
+	if camera_auto_recenter and _orbit_idle_time > 2.4 and speed_kmh > 5.0:
 		var rec := 1.0 - exp(-3.0 * delta)
 		_orbit_yaw = lerpf(_orbit_yaw, 0.0, rec)
 		var def_pitch := 0.0 if camera_mode == CameraMode.COCKPIT else 0.14
@@ -630,31 +793,35 @@ func _update_camera(delta: float) -> void:
 
 	_look_into_turn = lerpf(_look_into_turn, _smooth_steer * 1.45, 1.0 - exp(-5.2 * delta))
 	var shake_off := Vector3(sin(Time.get_ticks_msec() * 0.065), cos(Time.get_ticks_msec() * 0.081), 0.0) * _impact_shake
+	var fov_presets: Array[float] = [64.0, 74.0, 84.0]
+	var chosen_cockpit_fov: float = fov_presets[clampi(cockpit_fov_idx, 0, 2)]
 
 	match camera_mode:
 		CameraMode.COCKPIT:
-			# >85% clear unobstructed road & mountain view + smooth touch free-look!
-			var eye_local: Vector3 = current_spec.get("eye_offset", Vector3(0.42, 1.66, 0.24))
+			# Adjustable Free Driver Camera: seat height + seat depth + selectable FOV + free-look lock!
+			var base_eye: Vector3 = current_spec.get("eye_offset", Vector3(0.42, 1.66, 0.24))
+			var eye_local := base_eye + Vector3(0.0, seat_height_offset, seat_depth_offset)
 			var eye := pos + ixf.basis * eye_local + shake_off * 0.30
 			var look_dir := fwd.rotated(up, _orbit_yaw).rotated(right, _orbit_pitch)
 			var look_target := eye + look_dir * 26.0 + right * (_look_into_turn * 1.15) - Vector3(0.0, 0.32, 0.0)
 			camera.global_position = eye
 			camera.look_at(look_target, up.lerp(Vector3.UP, 0.80).normalized())
-			camera.fov = lerpf(camera.fov, 74.0, 1.0 - exp(-8.0 * delta))
+			camera.fov = lerpf(camera.fov, chosen_cockpit_fov, 1.0 - exp(-8.0 * delta))
 
 		CameraMode.HOOD:
-			var hood_local: Vector3 = current_spec.get("hood_offset", Vector3(0.0, 1.50, 1.05))
+			var hood_local: Vector3 = current_spec.get("hood_offset", Vector3(0.0, 1.50, 1.05)) + Vector3(0.0, seat_height_offset * 0.5, 0.0)
 			var hood_pos := pos + ixf.basis * hood_local + shake_off * 0.40
-			var look_target := hood_pos + fwd * 24.0 + right * (_look_into_turn * 1.25) - Vector3(0.0, 0.48, 0.0)
+			var look_dir_h := fwd.rotated(up, _orbit_yaw * 0.65)
+			var look_target := hood_pos + look_dir_h * 24.0 + right * (_look_into_turn * 1.25) - Vector3(0.0, 0.48, 0.0)
 			camera.global_position = hood_pos
 			camera.look_at(look_target, Vector3.UP)
 			camera.fov = lerpf(camera.fov, 66.0 + clampf(speed_kmh * 0.08, 0.0, 8.5), 1.0 - exp(-5.0 * delta))
 
 		CameraMode.CHASE, CameraMode.SCENIC:
 			var is_scenic := (camera_mode == CameraMode.SCENIC)
-			var base_dist := 9.0 if is_scenic else (6.8 + clampf(speed_kmh * 0.015, 0.0, 1.5))
+			var base_dist := 9.0 if is_scenic else (6.8 + clampf(speed_kmh * 0.015, 0.0, 1.5) - seat_depth_offset * 3.0)
 			var slope_lift := clampf(fwd.y * 4.0, -0.35, 1.8)
-			var base_height := (3.5 if is_scenic else 2.58) + slope_lift
+			var base_height := (3.5 if is_scenic else 2.58) + slope_lift + seat_height_offset * 2.0
 
 			var flat_fwd := Vector3(fwd.x, 0.0, fwd.z)
 			if flat_fwd.length_squared() < 0.001:
@@ -679,5 +846,6 @@ func _update_camera(delta: float) -> void:
 
 			camera.global_position = _cam_pos + shake_off
 			camera.look_at(_cam_look, Vector3.UP)
-			var target_fov := (72.0 if is_scenic else 64.0) + clampf(speed_kmh * 0.075, 0.0, 9.5)
+			var base_chase_fov := (72.0 if is_scenic else (chosen_cockpit_fov - 10.0))
+			var target_fov := base_chase_fov + clampf(speed_kmh * 0.075, 0.0, 9.5)
 			camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-5.0 * delta))

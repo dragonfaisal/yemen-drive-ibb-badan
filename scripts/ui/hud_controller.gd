@@ -17,6 +17,13 @@ signal music_toggled()
 signal sfx_toggled()
 signal haptics_toggled()
 signal reset_requested()
+signal repair_requested()
+signal steer_sens_cycled()
+signal seat_height_changed(delta_y: float)
+signal seat_depth_changed(delta_z: float)
+signal fov_cycled()
+signal cam_free_toggled()
+signal cam_recentered()
 signal vehicle_selected(idx: int)
 signal landmark_selected(lm_id: String)
 signal orbit_dragged(dx: float, dy: float)
@@ -51,7 +58,10 @@ var minimap: MinimapControl
 var _hud_root: Control
 var _speed_lbl: Label
 var _gear_lbl: Label
+var _abs_lbl: Label
 var _rpm_fill: ColorRect
+var _health_fill: ColorRect
+var _health_lbl: Label
 var _zone_lbl: Label
 var _alt_dist_lbl: Label
 var _car_name_lbl: Label
@@ -65,6 +75,9 @@ var _drawer_panel: PanelContainer
 var _garage_modal: PanelContainer
 var _travel_modal: PanelContainer
 var _steer_mode_btn: Button
+var _steer_sens_btn: Button
+var _fov_btn: Button
+var _cam_free_btn: Button
 var _time_btn: Button
 var _lights_btn: Button
 var _music_btn: Button
@@ -116,7 +129,7 @@ func _build_ui() -> void:
 	_hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hud_root)
 
-	# 1. Top-Left Telemetry Card (Speed + Gear + RPM Bar + Zone + Altitude/Distance)
+	# 1. Top-Left Telemetry Card (Speed + Gear + ABS + RPM + Vehicle Integrity + Zone + Altitude/Distance)
 	var telem := PanelContainer.new()
 	telem.position = Vector2(18, 16)
 	telem.add_theme_stylebox_override("panel", _make_glass(Color(0.05, 0.08, 0.12, 0.74), 18))
@@ -128,7 +141,7 @@ func _build_ui() -> void:
 	telem.add_child(tv)
 
 	var row1 := HBoxContainer.new()
-	row1.add_theme_constant_override("separation", 12)
+	row1.add_theme_constant_override("separation", 10)
 	tv.add_child(row1)
 
 	_speed_lbl = Label.new()
@@ -143,16 +156,45 @@ func _build_ui() -> void:
 	_gear_lbl.add_theme_color_override("font_color", Color(0.32, 0.94, 0.62))
 	row1.add_child(_gear_lbl)
 
+	_abs_lbl = Label.new()
+	_abs_lbl.text = "ABS"
+	_abs_lbl.add_theme_font_size_override("font_size", 14)
+	_abs_lbl.add_theme_color_override("font_color", Color(1.0, 0.78, 0.18))
+	_abs_lbl.visible = false
+	row1.add_child(_abs_lbl)
+
 	# Smooth RPM Tachometer Bar
 	var rpm_bg := ColorRect.new()
-	rpm_bg.custom_minimum_size = Vector2(215, 7)
+	rpm_bg.custom_minimum_size = Vector2(218, 6)
 	rpm_bg.color = Color(1, 1, 1, 0.16)
 	tv.add_child(rpm_bg)
 
 	_rpm_fill = ColorRect.new()
-	_rpm_fill.size = Vector2(36, 7)
+	_rpm_fill.size = Vector2(36, 6)
 	_rpm_fill.color = Color(0.26, 0.88, 0.56)
 	rpm_bg.add_child(_rpm_fill)
+
+	# Compact Vehicle Integrity Bar (سلامة المركبة)
+	var h_row := HBoxContainer.new()
+	h_row.add_theme_constant_override("separation", 6)
+	tv.add_child(h_row)
+
+	_health_lbl = Label.new()
+	_health_lbl.text = "سلامة 100%"
+	_health_lbl.add_theme_font_size_override("font_size", 12)
+	_health_lbl.add_theme_color_override("font_color", Color(0.45, 0.96, 0.66))
+	h_row.add_child(_health_lbl)
+
+	var h_bg := ColorRect.new()
+	h_bg.custom_minimum_size = Vector2(138, 6)
+	h_bg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h_bg.color = Color(1, 1, 1, 0.16)
+	h_row.add_child(h_bg)
+
+	_health_fill = ColorRect.new()
+	_health_fill.size = Vector2(138, 6)
+	_health_fill.color = Color(0.26, 0.90, 0.52)
+	h_bg.add_child(_health_fill)
 
 	_zone_lbl = Label.new()
 	_zone_lbl.text = "1. مثلث المواصلات (بداية المسار)"
@@ -168,7 +210,7 @@ func _build_ui() -> void:
 
 	# Live GPS Mini-Map cleanly below telemetry card (zero overlap!)
 	minimap = MinimapControl.new()
-	minimap.position = Vector2(18, 166)
+	minimap.position = Vector2(18, 188)
 	minimap.size = Vector2(168, 92)
 	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(minimap)
@@ -344,30 +386,94 @@ func _build_ui() -> void:
 func _build_settings_drawer() -> void:
 	_drawer_panel = PanelContainer.new()
 	_drawer_panel.anchor_left = 1.0; _drawer_panel.anchor_right = 1.0
-	_drawer_panel.offset_left = -265; _drawer_panel.offset_right = -18; _drawer_panel.offset_top = 70; _drawer_panel.offset_bottom = 460
+	_drawer_panel.offset_left = -290; _drawer_panel.offset_right = -18; _drawer_panel.offset_top = 70; _drawer_panel.offset_bottom = 490
 	_drawer_panel.visible = false
-	_drawer_panel.add_theme_stylebox_override("panel", _make_glass(Color(0.05, 0.08, 0.12, 0.90), 16))
+	_drawer_panel.add_theme_stylebox_override("panel", _make_glass(Color(0.05, 0.08, 0.12, 0.92), 16))
 	_hud_root.add_child(_drawer_panel)
 
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_drawer_panel.add_child(scroll)
+
 	var dv := VBoxContainer.new()
-	dv.add_theme_constant_override("separation", 7)
-	_drawer_panel.add_child(dv)
+	dv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dv.add_theme_constant_override("separation", 6)
+	scroll.add_child(dv)
 
 	_time_btn = Button.new()
 	_time_btn.text = "الوقت: صباح إب"
-	_style_btn(_time_btn, Color(0.16, 0.24, 0.36, 0.85), 15)
+	_style_btn(_time_btn, Color(0.16, 0.24, 0.36, 0.85), 14)
 	_time_btn.pressed.connect(func(): emit_signal("time_cycled"))
 	dv.add_child(_time_btn)
 
 	_steer_mode_btn = Button.new()
 	_steer_mode_btn.text = "التوجيه: أزرار ◀ ▶"
-	_style_btn(_steer_mode_btn, Color(0.12, 0.18, 0.24, 0.85), 15)
+	_style_btn(_steer_mode_btn, Color(0.12, 0.18, 0.24, 0.85), 14)
 	_steer_mode_btn.pressed.connect(_on_cycle_steer_mode)
 	dv.add_child(_steer_mode_btn)
 
+	_steer_sens_btn = Button.new()
+	_steer_sens_btn.text = "حساسية التوجيه: متوازن"
+	_style_btn(_steer_sens_btn, Color(0.12, 0.18, 0.24, 0.85), 14)
+	_steer_sens_btn.pressed.connect(func(): emit_signal("steer_sens_cycled"))
+	dv.add_child(_steer_sens_btn)
+
+	# Adjustable Free Driver Camera Section (كاميرا سائق حرة قابلة للضبط)
+	var cam_hdr := Label.new()
+	cam_hdr.text = "— ضبط كاميرا السائق الحرة —"
+	cam_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cam_hdr.add_theme_font_size_override("font_size", 13)
+	cam_hdr.add_theme_color_override("font_color", Color(0.98, 0.86, 0.42))
+	dv.add_child(cam_hdr)
+
+	var seat_row := HBoxContainer.new()
+	seat_row.add_theme_constant_override("separation", 4)
+	dv.add_child(seat_row)
+
+	var up_b := Button.new(); up_b.text = "مقعد ▲"; up_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(up_b, Color(0.12, 0.22, 0.30, 0.88), 13)
+	up_b.pressed.connect(func(): emit_signal("seat_height_changed", 0.04))
+	seat_row.add_child(up_b)
+
+	var dn_b := Button.new(); dn_b.text = "مقعد ▼"; dn_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(dn_b, Color(0.12, 0.22, 0.30, 0.88), 13)
+	dn_b.pressed.connect(func(): emit_signal("seat_height_changed", -0.04))
+	seat_row.add_child(dn_b)
+
+	var fwd_b := Button.new(); fwd_b.text = "أمام"; fwd_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(fwd_b, Color(0.12, 0.22, 0.30, 0.88), 13)
+	fwd_b.pressed.connect(func(): emit_signal("seat_depth_changed", 0.05))
+	seat_row.add_child(fwd_b)
+
+	var bck_b := Button.new(); bck_b.text = "خلف"; bck_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(bck_b, Color(0.12, 0.22, 0.30, 0.88), 13)
+	bck_b.pressed.connect(func(): emit_signal("seat_depth_changed", -0.05))
+	seat_row.add_child(bck_b)
+
+	var cam_row2 := HBoxContainer.new()
+	cam_row2.add_theme_constant_override("separation", 4)
+	dv.add_child(cam_row2)
+
+	_fov_btn = Button.new(); _fov_btn.text = "زاوية 74°"; _fov_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(_fov_btn, Color(0.14, 0.24, 0.34, 0.88), 13)
+	_fov_btn.pressed.connect(func(): emit_signal("fov_cycled"))
+	cam_row2.add_child(_fov_btn)
+
+	_cam_free_btn = Button.new(); _cam_free_btn.text = "عودة: تلقائي"; _cam_free_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(_cam_free_btn, Color(0.14, 0.28, 0.24, 0.88), 13)
+	_cam_free_btn.pressed.connect(func(): emit_signal("cam_free_toggled"))
+	cam_row2.add_child(_cam_free_btn)
+
+	var rec_b := Button.new(); rec_b.text = "توسيط"
+	_style_btn(rec_b, Color(0.24, 0.20, 0.14, 0.88), 13)
+	rec_b.pressed.connect(func(): emit_signal("cam_recentered"))
+	cam_row2.add_child(rec_b)
+
 	_lights_btn = Button.new()
 	_lights_btn.text = "الأضواء: إيقاف"
-	_style_btn(_lights_btn, Color(0.12, 0.18, 0.24, 0.85), 15)
+	_style_btn(_lights_btn, Color(0.12, 0.18, 0.24, 0.85), 14)
 	_lights_btn.pressed.connect(func(): emit_signal("headlights_toggled"))
 	dv.add_child(_lights_btn)
 
@@ -378,19 +484,28 @@ func _build_settings_drawer() -> void:
 
 	_sfx_btn = Button.new()
 	_sfx_btn.text = "الأصوات: تشغيل"
-	_style_btn(_sfx_btn, Color(0.10, 0.28, 0.20, 0.85), 15)
+	_style_btn(_sfx_btn, Color(0.10, 0.28, 0.20, 0.85), 14)
 	_sfx_btn.pressed.connect(func(): emit_signal("sfx_toggled"))
 	dv.add_child(_sfx_btn)
 
 	_haptics_btn = Button.new()
 	_haptics_btn.text = "اهتزاز اللمس: تشغيل"
-	_style_btn(_haptics_btn, Color(0.10, 0.28, 0.20, 0.85), 15)
+	_style_btn(_haptics_btn, Color(0.10, 0.28, 0.20, 0.85), 14)
 	_haptics_btn.pressed.connect(func(): emit_signal("haptics_toggled"))
 	dv.add_child(_haptics_btn)
 
+	var rep_btn := Button.new()
+	rep_btn.text = "إصلاح السيارة (100%)"
+	_style_btn(rep_btn, Color(0.12, 0.36, 0.22, 0.90), 14)
+	rep_btn.pressed.connect(func():
+		_drawer_panel.visible = false
+		emit_signal("repair_requested")
+	)
+	dv.add_child(rep_btn)
+
 	var reset_btn := Button.new()
 	reset_btn.text = "إعادة السيارة للطريق"
-	_style_btn(reset_btn, Color(0.38, 0.24, 0.08, 0.88), 15)
+	_style_btn(reset_btn, Color(0.38, 0.24, 0.08, 0.88), 14)
 	reset_btn.pressed.connect(func():
 		_drawer_panel.visible = false
 		emit_signal("reset_requested")
@@ -399,7 +514,7 @@ func _build_settings_drawer() -> void:
 
 	var perf_btn := Button.new()
 	perf_btn.text = "مراقب الأداء: تشغيل"
-	_style_btn(perf_btn, Color(0.14, 0.22, 0.28, 0.88), 15)
+	_style_btn(perf_btn, Color(0.14, 0.22, 0.28, 0.88), 14)
 	perf_btn.pressed.connect(func():
 		if _perf_lbl:
 			_perf_lbl.visible = not _perf_lbl.visible
@@ -409,7 +524,7 @@ func _build_settings_drawer() -> void:
 
 	var zen_btn := Button.new()
 	zen_btn.text = "وضع التصوير (إخفاء الواجهة)"
-	_style_btn(zen_btn, Color(0.16, 0.16, 0.24, 0.88), 15)
+	_style_btn(zen_btn, Color(0.16, 0.16, 0.24, 0.88), 14)
 	zen_btn.pressed.connect(_toggle_zen_mode)
 	dv.add_child(zen_btn)
 
@@ -593,12 +708,30 @@ func set_sfx_state(on: bool) -> void:
 func set_haptics_state(on: bool) -> void:
 	if _haptics_btn: _haptics_btn.text = "اهتزاز اللمس: تشغيل" if on else "اهتزاز اللمس: إيقاف"
 
-func update_telemetry(speed_kmh: float, gear: String, rpm_norm: float, altitude_m: float, zone_name: String, remain_km: float) -> void:
+func set_steer_sens_label(lbl: String) -> void:
+	if _steer_sens_btn: _steer_sens_btn.text = "حساسية التوجيه: " + lbl
+
+func set_fov_label(fov_deg: float) -> void:
+	if _fov_btn: _fov_btn.text = "زاوية %d°" % int(round(fov_deg))
+
+func set_cam_free_state(auto_recenter: bool) -> void:
+	if _cam_free_btn:
+		_cam_free_btn.text = "عودة: تلقائي" if auto_recenter else "كاميرا: حرة ثابتة"
+
+func update_telemetry(speed_kmh: float, gear: String, rpm_norm: float, altitude_m: float, zone_name: String, remain_km: float, health_pct: float = 100.0, abs_on: bool = false) -> void:
 	if _speed_lbl: _speed_lbl.text = "%d كم/س" % int(round(speed_kmh))
 	if _gear_lbl: _gear_lbl.text = gear
+	if _abs_lbl: _abs_lbl.visible = abs_on
 	if _rpm_fill:
-		_rpm_fill.size.x = clampf(rpm_norm, 0.06, 1.0) * 215.0
+		_rpm_fill.size.x = clampf(rpm_norm, 0.06, 1.0) * 218.0
 		_rpm_fill.color = Color(0.94, 0.28, 0.22) if rpm_norm > 0.84 else Color(0.26, 0.88, 0.56)
+	if _health_fill and _health_lbl:
+		var hp := clampf(health_pct, 0.0, 100.0)
+		_health_lbl.text = "سلامة %d%%" % int(round(hp))
+		_health_fill.size.x = maxf(4.0, (hp / 100.0) * 138.0)
+		var hcol := Color(0.26, 0.90, 0.52) if hp >= 65.0 else (Color(0.98, 0.72, 0.16) if hp >= 35.0 else Color(0.96, 0.24, 0.20))
+		_health_fill.color = hcol
+		_health_lbl.add_theme_color_override("font_color", hcol)
 	if _zone_lbl: _zone_lbl.text = zone_name
 	if _alt_dist_lbl:
 		var dist_txt := "نهاية مقطع الإثبات (طلعة بعدان) ★" if remain_km <= 0.12 else ("%.2f كم ← نهاية المقطع" % remain_km)

@@ -33,13 +33,14 @@ func _ready() -> void:
 	cruiser.place_on_road(world, start_idx)
 	world.update_atmosphere(0.05, cruiser.global_position, Vector3.ZERO)
 
-	# 3. Spawn Yemeni AI traffic vehicles
+	# 3. Spawn solid zero-ghosting Yemeni AI traffic vehicles
 	traffic = TrafficManager.new()
 	traffic.name = "TrafficManager"
 	add_child(traffic)
 	traffic.setup(world)
+	cruiser.set_traffic_manager(traffic)
 
-	# 4. Initialize distortion-free real recorded V6 audio & Toyota horn
+	# 4. Initialize distortion-free real recorded V6 audio, tire slip & Toyota horn
 	var user_args := OS.get_cmdline_user_args()
 	var is_capture := user_args.has("--capture-shots")
 	audio_mgr = YemenAudio.new()
@@ -61,7 +62,7 @@ func _ready() -> void:
 	var phys_cfg: String = str(ProjectSettings.get_setting("physics/3d/physics_engine", "unknown"))
 	var phys_srv: String = PhysicsServer3D.get_class()
 	var rend_method: String = str(ProjectSettings.get_setting("rendering/renderer/rendering_method.mobile", "unknown"))
-	print("[YEMEN DRIVE v11 FINAL SILK] Ready in %d ms | Renderer=%s | Physics=%s (%s) | 250mCells=%d (Near=%d HLOD=%d StaticJolt=%d)" % [
+	print("[YEMEN DRIVE v12 REAL DETAILS] Ready in %d ms | Renderer=%s | Physics=%s (%s) | 250mCells=%d (Near=%d HLOD=%d StaticJolt=%d)" % [
 		_boot_ms, rend_method, phys_cfg, phys_srv,
 		world.polygon_city.total_cell_count if world.polygon_city else 0,
 		world.polygon_city.active_near_cells if world.polygon_city else 0,
@@ -73,7 +74,7 @@ func _ready() -> void:
 		_run_capture_shots()
 
 func _run_capture_shots() -> void:
-	print("[PROOF QA v11] Starting 6-shot Final Silk capture + Jolt & Smooth Visual Streaming QA...")
+	print("[PROOF QA v12] Starting 6-shot Real Details capture + Jolt, ABS, Damage & Solid Collision QA...")
 	var out_dir := ProjectSettings.globalize_path("res://build")
 	DirAccess.make_dir_recursive_absolute(out_dir)
 
@@ -116,7 +117,7 @@ func _run_capture_shots() -> void:
 		var zone := world.get_current_zone_name(lm_idx)
 		var cur_dc := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 		var cur_ram := float(OS.get_static_memory_usage()) / 1048576.0
-		hud.update_telemetry(cruiser.speed_kmh, cruiser.current_gear_label, cruiser.engine_rpm_norm, alt_m, zone, rem_km)
+		hud.update_telemetry(cruiser.speed_kmh, cruiser.current_gear_label, cruiser.engine_rpm_norm, alt_m, zone, rem_km, cruiser.vehicle_health, cruiser.abs_active)
 		hud.minimap.update_player(cruiser.global_position, cruiser.global_transform.basis.z)
 		if world.polygon_city:
 			hud.update_perf(Engine.get_frames_per_second(), 16.6, 16.6, cur_ram, cur_dc, world.polygon_city.active_near_cells, world.polygon_city.active_hlod_cells, world.polygon_city.total_cell_count, world.polygon_city.active_jolt_colliders)
@@ -139,7 +140,7 @@ func _run_capture_shots() -> void:
 		var err := img.save_png(fname)
 		print("[CAPTURE] Saved %s (%dx%d) grounded=%d/4 dc=%d err=%d" % [fname, img.get_width(), img.get_height(), cruiser.grounded_wheels_count, cur_dc, err])
 
-	# Verify static Jolt BVH collider count stays constant across travel (zero leaks, zero mid-drive BVH rebuild hitches!)
+	# Verify static Jolt BVH collider count stays constant across travel
 	cruiser.place_on_road(world, world.get_landmark_index("cp1_almuwassalat"))
 	world.update_atmosphere(0.1, cruiser.global_position, Vector3.ZERO)
 	for _z in range(4):
@@ -147,9 +148,10 @@ func _run_capture_shots() -> void:
 	var jolt_cp1_after := world.polygon_city.active_jolt_colliders if world.polygon_city else 0
 	var phys_leak_delta := jolt_cp1_after - jolt_cp1_before
 
-	# --- LIVE JOLT PHYSICS & SOLID COLLISION SELF-TEST ---
+	# --- LIVE JOLT PHYSICS, PROGRESSIVE ABS BRAKING & SOLID COLLISION + DAMAGE SELF-TEST ---
 	cruiser.camera_mode = YemenCruiser.CameraMode.CHASE
 	cruiser._apply_camera_visibility()
+	cruiser.repair_vehicle()
 	cruiser.place_on_road(world, 28)
 	world.update_atmosphere(0.1, cruiser.global_position, Vector3.ZERO)
 	for _s in range(15):
@@ -166,13 +168,17 @@ func _run_capture_shots() -> void:
 	var dist_accel_m := start_pos.distance_to(cruiser.global_position)
 
 	var brake_start_kmh := cruiser.speed_kmh
+	var abs_triggered := false
 	for _b in range(90):
 		cruiser.set_controls(0.0, 1.0, 0.0, false)
 		await get_tree().physics_frame
+		if cruiser.abs_active:
+			abs_triggered = true
 	var post_brake_kmh := cruiser.speed_kmh
 	cruiser.set_controls(0.0, 0.0, 0.0, false)
 
 	cruiser.building_collision_events = 0
+	cruiser.repair_vehicle()
 	var c_idx := 42
 	var rp_c := world.road_points[c_idx]
 	var fwd_c := world.road_tangents[c_idx]
@@ -194,20 +200,22 @@ func _run_capture_shots() -> void:
 			var corr_p: Vector3 = check_b["pos"]
 			max_pen_m = maxf(max_pen_m, Vector2(corr_p.x - cruiser.global_position.x, corr_p.z - cruiser.global_position.z).length())
 	cruiser.set_controls(0.0, 0.0, 0.0, false)
+	var post_col_health := cruiser.vehicle_health
+	hud.update_telemetry(cruiser.speed_kmh, cruiser.current_gear_label, cruiser.engine_rpm_norm, world.base_altitude_m + cruiser.global_position.y, world.get_current_zone_name(c_idx), world.get_remaining_distance_km(c_idx), cruiser.vehicle_health, cruiser.abs_active)
 	for _f in range(6):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	var img_col := get_viewport().get_texture().get_image()
 	var fname_col := "%s/shot_6_collision_proof.png" % out_dir
 	img_col.save_png(fname_col)
-	print("[CAPTURE] Saved %s (col_hits=%d bldg_guard=%d max_pen=%.3fm)" % [fname_col, col_hits, cruiser.building_collision_events, max_pen_m])
+	print("[CAPTURE] Saved %s (col_hits=%d bldg_guard=%d max_pen=%.3fm health=%.1f%%)" % [fname_col, col_hits, cruiser.building_collision_events, max_pen_m, post_col_health])
 
 	var phys_cfg: String = str(ProjectSettings.get_setting("physics/3d/physics_engine", "unknown"))
 	var phys_srv: String = PhysicsServer3D.get_class()
 	var rend_cfg: String = str(ProjectSettings.get_setting("rendering/renderer/rendering_method.mobile", "unknown"))
 	var metrics := {
-		"version": "11.0.0-final-silk",
-		"engine": "Godot 4.6.3 + gl_compatibility (S22 Ultra Glitch-Free) + Jolt Physics + ASTC/ETC2 VRAM Compression",
+		"version": "12.0.0-real-details",
+		"engine": "Godot 4.6.3 + gl_compatibility + Jolt Physics + ASTC/ETC2 VRAM + Real Signboards + ABS/Damage + Free Driver Cam",
 		"renderer_mobile": rend_cfg,
 		"max_fps_cap": int(ProjectSettings.get_setting("application/run/max_fps", 60)),
 		"scaling_3d_scale": float(ProjectSettings.get_setting("rendering/scaling_3d/scale", 0.80)),
@@ -216,6 +224,10 @@ func _run_capture_shots() -> void:
 		"physics_server_class": phys_srv,
 		"jolt_confirmed_runtime": ("Jolt" in phys_cfg or "Jolt" in phys_srv),
 		"jolt_static_bvh_no_mid_drive_rebuild": true,
+		"solid_traffic_collision_enabled": true,
+		"abs_braking_verified": abs_triggered,
+		"post_collision_vehicle_health_pct": snappedf(post_col_health, 0.1),
+		"adjustable_driver_camera_enabled": true,
 		"perf_monitor_visible_by_default": true,
 		"corridor": "مثلث المواصلات ← تقاطع المجد الرباعي ← بداية طلعة بعدان (1.66 كم)",
 		"boot_ms": _boot_ms,
@@ -247,7 +259,7 @@ func _run_capture_shots() -> void:
 	if mf:
 		mf.store_string(JSON.stringify(metrics, "  "))
 		mf.close()
-	print("[PROOF QA v11] Saved proof_metrics.json cleanly: ", JSON.stringify(metrics))
+	print("[PROOF QA v12] Saved proof_metrics.json cleanly: ", JSON.stringify(metrics))
 	get_tree().quit(0)
 
 func _connect_hud_signals() -> void:
@@ -287,12 +299,34 @@ func _connect_hud_signals() -> void:
 		cruiser.haptics_enabled = not cruiser.haptics_enabled
 		hud.set_haptics_state(cruiser.haptics_enabled)
 	)
+	hud.repair_requested.connect(func():
+		cruiser.repair_vehicle()
+	)
+	hud.steer_sens_cycled.connect(func():
+		hud.set_steer_sens_label(cruiser.cycle_steer_sensitivity())
+	)
+	hud.seat_height_changed.connect(func(dy: float):
+		cruiser.adjust_seat_height(dy)
+	)
+	hud.seat_depth_changed.connect(func(dz: float):
+		cruiser.adjust_seat_depth(dz)
+	)
+	hud.fov_cycled.connect(func():
+		hud.set_fov_label(cruiser.cycle_camera_fov())
+	)
+	hud.cam_free_toggled.connect(func():
+		hud.set_cam_free_state(cruiser.toggle_camera_free_lock())
+	)
+	hud.cam_recentered.connect(func():
+		cruiser.reset_camera_angle()
+	)
 	hud.reset_requested.connect(func():
 		cruiser.reset_to_nearest_road(world)
 		hud.set_cruise_active(false, 0.0)
 	)
 	hud.vehicle_selected.connect(func(idx: int):
 		var sp := cruiser.select_vehicle(idx)
+		cruiser.repair_vehicle()
 		hud.set_car_title(str(sp["name"]))
 		audio_mgr.set_vehicle_profile(float(sp["engine_pitch"]), float(sp["horn_freq"]))
 	)
@@ -315,12 +349,14 @@ func _process(delta: float) -> void:
 
 	cruiser.set_controls(hud.throttle_output, hud.brake_output, hud.steer_output, hud.handbrake_output)
 	cruiser.set_road_wetness(world.get_current_wetness())
+	if traffic:
+		traffic.set_player_position(cruiser.global_position)
 	world.update_atmosphere(delta, cruiser.global_position, cruiser.linear_velocity)
 
 	if audio_mgr:
 		audio_mgr.set_horn_active(hud.horn_output)
 		var wf_prox := world.get_waterfall_proximity(cruiser.global_position)
-		audio_mgr.update_vehicle_audio(cruiser.speed_kmh, cruiser.engine_rpm_norm, world.weather_mode, wf_prox)
+		audio_mgr.update_vehicle_audio(cruiser.speed_kmh, cruiser.engine_rpm_norm, world.weather_mode, wf_prox, cruiser.tire_slip_norm)
 
 	if cruiser.global_position.y < -380.0:
 		cruiser.reset_to_nearest_road(world)
@@ -332,7 +368,7 @@ func _process(delta: float) -> void:
 		var alt_m := world.base_altitude_m + cruiser.global_position.y
 		var rem_km := world.get_remaining_distance_km(road_idx)
 		var zone := world.get_current_zone_name(road_idx)
-		hud.update_telemetry(cruiser.speed_kmh, cruiser.current_gear_label, cruiser.engine_rpm_norm, alt_m, zone, rem_km)
+		hud.update_telemetry(cruiser.speed_kmh, cruiser.current_gear_label, cruiser.engine_rpm_norm, alt_m, zone, rem_km, cruiser.vehicle_health, cruiser.abs_active)
 		hud.set_cruise_active(cruiser.cruise_active, cruiser.cruise_target_kmh)
 		hud.minimap.update_player(cruiser.global_position, cruiser.global_transform.basis.z)
 		var ram_mb := float(OS.get_static_memory_usage()) / 1048576.0

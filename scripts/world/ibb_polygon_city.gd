@@ -684,6 +684,11 @@ func _build_real_named_pois(world: YemenWorld, raw_pois: Array) -> void:
 	var mosque_packed = load("res://assets/models/hd/world/mosque_hd.glb")
 	var fuel_packed = load("res://assets/models/hd/world/petrol_station_hd.glb")
 
+	var post_mat := StandardMaterial3D.new()
+	post_mat.albedo_color = Color(0.24, 0.27, 0.30); post_mat.metallic = 0.62; post_mat.roughness = 0.42
+	var trim_gold := StandardMaterial3D.new()
+	trim_gold.albedo_color = Color(0.92, 0.76, 0.26); trim_gold.roughness = 0.36
+
 	for p in raw_pois:
 		var pname: String = str(p["name"]); var kind: String = str(p["kind"])
 		var px: float = float(p["x"]); var py: float = float(p["y"]); var pz: float = float(p["z"])
@@ -693,22 +698,24 @@ func _build_real_named_pois(world: YemenWorld, raw_pois: Array) -> void:
 		var rp := world.road_points[ri]; var fwd := world.road_tangents[ri]
 		var right := fwd.cross(Vector3.UP).normalized()
 		var side_sign := 1.0 if Vector3(px - rp.x, 0.0, pz - rp.z).dot(right) >= 0.0 else -1.0
-		var min_clear := world.get_road_half_width(ri) + 6.2
+		var min_clear := world.get_road_half_width(ri) + 4.4
 		var pos := Vector3(px, py, pz)
-		if rd < min_clear: pos = rp + right * (side_sign * (min_clear + 2.5))
+		if rd < min_clear: pos = rp + right * (side_sign * (min_clear + 1.8))
 		if pos.distance_to(world.junction_center) < 22.0: continue
 
 		var poi_root := Node3D.new(); poi_root.position = pos
 		_get_chunk(ch).add_child(poi_root)
 
-		var label_y := 6.6
+		var has_hd_landmark := false
+		var label_y := 5.8
 		if kind == "place_of_worship" or "جامع" in pname or "مسجد" in pname:
-			label_y = 15.8
+			label_y = 15.6
 			if mosque_packed is PackedScene:
 				var m_inst: Node3D = mosque_packed.instantiate()
 				m_inst.scale = Vector3(9.4, 9.4, 9.4)
 				m_inst.position = Vector3(0.0, 0.745 * 9.4, 0.0)
 				poi_root.add_child(m_inst)
+				has_hd_landmark = true
 		elif kind == "fuel" or "محطة" in pname or "مارح" in pname:
 			label_y = 8.4
 			if fuel_packed is PackedScene:
@@ -717,16 +724,84 @@ func _build_real_named_pois(world: YemenWorld, raw_pois: Array) -> void:
 				f_inst.position = Vector3(0.0, 0.553 * 6.6, 0.0)
 				f_inst.rotation.y = atan2(fwd.x, fwd.z)
 				poi_root.add_child(f_inst)
+				has_hd_landmark = true
 
-		var badge_col := Color(0.98, 0.96, 0.86); var out_col := Color(0.05, 0.22, 0.14)
-		if kind == "hospital" or kind == "clinic": badge_col = Color(0.92, 0.98, 1.0); out_col = Color(0.05, 0.26, 0.52)
-		elif kind == "restaurant" or kind == "fuel": badge_col = Color(1.0, 0.92, 0.62); out_col = Color(0.46, 0.10, 0.08)
+		# Authentic Yemeni color-coded signboard palette per real business category
+		var board_col := Color(0.04, 0.30, 0.18) # Emerald green (supermarket / convenience)
+		var text_col := Color(1.0, 0.99, 0.92)
+		var out_col := Color(0.02, 0.10, 0.06)
+		var sub_tag := "إب • شارع المواصلات - المجد"
+		if kind == "hospital" or kind == "clinic":
+			board_col = Color(0.05, 0.24, 0.50); out_col = Color(0.02, 0.08, 0.22); sub_tag = "خدمات طبية وطوارئ"
+		elif kind == "restaurant":
+			board_col = Color(0.52, 0.10, 0.08); text_col = Color(1.0, 0.94, 0.70); out_col = Color(0.22, 0.03, 0.02); sub_tag = "مأكولات ومطابخ يمنية"
+		elif kind == "fuel":
+			board_col = Color(0.62, 0.26, 0.04); text_col = Color(1.0, 0.96, 0.74); out_col = Color(0.24, 0.08, 0.01); sub_tag = "محطة وقود وخدمات"
+		elif kind == "hotel":
+			board_col = Color(0.14, 0.22, 0.38); text_col = Color(1.0, 0.90, 0.54); out_col = Color(0.05, 0.08, 0.16); sub_tag = "فندق وأجنحة مفروشة"
+		elif kind == "car_repair":
+			board_col = Color(0.10, 0.22, 0.34); text_col = Color(0.96, 0.98, 1.0); out_col = Color(0.03, 0.08, 0.14); sub_tag = "صيانة وميكانيكا سيارات"
+		elif kind == "school" or kind == "post_office":
+			board_col = Color(0.08, 0.28, 0.44); out_col = Color(0.03, 0.10, 0.18); sub_tag = "معلم محلي • إب"
+		elif kind == "clothes":
+			board_col = Color(0.32, 0.12, 0.34); text_col = Color(1.0, 0.95, 0.86); out_col = Color(0.12, 0.04, 0.14); sub_tag = "أزياء وتسوق"
 
-		var lbl := Label3D.new()
-		lbl.text = pname; lbl.font = sign_font; lbl.font_size = 42; lbl.pixel_size = 0.0105
-		lbl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y; lbl.modulate = badge_col
-		lbl.outline_size = 7; lbl.outline_modulate = out_col; lbl.position = Vector3(0, label_y, 0)
-		poi_root.add_child(lbl)
+		# Grounded roadside 3D commercial signboard (always placed cleanly along boulevard sidewalk edge so driver reads real shop names!)
+		var sign_pos := pos
+		if rd > 24.0 and not has_hd_landmark:
+			var curb_pos := rp + right * (side_sign * (world.get_road_half_width(ri) + 3.2))
+			curb_pos.y = rp.y + 0.42
+			var b_chk := resolve_building_collision(curb_pos, 1.5)
+			if not bool(b_chk["hit"]):
+				sign_pos = curb_pos
+
+		var s_node := Node3D.new()
+		s_node.position = sign_pos
+		_get_chunk(ch).add_child(s_node)
+		# Face signboard cleanly toward oncoming traffic along the boulevard
+		s_node.look_at(sign_pos + fwd, Vector3.UP)
+
+		var b_mat := StandardMaterial3D.new()
+		b_mat.albedo_color = board_col; b_mat.roughness = 0.52
+		b_mat.emission_enabled = true; b_mat.emission = board_col * 0.65; b_mat.emission_energy_multiplier = 0.38
+
+		var bw := clampf(float(pname.length()) * 0.22 + 1.8, 3.8, 6.4)
+		var bh := 1.48
+		var by := (label_y if has_hd_landmark else 3.75)
+
+		if not has_hd_landmark:
+			var pxs: Array[float] = [-bw * 0.34, bw * 0.34]
+			for spx in pxs:
+				var post := MeshInstance3D.new()
+				var pm := CylinderMesh.new(); pm.top_radius = 0.065; pm.bottom_radius = 0.08; pm.height = by + 0.4; pm.radial_segments = 6; pm.material = post_mat
+				post.mesh = pm; post.position = Vector3(spx, (by + 0.4) * 0.5, 0.0)
+				post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				post.visibility_range_end = 260.0
+				s_node.add_child(post)
+
+		var board := MeshInstance3D.new()
+		var bm := BoxMesh.new(); bm.size = Vector3(bw, bh, 0.16); bm.material = b_mat
+		board.mesh = bm; board.position = Vector3(0.0, by, 0.0)
+		board.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		board.visibility_range_end = 300.0
+		s_node.add_child(board)
+
+		var trim := MeshInstance3D.new()
+		var tm := BoxMesh.new(); tm.size = Vector3(bw + 0.12, 0.10, 0.20); tm.material = trim_gold
+		trim.mesh = tm; trim.position = Vector3(0.0, by + bh * 0.5 + 0.05, 0.0)
+		trim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		trim.visibility_range_end = 300.0
+		s_node.add_child(trim)
+
+		var szs: Array[float] = [1.0, -1.0]
+		for sz in szs:
+			var lbl := Label3D.new()
+			lbl.text = pname + "\n" + sub_tag
+			lbl.font = sign_font; lbl.font_size = 38; lbl.pixel_size = 0.0076
+			lbl.modulate = text_col; lbl.outline_size = 6; lbl.outline_modulate = out_col
+			lbl.position = Vector3(0.0, by, sz * 0.10)
+			if sz < 0.0: lbl.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+			s_node.add_child(lbl)
 
 func _build_yemeni_pedestrians(world: YemenWorld) -> void:
 	# Replaces 230-draw-call Minecraft box pedestrians with 2-DRAW-CALL MultiMesh HD Yemeni Men (Thobe & Shemagh) & Women (Abaya)!

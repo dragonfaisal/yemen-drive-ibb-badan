@@ -44,6 +44,7 @@ var sky_mat: ProceduralSkyMaterial
 var world_env: WorldEnvironment
 var sun_light: DirectionalLight3D
 var rain_particles: CPUParticles3D
+var _median_bulb_mat: StandardMaterial3D
 var _waterfall_pos: Vector3 = Vector3.ZERO
 var _has_waterfall: bool = false
 var _last_road_idx: int = 0
@@ -52,11 +53,11 @@ var weather_mode: int = 0
 var time_mode: int = 0
 var _target_wetness: float = 0.0
 var _current_wetness: float = 0.0
-var _target_fog_density: float = 0.00018
+var _target_fog_density: float = 0.00022
 var _target_fog_color: Color = Color(0.68, 0.78, 0.86)
-var _target_sun_energy: float = 0.98
-var _target_sun_color: Color = Color(1.0, 0.94, 0.84)
-var _target_sun_pitch: float = -38.0
+var _target_sun_energy: float = 1.02
+var _target_sun_color: Color = Color(1.0, 0.93, 0.82)
+var _target_sun_pitch: float = -34.0
 var _target_ambient_energy: float = 0.42
 var _target_sky_energy: float = 0.88
 var _target_sky_top: Color = Color(0.14, 0.44, 0.82)
@@ -198,9 +199,9 @@ func _setup_atmosphere() -> void:
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	env.fog_light_color = _target_fog_color
 	env.fog_light_energy = 1.0
-	env.fog_density = 0.00018
-	env.fog_aerial_perspective = 0.25
-	env.fog_sky_affect = 0.14
+	env.fog_density = 0.00022
+	env.fog_aerial_perspective = 0.30
+	env.fog_sky_affect = 0.16
 
 	world_env.environment = env
 	add_child(world_env)
@@ -210,11 +211,11 @@ func _setup_atmosphere() -> void:
 	sun_light.light_energy = _target_sun_energy
 	sun_light.shadow_enabled = true
 	sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun_light.directional_shadow_max_distance = 95.0
+	sun_light.directional_shadow_max_distance = 100.0
 	sun_light.directional_shadow_blend_splits = false
 	sun_light.shadow_blur = 0.8
 	sun_light.shadow_bias = 0.045
-	sun_light.rotation_degrees = Vector3(_target_sun_pitch, -42.0, 0.0)
+	sun_light.rotation_degrees = Vector3(_target_sun_pitch, -54.0, 0.0)
 	add_child(sun_light)
 
 func resolve_building_collision(pos: Vector3, radius: float) -> Dictionary:
@@ -376,6 +377,9 @@ func _build_dual_and_mountain_highway() -> void:
 					var l_sc := 4.42
 					var basis := Basis(Vector3.UP, yaw).scaled(Vector3(l_sc, l_sc, l_sc))
 					lamp_pole_xfs.append(Transform3D(basis, p0 + Vector3(0, 0.52 + 0.948 * l_sc, 0)))
+					# Twin warm LED bulb emitters aligned cleanly under both horizontal lamp arms (1 draw call!)
+					lamp_bulb_xfs.append(Transform3D(Basis(Vector3.UP, yaw), p0 + r0 * 1.48 + Vector3(0, 8.22, 0)))
+					lamp_bulb_xfs.append(Transform3D(Basis(Vector3.UP, yaw), p0 - r0 * 1.48 + Vector3(0, 8.22, 0)))
 				if not near_gantry and i % 9 == 0:
 					# Low trimmed highland ornamental median shrubs (honest to real Esri Z18 Ibb imagery — no beach palms!)
 					var s_sc := 0.88
@@ -510,7 +514,7 @@ func _build_dual_and_mountain_highway() -> void:
 	a_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	a_mi.create_trimesh_collision(); add_child(a_mi)
 
-	# Real Sculpted CC0 HD Street Lamps & Highland Shrubs along Al-Muwassalat -> Al-Majd boulevard (2 draw calls!)
+	# Real Sculpted CC0 HD Street Lamps + 1-DC Glowing Twin LED Bulbs + Highland Shrubs
 	var hd_lamp_mesh := extract_glb_mesh("res://assets/models/hd/world/street_lamp_hd.glb")
 	if hd_lamp_mesh != null:
 		_spawn_mm("MedianStreetLampsHD", hd_lamp_mesh, lamp_pole_xfs, 420.0)
@@ -519,9 +523,72 @@ func _build_dual_and_mountain_highway() -> void:
 		var pole_m := CylinderMesh.new(); pole_m.top_radius = 0.09; pole_m.bottom_radius = 0.14; pole_m.height = 8.4; pole_m.radial_segments = 8; pole_m.material = pole_mat
 		_spawn_mm("MedianLampPoles", pole_m, lamp_pole_xfs, 420.0)
 
+	_median_bulb_mat = StandardMaterial3D.new()
+	_median_bulb_mat.albedo_color = Color(1.0, 0.96, 0.82)
+	_median_bulb_mat.emission_enabled = true
+	_median_bulb_mat.emission = Color(1.0, 0.88, 0.56)
+	_median_bulb_mat.emission_energy_multiplier = 0.45
+	var bulb_m := BoxMesh.new(); bulb_m.size = Vector3(0.46, 0.10, 0.24); bulb_m.material = _median_bulb_mat
+	_spawn_mm("MedianLampBulbsGlow", bulb_m, lamp_bulb_xfs, 420.0)
+
 	var hd_shrub_mesh := extract_glb_mesh("res://assets/models/hd/world/tree_oak_hd.glb")
 	if hd_shrub_mesh != null:
 		_spawn_mm("MedianHighlandShrubsHD", hd_shrub_mesh, med_tree_xfs, 320.0)
+
+	# Authentic Yemeni Yellow/Black Asphalt Speed Bumps (مطبات تخفيف السرعة) before & after Al-Majd 4-Way!
+	# Gently ramped 6.5cm height so the 4-wheel Jolt suspension physically feels the realistic thump-thump!
+	_build_yemeni_speed_bumps([junction_index - 17, junction_index + 24])
+
+func _build_yemeni_speed_bumps(indices: Array[int]) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var added := false
+	for idx in indices:
+		if idx < 8 or idx >= road_points.size() - 8:
+			continue
+		var rp := road_points[idx]
+		var fwd := road_tangents[idx]
+		var right := fwd.cross(Vector3.UP).normalized()
+		var mw := get_median_half_width(idx) + 0.25
+		var hw := get_road_half_width(idx) - 0.25
+		var h_base := 0.285
+		var h_peak := 0.352
+		var sides: Array[float] = [-1.0, 1.0]
+		for side_s in sides:
+			var a_in := rp + right * (side_s * mw)
+			var a_out := rp + right * (side_s * hw)
+			var b0 := a_in - fwd * 0.65 + Vector3(0, h_base, 0)
+			var b1 := a_out - fwd * 0.65 + Vector3(0, h_base, 0)
+			var t0 := a_in + Vector3(0, h_peak, 0)
+			var t1 := a_out + Vector3(0, h_peak, 0)
+			var f0 := a_in + fwd * 0.65 + Vector3(0, h_base, 0)
+			var f1 := a_out + fwd * 0.65 + Vector3(0, h_base, 0)
+			if side_s > 0.0:
+				st.set_uv(Vector2(0, 0)); st.add_vertex(b0); st.set_uv(Vector2(0, 1)); st.add_vertex(t0); st.set_uv(Vector2(4, 0)); st.add_vertex(b1)
+				st.set_uv(Vector2(4, 0)); st.add_vertex(b1); st.set_uv(Vector2(0, 1)); st.add_vertex(t0); st.set_uv(Vector2(4, 1)); st.add_vertex(t1)
+				st.set_uv(Vector2(0, 1)); st.add_vertex(t0); st.set_uv(Vector2(0, 0)); st.add_vertex(f0); st.set_uv(Vector2(4, 1)); st.add_vertex(t1)
+				st.set_uv(Vector2(4, 1)); st.add_vertex(t1); st.set_uv(Vector2(0, 0)); st.add_vertex(f0); st.set_uv(Vector2(4, 0)); st.add_vertex(f1)
+			else:
+				st.set_uv(Vector2(0, 0)); st.add_vertex(b1); st.set_uv(Vector2(0, 1)); st.add_vertex(t1); st.set_uv(Vector2(4, 0)); st.add_vertex(b0)
+				st.set_uv(Vector2(4, 0)); st.add_vertex(b0); st.set_uv(Vector2(0, 1)); st.add_vertex(t1); st.set_uv(Vector2(4, 1)); st.add_vertex(t0)
+				st.set_uv(Vector2(0, 1)); st.add_vertex(t1); st.set_uv(Vector2(0, 0)); st.add_vertex(f1); st.set_uv(Vector2(4, 1)); st.add_vertex(t0)
+				st.set_uv(Vector2(4, 1)); st.add_vertex(t0); st.set_uv(Vector2(0, 0)); st.add_vertex(f1); st.set_uv(Vector2(4, 0)); st.add_vertex(f0)
+			added = true
+	if not added:
+		return
+	st.generate_normals()
+	var m := st.commit()
+	var sb_mat := StandardMaterial3D.new()
+	sb_mat.albedo_texture = load("res://assets/textures/yemen_atlases/ibb_median_pbr_diff.jpg")
+	sb_mat.albedo_color = Color(0.98, 0.80, 0.16)
+	sb_mat.roughness = 0.78
+	m.surface_set_material(0, sb_mat)
+	var mi := MeshInstance3D.new()
+	mi.name = "AlMajdSpeedBumps"
+	mi.mesh = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.create_trimesh_collision()
+	add_child(mi)
 
 static func extract_glb_mesh(glb_path: String) -> Mesh:
 	var packed = load(glb_path)
@@ -619,6 +686,10 @@ func _build_almajd_4way_intersection(branches: Dictionary) -> void:
 		_add_flat_quad(cw_st, basis, Vector3(0.0, 0.315, -13.6), 13.6, 0.45)
 		for k in range(-5, 6):
 			_add_flat_quad(cw_st, basis, Vector3(float(k) * 1.22, 0.315, -11.4), 0.58, 2.8)
+		# Crisp painted directional lane arrows approaching the 4-way junction (merged -> 0 extra draw calls!)
+		_add_flat_quad(cw_st, basis, Vector3(4.2, 0.316, -20.5), 0.42, 3.6)
+		_add_flat_quad(cw_st, basis, Vector3(4.2, 0.316, -18.4), 1.35, 0.65)
+		_add_flat_quad(cw_st, basis, Vector3(4.2, 0.316, -17.9), 0.80, 0.55)
 	cw_st.generate_normals()
 	var cw_mesh := cw_st.commit()
 	var white_paint := StandardMaterial3D.new()
@@ -630,7 +701,7 @@ func _build_almajd_4way_intersection(branches: Dictionary) -> void:
 
 	var pole_m := StandardMaterial3D.new(); pole_m.albedo_color = Color(0.24, 0.27, 0.30); pole_m.metallic = 0.72; pole_m.roughness = 0.35
 	var green_glow := StandardMaterial3D.new(); green_glow.albedo_color = Color(0.15, 0.95, 0.35); green_glow.emission_enabled = true; green_glow.emission = Color(0.15, 0.95, 0.35); green_glow.emission_energy_multiplier = 3.2
-	var corners: Array[Vector2] = [Vector2(-12.2, -12.2), Vector2(12.2, -12.2), Vector2(-12.2, 12.2), Vector2(12.2, 12.2)]
+	var corners: Array[Vector2] = [Vector2(-13.8, -13.8), Vector2(13.8, -13.8), Vector2(-13.8, 13.8), Vector2(13.8, 13.8)]
 	var sig_p_xfs: Array[Transform3D] = []; var sig_b_xfs: Array[Transform3D] = []; var sig_g_xfs: Array[Transform3D] = []
 	for c in corners:
 		sig_p_xfs.append(Transform3D(Basis.IDENTITY, Vector3(c.x, 2.9, c.y)))
@@ -781,7 +852,7 @@ func cycle_time_of_day() -> String:
 func _recompute_atmosphere_targets() -> void:
 	match time_mode:
 		0:
-			_target_sun_energy = 0.98; _target_sun_color = Color(1.0, 0.94, 0.84); _target_sun_pitch = -38.0
+			_target_sun_energy = 1.02; _target_sun_color = Color(1.0, 0.93, 0.82); _target_sun_pitch = -34.0
 			_target_ambient_energy = 0.42; _target_sky_energy = 0.88; _target_fog_color = Color(0.68, 0.78, 0.86)
 			_target_sky_top = Color(0.14, 0.44, 0.82); _target_sky_horizon = Color(0.64, 0.82, 0.94)
 		1:
@@ -794,7 +865,7 @@ func _recompute_atmosphere_targets() -> void:
 			_target_sky_top = Color(0.03, 0.06, 0.14); _target_sky_horizon = Color(0.08, 0.12, 0.22)
 	match weather_mode:
 		0:
-			_target_wetness = 0.0; _target_fog_density = 0.00018 if time_mode != 2 else 0.0009
+			_target_wetness = 0.0; _target_fog_density = 0.00022 if time_mode != 2 else 0.0009
 			if rain_particles: rain_particles.emitting = false
 		1:
 			_target_wetness = 0.35; _target_fog_density = 0.0036; _target_sun_energy *= 0.62; _target_sky_energy *= 0.76
@@ -821,6 +892,9 @@ func update_atmosphere(dt: float, player_pos: Vector3, player_vel: Vector3 = Vec
 	if terrain_shader_mat: terrain_shader_mat.set_shader_parameter("wetness", _current_wetness)
 	if road_mat: road_mat.roughness = lerpf(0.88, 0.22, _current_wetness)
 	if dual_road_mat: dual_road_mat.roughness = lerpf(0.88, 0.22, _current_wetness)
+	if _median_bulb_mat:
+		var bulb_e := 5.2 if time_mode == 2 else (2.6 if time_mode == 1 else 0.40)
+		_median_bulb_mat.emission_energy_multiplier = lerpf(_median_bulb_mat.emission_energy_multiplier, bulb_e, alpha)
 	if sky_mat:
 		sky_mat.energy_multiplier = lerpf(sky_mat.energy_multiplier, _target_sky_energy, alpha)
 		sky_mat.sky_top_color = sky_mat.sky_top_color.lerp(_target_sky_top, alpha)
