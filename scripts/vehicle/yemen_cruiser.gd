@@ -136,20 +136,6 @@ func _ready() -> void:
 	select_vehicle(0)
 
 func _build_contact_shadow_and_fx() -> void:
-	# Subtle grounded ambient contact shadow right beneath chassis -> heavy, planted look on asphalt (0 shadow pass cost!)
-	var shad := MeshInstance3D.new()
-	shad.name = "ChassisContactShadow"
-	var sm := PlaneMesh.new(); sm.size = Vector2(2.35, 5.10)
-	var smat := StandardMaterial3D.new()
-	smat.albedo_color = Color(0.03, 0.04, 0.05, 0.36)
-	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sm.material = smat
-	shad.mesh = sm
-	shad.position = Vector3(0.0, 0.09, 0.0)
-	shad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(shad)
-
 	# Lightweight gl_compatibility-safe CPUParticles3D for rear tire slip dust/smoke (sleeps when not slipping!)
 	_tire_dust_fx = CPUParticles3D.new()
 	_tire_dust_fx.name = "RearTireSlipDust"
