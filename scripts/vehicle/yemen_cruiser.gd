@@ -120,16 +120,6 @@ func _ready() -> void:
 	_build_wheels()
 	_build_headlights()
 	_build_camera()
-
-	var refl := ReflectionProbe.new()
-	refl.name = "CarReflectionProbe"
-	refl.size = Vector3(14.0, 8.0, 14.0)
-	refl.position = Vector3(0.0, 1.5, 0.0)
-	refl.intensity = 0.85
-	refl.max_distance = 120.0
-	refl.update_mode = ReflectionProbe.UPDATE_ONCE
-	add_child(refl)
-
 	select_vehicle(0)
 
 func _build_wheels() -> void:

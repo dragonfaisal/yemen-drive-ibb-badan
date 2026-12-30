@@ -1,19 +1,20 @@
 ; Engine configuration file.
-; Yemen Drive: Ibb -> Al-Dawj -> Shawt Al-Faras -> Dalal (Godot 4.3 Mobile)
+; Yemen Drive — v11.0.0-final-silk (Godot 4.6.3 + Jolt Physics + gl_compatibility Zero-Glitch Mobile)
 
 config_version=5
 
 [application]
 
 config/name="محاكي إب: مثلث المواصلات - تقاطع المجد"
-config/description="Real-world 3D driving simulator (Godot 4.6 + Jolt Physics): Al-Muwassalat Triangle -> Al-Majd 4-Way Intersection -> Tal'at Ba'dan."
+config/description="Real-world 3D driving simulator (Godot 4.6 + Jolt Physics + gl_compatibility): Al-Muwassalat -> Al-Majd -> Tal'at Ba'dan."
 run/main_scene="res://scenes/main.tscn"
-config/features=PackedStringArray("4.6", "Mobile")
+run/max_fps=60
+config/features=PackedStringArray("4.6", "GL Compatibility")
 config/icon="res://icon.svg"
 
 [display]
 
-window/size/viewport_width=1600
+window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
@@ -35,12 +36,12 @@ common/physics_interpolation=true
 
 [rendering]
 
-renderer/rendering_method="mobile"
-renderer/rendering_method.mobile="mobile"
-rendering_device/fallback_to_opengl3=true
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
-textures/default_filters/anisotropic_filtering_level=2
-anti_aliasing/quality/msaa_3d=1
+textures/default_filters/anisotropic_filtering_level=1
+anti_aliasing/quality/msaa_3d=0
+scaling_3d/scale=0.80
 lights_and_shadows/directional_shadow/size=1024
-lights_and_shadows/directional_shadow/soft_shadow_filter_quality=1
-environment/defaults/default_clear_color=Color(0.32, 0.56, 0.80, 1)
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=0
+environment/defaults/default_clear_color=Color(0.36, 0.58, 0.82, 1)

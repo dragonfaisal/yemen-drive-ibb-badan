@@ -32,11 +32,11 @@ const CELL_HLOD_RADIUS := 780.0
 var _pedestrians: Array[Pedestrian] = []
 var _ped_man_mm: MultiMesh = null
 var _ped_woman_mm: MultiMesh = null
-var _facade_mats: Array[ShaderMaterial] = []
+var _facade_mats: Array[StandardMaterial3D] = []
 var _lamp_bulb_mat: StandardMaterial3D
 var _chunk_nodes: Dictionary = {}   # int -> Node3D (POIs & hero landmarks)
 var _chunk_centers: Dictionary = {} # int -> Vector3
-var _stream_cells: Dictionary = {}  # Vector2i -> StreamCell (250m spatial cells with HLOD + Jolt unload)
+var _stream_cells: Dictionary = {}  # Vector2i -> StreamCell (250m spatial visual cells + static Jolt colliders)
 var _bldg_grid: Dictionary = {}     # Vector2i (50m cell) -> Array[Dictionary] (poly, minx, maxx, minz, maxz)
 var active_chunk_count: int = 0
 var total_chunk_count: int = 0
@@ -62,7 +62,7 @@ func build_segment1(world: YemenWorld, parsed: Dictionary) -> void:
 	_build_yemeni_pedestrians(world)
 
 func resolve_building_collision(pos: Vector3, radius: float) -> Dictionary:
-	# 100% mathematically impenetrable 2D polygon push-out against ALL 846 buildings (ZERO ghosting!)
+	# 100% mathematically impenetrable 2D polygon push-out against ALL buildings (ZERO ghosting!)
 	var gx := int(floor(pos.x / 50.0))
 	var gz := int(floor(pos.z / 50.0))
 	var out_pos := pos
@@ -139,15 +139,16 @@ func _get_chunk(ch: int) -> Node3D:
 		return _chunk_nodes[ch]
 	return self
 
-func _load_pbr_facade(atlas_name: String, normal_strength: float = 0.85, base_rough: float = 0.90) -> ShaderMaterial:
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/ibb_facade_pbr.gdshader")
-	mat.set_shader_parameter("albedo_tex", load("res://assets/textures/yemen_atlases/%s_diff.jpg" % atlas_name))
-	mat.set_shader_parameter("normal_tex", load("res://assets/textures/yemen_atlases/%s_nor.jpg" % atlas_name))
-	mat.set_shader_parameter("rough_tex", load("res://assets/textures/yemen_atlases/%s_rough.jpg" % atlas_name))
-	mat.set_shader_parameter("normal_strength", normal_strength)
-	mat.set_shader_parameter("base_roughness", base_rough)
-	mat.set_shader_parameter("night_glow", 0.0)
+func _load_pbr_facade(atlas_name: String, normal_strength: float = 0.85, base_rough: float = 0.90) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = load("res://assets/textures/yemen_atlases/%s_diff.jpg" % atlas_name)
+	mat.normal_enabled = true
+	mat.normal_texture = load("res://assets/textures/yemen_atlases/%s_nor.jpg" % atlas_name)
+	mat.normal_scale = normal_strength
+	mat.roughness = base_rough
+	mat.metallic = 0.0
+	mat.metallic_specular = 0.14
+	mat.cull_mode = BaseMaterial3D.CULL_BACK
 	_facade_mats.append(mat)
 	return mat
 
@@ -158,8 +159,7 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 	f_mat.albedo_texture = load("res://assets/textures/pbr_yemen/ibb_basalt_diff.jpg")
 	f_mat.normal_enabled = true
 	f_mat.normal_texture = load("res://assets/textures/pbr_yemen/ibb_basalt_nor.jpg")
-	f_mat.normal_scale = 0.95
-	f_mat.roughness_texture = load("res://assets/textures/pbr_yemen/ibb_basalt_rough.jpg")
+	f_mat.normal_scale = 0.90
 	f_mat.albedo_color = Color(0.62, 0.58, 0.52); f_mat.roughness = 0.94; f_mat.metallic_specular = 0.08; f_mat.cull_mode = BaseMaterial3D.CULL_BACK
 
 	var r_mat := StandardMaterial3D.new()
@@ -174,13 +174,13 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 	parapet_mat.normal_texture = load("res://assets/textures/pbr_yemen/ibb_yellow_stone_nor.jpg")
 	parapet_mat.albedo_color = Color(0.92, 0.88, 0.80); parapet_mat.roughness = 0.92; parapet_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 
-	# 5 Real Poly Haven PBR Yemeni Architectural Facade Shaders (reflective windows + sunset/night warm glow!)
-	var wall_mats: Array[ShaderMaterial] = [
-		_load_pbr_facade("facade_ibb_shop_a", 0.90, 0.88),     # 0: Yellow Ibb Stone + Qamariyat + Arabic Shops A
-		_load_pbr_facade("facade_ibb_shop_b", 0.88, 0.88),     # 1: Cream Sandstone + Basalt Ablaq + Arabic Shops B
-		_load_pbr_facade("facade_ibb_stone_res", 0.92, 0.90),  # 2: Classic Multi-Story Ibb Limestone + Qamariyat
-		_load_pbr_facade("facade_hospital_modern", 0.72, 0.82),# 3: Modern Ibb Medical / Commercial Complex
-		_load_pbr_facade("facade_ibb_rural", 0.96, 0.94),      # 4: Ba'dan Mountain Basalt & Limestone House
+	# 5 Lightweight Native StandardMaterial3D Yemeni Facades (zero custom shader overhead on S22 Ultra!)
+	var wall_mats: Array[StandardMaterial3D] = [
+		_load_pbr_facade("facade_ibb_shop_a", 0.85, 0.88),     # 0: Yellow Ibb Stone + Qamariyat + Arabic Shops A
+		_load_pbr_facade("facade_ibb_shop_b", 0.85, 0.88),     # 1: Cream Sandstone + Basalt Ablaq + Arabic Shops B
+		_load_pbr_facade("facade_ibb_stone_res", 0.88, 0.90),  # 2: Classic Multi-Story Ibb Limestone + Qamariyat
+		_load_pbr_facade("facade_hospital_modern", 0.70, 0.82),# 3: Modern Ibb Medical / Commercial Complex
+		_load_pbr_facade("facade_ibb_rural", 0.90, 0.94),      # 4: Ba'dan Mountain Basalt & Limestone House
 	]
 
 	var tank_m: Mesh = YemenWorld.extract_glb_mesh("res://assets/models/hd/world/water_tank_hd.glb")
@@ -453,11 +453,11 @@ func _build_continuous_sidewalks_and_lamps(world: YemenWorld) -> void:
 		sw_mat.albedo_texture = load("res://assets/textures/yemen_atlases/ibb_sidewalk_pbr_diff.jpg")
 		sw_mat.normal_enabled = true
 		sw_mat.normal_texture = load("res://assets/textures/yemen_atlases/ibb_sidewalk_pbr_nor.jpg")
-		sw_mat.normal_scale = 0.78
-		sw_mat.roughness_texture = load("res://assets/textures/yemen_atlases/ibb_sidewalk_pbr_rough.jpg")
+		sw_mat.normal_scale = 0.72
 		sw_mat.roughness = 0.92; sw_mat.metallic_specular = 0.08
 		sw_mesh.surface_set_material(0, sw_mat)
 		var sw_mi := MeshInstance3D.new(); sw_mi.name = "ContinuousIbbSidewalks"; sw_mi.mesh = sw_mesh
+		sw_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		sw_mi.create_trimesh_collision(); add_child(sw_mi)
 
 	var bollard_xfs: Array[Transform3D] = []
@@ -803,7 +803,8 @@ func _build_yemeni_pedestrians(world: YemenWorld) -> void:
 		_spawn_mm("YemeniRoadsideKiosksHD", kiosk_mesh, kiosk_xfs)
 
 func update_city(dt: float, player_pos: Vector3, time_mode: int, player_vel: Vector3 = Vector3.ZERO) -> void:
-	# 1. Velocity-Predictive 250m Cellular Streaming + Zero-Leak Jolt Physics Unloading!
+	# 1. Velocity-Predictive 250m Cellular Visual Streaming (LOD0 <-> 1-DC HLOD <-> Culled)
+	# All 20 static Jolt building colliders stay in Jolt's static BVH (built ONCE at startup -> ZERO mid-drive BVH rebuild hitches!)
 	var lead := Vector3(player_vel.x, 0.0, player_vel.z) * 2.0
 	if lead.length() > 115.0:
 		lead = lead.normalized() * 115.0
@@ -820,9 +821,9 @@ func update_city(dt: float, player_pos: Vector3, time_mode: int, player_vel: Vec
 		var d2 := minf(sc.center.distance_squared_to(player_pos), sc.center.distance_squared_to(focus))
 		var desired_state := 0
 		if d2 <= near_r2:
-			desired_state = 2 # ACTIVE_NEAR: Full PBR + Active Jolt Collider
+			desired_state = 2 # ACTIVE_NEAR: Full PBR LOD0
 		elif d2 <= hlod_r2:
-			desired_state = 1 # HLOD_MID: 1-Draw-Call Merged Silhouette + Detached Jolt Collider
+			desired_state = 1 # HLOD_MID: 1-Draw-Call Merged Silhouette
 
 		if sc.state != desired_state:
 			sc.state = desired_state
@@ -830,16 +831,11 @@ func update_city(dt: float, player_pos: Vector3, time_mode: int, player_vel: Vec
 				sc.lod0_root.visible = (desired_state == 2)
 			if sc.hlod_mi != null:
 				sc.hlod_mi.visible = (desired_state == 1)
-			if sc.jolt_body != null and sc.jolt_shape != null:
-				var enable_jolt := (desired_state == 2)
-				sc.jolt_shape.disabled = not enable_jolt
-				sc.jolt_body.collision_layer = 2 if enable_jolt else 0
-				sc.jolt_body.process_mode = Node.PROCESS_MODE_INHERIT if enable_jolt else Node.PROCESS_MODE_DISABLED
 
+		if sc.jolt_body != null:
+			n_jolt += 1
 		if desired_state == 2:
 			n_near += 1
-			if sc.jolt_body != null:
-				n_jolt += 1
 		elif desired_state == 1:
 			n_hlod += 1
 
@@ -856,11 +852,6 @@ func update_city(dt: float, player_pos: Vector3, time_mode: int, player_vel: Vec
 		cnode.visible = vis
 		if vis: act += 1
 	active_chunk_count = act
-
-	var target_glow := 1.0 if time_mode == 2 else (0.48 if time_mode == 1 else 0.0)
-	for fmat in _facade_mats:
-		var cur: float = float(fmat.get_shader_parameter("night_glow"))
-		fmat.set_shader_parameter("night_glow", lerpf(cur, target_glow, 1.0 - exp(-2.5 * dt)))
 
 	if _lamp_bulb_mat:
 		var glow := 4.5 if time_mode == 2 else (2.2 if time_mode == 1 else 0.45)

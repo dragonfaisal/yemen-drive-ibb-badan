@@ -1,8 +1,7 @@
 class_name TrafficManager
 extends Node3D
 
-## Authentic Yemeni highway AI traffic using REAL sculpted ~20k-triangle CC0 PBR .glb models
-## (Hilux 4x4, HiAce Bus, Corolla Sedan, Salon GXR, Rube 70) gliding smoothly along the corridor!
+## Lightweight Yemeni Highway AI Traffic (v11.0 Final Silk — 6 HD GLB vehicles, shadow-off for mobile 60 FPS!)
 
 class TrafficCar:
 	var node: Node3D
@@ -26,11 +25,11 @@ func setup(world: YemenWorld) -> void:
 		{"path": "res://assets/models/hd/vehicles/rube_70_hd.glb", "scale": Vector3(1.70, 1.70, 2.14), "min_y": -0.590},
 	]
 
-	var car_count := clampi(int(world.total_distance_m / 200.0), 6, 12)
+	var car_count := 6
 	for i in range(car_count):
 		var tc := TrafficCar.new()
 		tc.direction = -1.0 if i % 2 == 0 else 1.0
-		tc.speed_mps = randf_range(8.5, 13.5)
+		tc.speed_mps = randf_range(8.5, 13.0)
 		tc.dist_m = float(i + 1) * (world.total_distance_m / float(car_count + 1))
 		tc.node = _build_traffic_glb(car_defs[i % car_defs.size()])
 		add_child(tc.node)
@@ -52,7 +51,6 @@ func _process(delta: float) -> void:
 		tc.node.global_position = lane_pos
 		var look_dir := fwd * tc.direction
 		if look_dir.length_squared() > 0.001:
-			# HD GLB vehicles natively face +Z; look_at(pos - look_dir) points +Z along +look_dir!
 			tc.node.look_at(lane_pos - look_dir, Vector3.UP)
 
 func _sample_road_at_distance(dist: float) -> Array:
@@ -73,6 +71,13 @@ func _sample_road_at_distance(dist: float) -> Array:
 	var fwd := (pts[hi] - pts[lo]).normalized()
 	return [pos, fwd, lo]
 
+func _disable_shadows(node: Node) -> void:
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		(node as GeometryInstance3D).visibility_range_end = 360.0
+	for ch in node.get_children():
+		_disable_shadows(ch)
+
 func _build_traffic_glb(def: Dictionary) -> Node3D:
 	var root := Node3D.new()
 	var packed = load(str(def["path"]))
@@ -82,5 +87,6 @@ func _build_traffic_glb(def: Dictionary) -> Node3D:
 		var min_y: float = float(def["min_y"])
 		inst.scale = sc
 		inst.position = Vector3(0.0, -min_y * sc.y, 0.0)
+		_disable_shadows(inst)
 		root.add_child(inst)
 	return root

@@ -372,9 +372,8 @@ func _build_settings_drawer() -> void:
 	dv.add_child(_lights_btn)
 
 	_music_btn = Button.new()
-	_music_btn.text = "الموسيقى: تشغيل"
-	_style_btn(_music_btn, Color(0.10, 0.28, 0.20, 0.85), 15)
-	_music_btn.pressed.connect(func(): emit_signal("music_toggled"))
+	_music_btn.text = "الموسيقى: محذوفة (خفة)"
+	_music_btn.visible = false
 	dv.add_child(_music_btn)
 
 	_sfx_btn = Button.new()
@@ -399,7 +398,7 @@ func _build_settings_drawer() -> void:
 	dv.add_child(reset_btn)
 
 	var perf_btn := Button.new()
-	perf_btn.text = "مراقب الأداء: إيقاف"
+	perf_btn.text = "مراقب الأداء: تشغيل"
 	_style_btn(perf_btn, Color(0.14, 0.22, 0.28, 0.88), 15)
 	perf_btn.pressed.connect(func():
 		if _perf_lbl:
@@ -414,18 +413,18 @@ func _build_settings_drawer() -> void:
 	zen_btn.pressed.connect(_toggle_zen_mode)
 	dv.add_child(zen_btn)
 
-	# Live On-Device Performance Diagnostics Badge (for real S22 Ultra RAM/FPS/DrawCalls/Boot verification!)
+	# Live On-Device Performance Diagnostics Badge (VISIBLE BY DEFAULT for direct S22 Ultra verification!)
 	_perf_lbl = Label.new()
 	_perf_lbl.text = "FPS: -- | Frame: --ms (P95 --) | DC: -- | Cells: -- | Jolt: -- | RAM: -- MB"
 	_perf_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_perf_lbl.anchor_left = 0.5; _perf_lbl.anchor_right = 0.5
 	_perf_lbl.offset_left = -380; _perf_lbl.offset_right = 380
-	_perf_lbl.offset_top = 46; _perf_lbl.offset_bottom = 72
+	_perf_lbl.offset_top = 56; _perf_lbl.offset_bottom = 80
 	_perf_lbl.add_theme_font_size_override("font_size", 13)
 	_perf_lbl.add_theme_color_override("font_color", Color(0.45, 0.98, 0.70))
-	_perf_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.90))
+	_perf_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.92))
 	_perf_lbl.add_theme_constant_override("shadow_offset_y", 1)
-	_perf_lbl.visible = false
+	_perf_lbl.visible = true
 	_perf_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(_perf_lbl)
 
