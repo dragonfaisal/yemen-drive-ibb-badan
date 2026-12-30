@@ -87,12 +87,11 @@ static func _polish_glb_car_materials(node: Node, tint: Color) -> void:
 				var mat := mi.get_active_material(s)
 				if mat is StandardMaterial3D:
 					var dup := mat.duplicate() as StandardMaterial3D
-					dup.albedo_color = dup.albedo_color * tint
-					dup.clearcoat_enabled = true
-					dup.clearcoat = 0.82
-					dup.clearcoat_roughness = 0.12
-					dup.roughness = clampf(dup.roughness * 0.76, 0.18, 0.72)
-					dup.metallic = maxf(dup.metallic, 0.18)
+					dup.albedo_color = dup.albedo_color * tint * Color(0.84, 0.83, 0.80)
+					dup.clearcoat_enabled = false
+					dup.roughness = clampf(dup.roughness * 0.95, 0.38, 0.84)
+					dup.metallic = clampf(dup.metallic, 0.05, 0.20)
+					dup.metallic_specular = 0.28
 					dup.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 					mi.set_surface_override_material(s, dup)
 	for child in node.get_children():
@@ -184,10 +183,10 @@ static func build_interior(root: Node3D, spec: Dictionary) -> Node3D:
 	var leather_mat := StandardMaterial3D.new()
 	leather_mat.albedo_color = Color(0.14, 0.13, 0.13); leather_mat.roughness = 0.44; leather_mat.metallic = 0.06
 	var wood_mat := StandardMaterial3D.new()
-	wood_mat.albedo_color = Color(0.40, 0.20, 0.09); wood_mat.roughness = 0.18; wood_mat.clearcoat_enabled = true; wood_mat.clearcoat = 0.85
+	wood_mat.albedo_color = Color(0.38, 0.19, 0.08); wood_mat.roughness = 0.34
 	var hood_mat := StandardMaterial3D.new()
-	hood_mat.albedo_color = (spec["paint"] as Color).darkened(0.04)
-	hood_mat.metallic = 0.24; hood_mat.roughness = 0.22; hood_mat.clearcoat_enabled = true; hood_mat.clearcoat = 0.92
+	hood_mat.albedo_color = (spec["paint"] as Color).darkened(0.22)
+	hood_mat.metallic = 0.08; hood_mat.roughness = 0.48; hood_mat.metallic_specular = 0.22
 	var cluster_bg := StandardMaterial3D.new()
 	cluster_bg.albedo_color = Color(0.02, 0.04, 0.06); cluster_bg.roughness = 0.24
 	var dial_glow := StandardMaterial3D.new()

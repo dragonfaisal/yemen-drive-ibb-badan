@@ -54,11 +54,11 @@ var _target_wetness: float = 0.0
 var _current_wetness: float = 0.0
 var _target_fog_density: float = 0.00018
 var _target_fog_color: Color = Color(0.68, 0.78, 0.86)
-var _target_sun_energy: float = 1.45
+var _target_sun_energy: float = 0.98
 var _target_sun_color: Color = Color(1.0, 0.94, 0.84)
 var _target_sun_pitch: float = -38.0
-var _target_ambient_energy: float = 0.56
-var _target_sky_energy: float = 1.05
+var _target_ambient_energy: float = 0.42
+var _target_sky_energy: float = 0.88
 var _target_sky_top: Color = Color(0.14, 0.44, 0.82)
 var _target_sky_horizon: Color = Color(0.64, 0.82, 0.94)
 
@@ -187,7 +187,7 @@ func _setup_atmosphere() -> void:
 	env.ambient_light_energy = _target_ambient_energy
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.04
+	env.tonemap_exposure = 0.88
 
 	# ZERO expensive mobile post-processing passes -> silky locked 60 FPS on Galaxy S22 Ultra!
 	env.glow_enabled = false
@@ -630,7 +630,7 @@ func _build_almajd_4way_intersection(branches: Dictionary) -> void:
 
 	var pole_m := StandardMaterial3D.new(); pole_m.albedo_color = Color(0.24, 0.27, 0.30); pole_m.metallic = 0.72; pole_m.roughness = 0.35
 	var green_glow := StandardMaterial3D.new(); green_glow.albedo_color = Color(0.15, 0.95, 0.35); green_glow.emission_enabled = true; green_glow.emission = Color(0.15, 0.95, 0.35); green_glow.emission_energy_multiplier = 3.2
-	var corners: Array[Vector2] = [Vector2(-10.5, -10.5), Vector2(10.5, -10.5), Vector2(-10.5, 10.5), Vector2(10.5, 10.5)]
+	var corners: Array[Vector2] = [Vector2(-12.2, -12.2), Vector2(12.2, -12.2), Vector2(-12.2, 12.2), Vector2(12.2, 12.2)]
 	var sig_p_xfs: Array[Transform3D] = []; var sig_b_xfs: Array[Transform3D] = []; var sig_g_xfs: Array[Transform3D] = []
 	for c in corners:
 		sig_p_xfs.append(Transform3D(Basis.IDENTITY, Vector3(c.x, 2.9, c.y)))
@@ -781,8 +781,8 @@ func cycle_time_of_day() -> String:
 func _recompute_atmosphere_targets() -> void:
 	match time_mode:
 		0:
-			_target_sun_energy = 1.45; _target_sun_color = Color(1.0, 0.94, 0.84); _target_sun_pitch = -38.0
-			_target_ambient_energy = 0.56; _target_sky_energy = 1.05; _target_fog_color = Color(0.68, 0.78, 0.86)
+			_target_sun_energy = 0.98; _target_sun_color = Color(1.0, 0.94, 0.84); _target_sun_pitch = -38.0
+			_target_ambient_energy = 0.42; _target_sky_energy = 0.88; _target_fog_color = Color(0.68, 0.78, 0.86)
 			_target_sky_top = Color(0.14, 0.44, 0.82); _target_sky_horizon = Color(0.64, 0.82, 0.94)
 		1:
 			_target_sun_energy = 1.15; _target_sun_color = Color(1.0, 0.62, 0.32); _target_sun_pitch = -14.0
