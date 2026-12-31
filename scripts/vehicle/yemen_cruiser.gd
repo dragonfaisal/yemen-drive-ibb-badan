@@ -583,10 +583,10 @@ func _physics_process(delta: float) -> void:
 		_trigger_impact(dv / 14.0)
 	_prev_lin_vel = linear_velocity
 
-	# 2. Smooth progressive pedals & calm speed-sensitive steering
-	_smooth_throttle = lerpf(_smooth_throttle, _throttle_in, 1.0 - exp(-7.2 * dt))
-	_smooth_brake = lerpf(_smooth_brake, _brake_in, 1.0 - exp(-9.2 * dt))
-	var steer_rate := 7.0 if absf(_steer_in) > 0.04 else 11.5
+	# 2. Crisp zero-lag pedals & direct responsive steering (HUD already shapes progressive curves cleanly!)
+	_smooth_throttle = lerpf(_smooth_throttle, _throttle_in, 1.0 - exp(-11.5 * dt))
+	_smooth_brake = lerpf(_smooth_brake, _brake_in, 1.0 - exp(-13.5 * dt))
+	var steer_rate := 14.0 if absf(_steer_in) > 0.03 else 16.5
 	_smooth_steer = lerpf(_smooth_steer, _steer_in, 1.0 - exp(-steer_rate * dt))
 
 	var b := global_transform.basis

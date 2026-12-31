@@ -109,6 +109,7 @@ func _run_capture_shots() -> void:
 			world._recompute_atmosphere_targets()
 			var t_names: Array[String] = ["صباح إب", "عصر ذهبي", "غروب", "ليل"]
 			hud.set_time_label(t_names[clampi(want_time, 0, 3)])
+		hud.clear_toast()
 		cruiser.camera_mode = YemenCruiser.CameraMode.COCKPIT if is_cockpit else YemenCruiser.CameraMode.CHASE
 		cruiser._apply_camera_visibility()
 		cruiser.set_controls(0.0, 0.0, 0.0, false)

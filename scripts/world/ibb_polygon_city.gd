@@ -26,8 +26,8 @@ class Pedestrian:
 	var y_offset: float
 
 const STREAM_CELL_SIZE := 250.0
-const CELL_NEAR_RADIUS := 275.0
-const CELL_HLOD_RADIUS := 780.0
+const CELL_NEAR_RADIUS := 230.0
+const CELL_HLOD_RADIUS := 620.0
 
 var _pedestrians: Array[Pedestrian] = []
 var _ped_man_mm: MultiMesh = null
@@ -411,6 +411,9 @@ func _build_side_streets(side_streets: Array) -> void:
 	for ss in side_streets:
 		var pts: Array = ss["points"]
 		if pts.size() < 2: continue
+		# Keep clean urban side streets (<=135m); skip steep mountain switchback spurs that hover over coarse cliff grids!
+		if float(pts[0]["y"]) > 135.0 or float(pts[pts.size() - 1]["y"]) > 135.0:
+			continue
 		var hw: float = float(ss.get("width", 5.6)) * 0.5
 		for i in range(pts.size() - 1):
 			var p0 := Vector3(float(pts[i]["x"]), float(pts[i]["y"]), float(pts[i]["z"]))
@@ -949,12 +952,12 @@ func update_city(dt: float, player_pos: Vector3, time_mode: int, player_vel: Vec
 	active_hlod_cells = n_hlod
 	active_jolt_colliders = n_jolt
 
-	# POI / Hero Landmark chunks visibility
+	# POI / Hero Landmark chunks visibility (tight 360m radius keeps Draw Calls low!)
 	var act := 0
 	for ch_key in _chunk_nodes.keys():
 		var cnode: Node3D = _chunk_nodes[ch_key]
 		var cpos: Vector3 = _chunk_centers[ch_key]
-		var vis := (minf(cpos.distance_squared_to(player_pos), cpos.distance_squared_to(focus)) <= 650.0 * 650.0)
+		var vis := (minf(cpos.distance_squared_to(player_pos), cpos.distance_squared_to(focus)) <= 360.0 * 360.0)
 		cnode.visible = vis
 		if vis: act += 1
 	active_chunk_count = act
@@ -984,5 +987,4 @@ func _spawn_mm(node_name: String, mesh: Mesh, xfs: Array[Transform3D]) -> void:
 	for i in range(xfs.size()): mm.set_instance_transform(i, xfs[i])
 	var mmi := MultiMeshInstance3D.new(); mmi.name = node_name; mmi.multimesh = mm
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mmi.visibility_range_end = 360.0
 	add_child(mmi)

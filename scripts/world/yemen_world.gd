@@ -490,15 +490,18 @@ func _build_dual_and_mountain_highway() -> void:
 				wall_st.set_uv(Vector2(1, v0)); wall_st.add_vertex(wo0); wall_st.set_uv(Vector2(0, v1)); wall_st.add_vertex(wto1); wall_st.set_uv(Vector2(1, v1)); wall_st.add_vertex(wo1)
 				has_wall = true
 
-		# Gentle sloped stone apron (skip at Al-Majd 4-way crossing and Waterfall fork)
+		# Solid Yemeni Basalt Stone Retaining Wall / Shoulder Embankment anchored deep into mountain bedrock (ZERO floating roads!)
 		if absi(i - junction_index) > 5 and absi(i - waterfall_index) > 4:
-			var ap_out0 := hw0 + 3.4; var ap_out1 := hw1 + 3.4
+			var is_mtn_seg := (i > dual_end_index - 10)
+			var ap_out0 := hw0 + (6.8 if is_mtn_seg else 3.4)
+			var ap_out1 := hw1 + (6.8 if is_mtn_seg else 3.4)
 			var al_p0 := p0 - r0 * ap_out0; var ar_p0 := p0 + r0 * ap_out0
 			var al_p1 := p1 - r1 * ap_out1; var ar_p1 := p1 + r1 * ap_out1
-			var ly0 := minf(p0.y - 0.10, maxf(p0.y - 1.35, sample_terrain_height(al_p0.x, al_p0.z) - 0.14))
-			var ry0 := minf(p0.y - 0.10, maxf(p0.y - 1.35, sample_terrain_height(ar_p0.x, ar_p0.z) - 0.14))
-			var ly1 := minf(p1.y - 0.10, maxf(p1.y - 1.35, sample_terrain_height(al_p1.x, al_p1.z) - 0.14))
-			var ry1 := minf(p1.y - 0.10, maxf(p1.y - 1.35, sample_terrain_height(ar_p1.x, ar_p1.z) - 0.14))
+			var max_drop := 24.0 if is_mtn_seg else 4.5
+			var ly0 := minf(p0.y - 0.12, maxf(p0.y - max_drop, sample_terrain_height(al_p0.x, al_p0.z) - 3.2))
+			var ry0 := minf(p0.y - 0.12, maxf(p0.y - max_drop, sample_terrain_height(ar_p0.x, ar_p0.z) - 3.2))
+			var ly1 := minf(p1.y - 0.12, maxf(p1.y - max_drop, sample_terrain_height(al_p1.x, al_p1.z) - 3.2))
+			var ry1 := minf(p1.y - 0.12, maxf(p1.y - max_drop, sample_terrain_height(ar_p1.x, ar_p1.z) - 3.2))
 			var alb0 := Vector3(al_p0.x, ly0, al_p0.z); var alb1 := Vector3(al_p1.x, ly1, al_p1.z)
 			var arb0 := Vector3(ar_p0.x, ry0, ar_p0.z); var arb1 := Vector3(ar_p1.x, ry1, ar_p1.z)
 			apron_st.set_uv(Vector2(0, v0)); apron_st.add_vertex(alb0); apron_st.set_uv(Vector2(0, v1)); apron_st.add_vertex(alb1); apron_st.set_uv(Vector2(1, v0)); apron_st.add_vertex(l0)
@@ -583,7 +586,8 @@ func _build_dual_and_mountain_highway() -> void:
 	apron_st.generate_normals()
 	var am := apron_st.commit()
 	var a_mat := basalt_mat.duplicate() as StandardMaterial3D
-	a_mat.albedo_color = Color(0.56, 0.52, 0.46)
+	a_mat.albedo_color = Color(0.58, 0.54, 0.46)
+	a_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	am.surface_set_material(0, a_mat)
 	var a_mi := MeshInstance3D.new(); a_mi.name = "RoadStoneShoulderApron"; a_mi.mesh = am
 	a_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -591,11 +595,11 @@ func _build_dual_and_mountain_highway() -> void:
 
 	var hd_lamp_mesh := extract_glb_mesh("res://assets/models/hd/world/street_lamp_hd.glb")
 	if hd_lamp_mesh != null:
-		_spawn_mm("MedianStreetLampsHD", hd_lamp_mesh, lamp_pole_xfs, 420.0)
+		_spawn_mm("MedianStreetLampsHD", hd_lamp_mesh, lamp_pole_xfs, 0.0)
 	else:
 		var pole_mat := StandardMaterial3D.new(); pole_mat.albedo_color = Color(0.24, 0.27, 0.30); pole_mat.metallic = 0.78; pole_mat.roughness = 0.34
 		var pole_m := CylinderMesh.new(); pole_m.top_radius = 0.09; pole_m.bottom_radius = 0.14; pole_m.height = 8.4; pole_m.radial_segments = 8; pole_m.material = pole_mat
-		_spawn_mm("MedianLampPoles", pole_m, lamp_pole_xfs, 420.0)
+		_spawn_mm("MedianLampPoles", pole_m, lamp_pole_xfs, 0.0)
 
 	_median_bulb_mat = StandardMaterial3D.new()
 	_median_bulb_mat.albedo_color = Color(1.0, 0.96, 0.82)
@@ -603,9 +607,8 @@ func _build_dual_and_mountain_highway() -> void:
 	_median_bulb_mat.emission = Color(1.0, 0.88, 0.56)
 	_median_bulb_mat.emission_energy_multiplier = 0.45
 	var bulb_m := BoxMesh.new(); bulb_m.size = Vector3(0.46, 0.10, 0.24); bulb_m.material = _median_bulb_mat
-	_spawn_mm("MedianLampBulbsGlow", bulb_m, lamp_bulb_xfs, 420.0)
+	_spawn_mm("MedianLampBulbsGlow", bulb_m, lamp_bulb_xfs, 0.0)
 
-	# 1-Draw-Call Soft Additive Streetlamp Light Halos (shines warmly at Golden Hour, Sunset & Night!)
 	_median_halo_mat = StandardMaterial3D.new()
 	_median_halo_mat.albedo_texture = get_glow_texture()
 	_median_halo_mat.albedo_color = Color(1.0, 0.82, 0.46, 0.12)
@@ -615,11 +618,11 @@ func _build_dual_and_mountain_highway() -> void:
 	_median_halo_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	_median_halo_mat.no_depth_test = false
 	var halo_q := QuadMesh.new(); halo_q.size = Vector2(2.8, 2.8); halo_q.material = _median_halo_mat
-	_spawn_mm("MedianLampHalosAdd", halo_q, lamp_halo_xfs, 340.0)
+	_spawn_mm("MedianLampHalosAdd", halo_q, lamp_halo_xfs, 0.0)
 
 	var hd_shrub_mesh := extract_glb_mesh("res://assets/models/hd/world/tree_oak_hd.glb")
 	if hd_shrub_mesh != null:
-		_spawn_mm("MedianHighlandShrubsHD", hd_shrub_mesh, med_tree_xfs, 320.0)
+		_spawn_mm("MedianHighlandShrubsHD", hd_shrub_mesh, med_tree_xfs, 0.0)
 
 	_build_yemeni_speed_bumps([junction_index - 17, junction_index + 24])
 
@@ -922,25 +925,23 @@ func _is_clear_of_roads(wx: float, wz: float, extra_margin: float) -> bool:
 	return true
 
 func _build_outer_hillside_nature() -> void:
-	# Rich Satellite-Weighted Ibb & Jabal Ba'dan Mountain Nature (ONLY 3 SINGLE DRAW CALLS TOTAL!):
-	# 1. 900 Real HD Highland Trees weighted strictly onto Esri Z15 green/forest slopes
-	# 2. 680 Yemeni Highland Shrubs & Terraced Bushes along roadsides and gorges
-	# 3. 300 Sculpted Volcanic Basalt Boulders along mountain cut-slopes and bends
+	# Rich Satellite-Weighted Ibb & Jabal Ba'dan Mountain Nature visible across ALL 8.91 km (ONLY 3 SINGLE DRAW CALLS!):
+	# Note: vis_end = 0.0 prevents Godot from culling the entire MultiMesh when driving >580m from world origin (0,0,0)!
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261231
 	var oak_xfs: Array[Transform3D] = []
 	var shrub_xfs: Array[Transform3D] = []
 	var rock_xfs: Array[Transform3D] = []
 
-	# A) Roadside corridor lush trees & shrubs (dense near mountain pass & waterfall where player sees every meter!)
-	for i in range(28, road_points.size() - 6, 4):
+	# A) Corridor-hugging lush trees, highland shrubs & volcanic boulders across EVERY segment (especially Tal'at Ba'dan, Taj Ibb, Waterfall & Al-Naqil!)
+	for i in range(40, road_points.size() - 6, 6):
 		var rp := road_points[i]
 		var right := road_tangents[i].cross(Vector3.UP).normalized()
 		var hw := get_road_half_width(i)
-		var is_mtn := (i > dual_end_index - 40)
+		var is_mtn := (i > dual_end_index - 60)
 		var sides: Array[float] = [-1.0, 1.0]
 		for side_s in sides:
-			var dist_out := rng.randf_range(hw + 7.5, hw + (46.0 if is_mtn else 28.0))
+			var dist_out := rng.randf_range(hw + 7.5, hw + (48.0 if is_mtn else 30.0))
 			var cand := rp + right * (side_s * dist_out) + road_tangents[i] * rng.randf_range(-4.0, 4.0)
 			if cand.x < min_x + 40.0 or cand.x > max_x - 40.0 or cand.z < min_z + 40.0 or cand.z > max_z - 40.0:
 				continue
@@ -952,29 +953,29 @@ func _build_outer_hillside_nature() -> void:
 			if not _is_clear_of_roads(cand.x, cand.z, 6.8):
 				continue
 			var gy := sample_terrain_height(cand.x, cand.z)
-			if (mask_v & 6) != 0 and oak_xfs.size() < 640:
-				var sc := rng.randf_range(3.6, 6.8)
-				var rot := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * rng.randf_range(0.90, 1.20), sc))
-				oak_xfs.append(Transform3D(rot, Vector3(cand.x, gy + 0.721 * sc - 0.55, cand.z)))
-			elif is_mtn and shrub_xfs.size() < 680 and rng.randf() < 0.78:
-				var sb_sc := rng.randf_range(0.95, 1.95)
-				var srot := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sb_sc * 1.25, sb_sc * 0.78, sb_sc * 1.15))
-				shrub_xfs.append(Transform3D(srot, Vector3(cand.x, gy + sb_sc * 0.35, cand.z)))
+			if (mask_v & 6) != 0 or is_mtn:
+				if oak_xfs.size() < 780 and (is_mtn or rng.randf() < 0.72):
+					var sc := rng.randf_range(4.2, 7.6)
+					var rot := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * rng.randf_range(0.90, 1.22), sc))
+					oak_xfs.append(Transform3D(rot, Vector3(cand.x, gy + 0.721 * sc - 0.65, cand.z)))
+			if is_mtn and shrub_xfs.size() < 720:
+				var sb_sc := rng.randf_range(1.1, 2.2)
+				var srot := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sb_sc * 1.3, sb_sc * 0.80, sb_sc * 1.15))
+				shrub_xfs.append(Transform3D(srot, Vector3(cand.x, gy + sb_sc * 0.32, cand.z)))
 
-			# Basalt mountain boulders along mountain slopes and hairpin cut-banks
-			if is_mtn and rock_xfs.size() < 300 and rng.randf() < 0.38:
-				var rdist := rng.randf_range(hw + 5.6, hw + 22.0)
+			if is_mtn and rock_xfs.size() < 340 and rng.randf() < 0.45:
+				var rdist := rng.randf_range(hw + 5.8, hw + 22.0)
 				var rc := rp + right * (side_s * rdist)
 				if _is_clear_of_roads(rc.x, rc.z, 5.2):
 					var rgy := sample_terrain_height(rc.x, rc.z)
-					var rsc := rng.randf_range(0.85, 2.65)
+					var rsc := rng.randf_range(0.9, 2.7)
 					var rrot := Basis(Vector3.UP, rng.randf_range(0.0, TAU)) * Basis(Vector3.RIGHT, rng.randf_range(-0.3, 0.3))
 					rrot = rrot.scaled(Vector3(rsc * 1.3, rsc * 0.82, rsc * 1.1))
 					rock_xfs.append(Transform3D(rrot, Vector3(rc.x, rgy + rsc * 0.20, rc.z)))
 
-	# B) Broad satellite-forest hillside trees across distant Jabal Ba'dan ridges (gives lush green vistas!)
+	# B) Broad satellite-forest hillside trees across Jabal Ba'dan ridges & Waterfall gorge
 	for _attempt in range(2800):
-		if oak_xfs.size() >= 900:
+		if oak_xfs.size() >= 1100:
 			break
 		var wx := rng.randf_range(min_x + 120.0, max_x - 120.0)
 		var wz := rng.randf_range(min_z + 120.0, max_z - 120.0)
@@ -986,48 +987,48 @@ func _build_outer_hillside_nature() -> void:
 		if not _is_clear_of_roads(wx, wz, 7.5):
 			continue
 		var gy := sample_terrain_height(wx, wz)
-		var sc := rng.randf_range(4.2, 7.4)
-		var rot := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * rng.randf_range(0.92, 1.18), sc))
-		oak_xfs.append(Transform3D(rot, Vector3(wx, gy + 0.721 * sc - 0.55, wz)))
+		var sc := rng.randf_range(4.6, 8.2)
+		var rot := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * rng.randf_range(0.92, 1.20), sc))
+		oak_xfs.append(Transform3D(rot, Vector3(wx, gy + 0.721 * sc - 0.65, wz)))
 
 	var hd_oak_mesh := extract_glb_mesh("res://assets/models/hd/world/tree_oak_hd.glb")
 	if hd_oak_mesh != null and not oak_xfs.is_empty():
-		_spawn_mm("BaDanHillsideOaksHD", hd_oak_mesh, oak_xfs, 580.0)
+		_spawn_mm("BaDanHillsideOaksHD", hd_oak_mesh, oak_xfs, 0.0)
 
 	if not shrub_xfs.is_empty():
 		var sh_mat := StandardMaterial3D.new()
-		sh_mat.albedo_color = Color(0.22, 0.44, 0.16); sh_mat.roughness = 0.94
+		sh_mat.albedo_color = Color(0.20, 0.44, 0.14); sh_mat.roughness = 0.94
 		var sh_m := SphereMesh.new(); sh_m.radius = 0.85; sh_m.height = 1.25; sh_m.radial_segments = 7; sh_m.rings = 4; sh_m.material = sh_mat
-		_spawn_mm("BaDanHighlandShrubs", sh_m, shrub_xfs, 290.0)
+		_spawn_mm("BaDanHighlandShrubs", sh_m, shrub_xfs, 0.0)
 
 	if not rock_xfs.is_empty():
 		var rk_mat := StandardMaterial3D.new()
 		rk_mat.albedo_texture = load("res://assets/textures/pbr_yemen/ibb_basalt_diff.jpg")
 		rk_mat.albedo_color = Color(0.56, 0.52, 0.46); rk_mat.roughness = 0.95
 		var rk_m := SphereMesh.new(); rk_m.radius = 0.95; rk_m.height = 1.35; rk_m.radial_segments = 6; rk_m.rings = 3; rk_m.material = rk_mat
-		_spawn_mm("NaqilBasaltBoulders", rk_m, rock_xfs, 310.0)
+		_spawn_mm("NaqilBasaltBoulders", rk_m, rock_xfs, 0.0)
 
 func _build_mountain_clouds() -> void:
-	# 1-Draw-Call Soft Stylized Ibb Highland Clouds drifting slowly above Jabal Ba'dan!
+	# 1-Draw-Call Soft High-Altitude Ibb Cloud Deck floating softly over Jabal Ba'dan!
 	_clouds_node = Node3D.new()
 	_clouds_node.name = "IbbHighlandClouds"
 	add_child(_clouds_node)
 	var rng := RandomNumberGenerator.new(); rng.seed = 771122
 	var cloud_xfs: Array[Transform3D] = []
-	for _c in range(36):
-		var cx := rng.randf_range(min_x - 300.0, max_x + 300.0)
-		var cz := rng.randf_range(min_z - 300.0, max_z + 300.0)
-		var cy := rng.randf_range(440.0, 740.0)
-		var sx := rng.randf_range(52.0, 128.0)
-		var sy := rng.randf_range(12.0, 26.0)
-		var sz := rng.randf_range(34.0, 82.0)
+	for _c in range(28):
+		var cx := rng.randf_range(min_x - 400.0, max_x + 400.0)
+		var cz := rng.randf_range(min_z - 400.0, max_z + 400.0)
+		var cy := rng.randf_range(680.0, 920.0)
+		var sx := rng.randf_range(160.0, 320.0)
+		var sy := rng.randf_range(18.0, 36.0)
+		var sz := rng.randf_range(110.0, 220.0)
 		var rot := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sx, sy, sz))
 		cloud_xfs.append(Transform3D(rot, Vector3(cx, cy, cz)))
 	var c_mat := StandardMaterial3D.new()
-	c_mat.albedo_color = Color(0.96, 0.97, 0.99, 0.72)
+	c_mat.albedo_color = Color(0.96, 0.98, 1.0, 0.30)
 	c_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	c_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var cm := SphereMesh.new(); cm.radius = 1.0; cm.height = 1.6; cm.radial_segments = 8; cm.rings = 4; cm.material = c_mat
+	var cm := SphereMesh.new(); cm.radius = 1.0; cm.height = 1.4; cm.radial_segments = 10; cm.rings = 5; cm.material = c_mat
 	_spawn_mm_on(_clouds_node, "IbbCloudDeckMM", cm, cloud_xfs, 0.0)
 
 func _spawn_mm(node_name: String, mesh: Mesh, xfs: Array[Transform3D], vis_end: float = 0.0) -> void:
