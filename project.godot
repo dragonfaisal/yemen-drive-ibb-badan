@@ -1,13 +1,13 @@
 ; Engine configuration file.
-; Yemen Drive — v15.0.0-real-ibb-overhaul (Godot 4.6.3 + Jolt Physics + Unknotted Al-Majd + Lush Green Ibb + 5-Style Architecture + 1-Tap Reset)
+; Yemen Drive — Phase 0 (500m Real-Slice Engine Comparison & Pipeline Benchmark)
 
 config_version=5
 
 [application]
 
-config/name="محاكي إب المفتوح: المواصلات - بعدان"
-config/description="Real-world 8.91 km 3D driving simulator (Godot 4.6 + Jolt Physics + gl_compatibility): Al-Muwassalat -> Al-Majd -> Taj Ibb -> Ibb Waterfall 100m Branch -> Al-Naqil -> Al-Maydan."
-run/main_scene="res://scenes/main.tscn"
+config/name="محاكي إب — المرحلة 0 (500م)"
+config/description="Phase 0 deterministic 500m real-slice benchmark (Al-Muwassalat, Ibb) consuming engine-independent world/chunks/chunk_000/ (ODbL + Copernicus DEM GLO-30)."
+run/main_scene="res://scenes/phase0_slice.tscn"
 run/max_fps=60
 config/features=PackedStringArray("4.6", "GL Compatibility")
 config/icon="res://icon.svg"

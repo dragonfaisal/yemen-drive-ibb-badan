@@ -1,0 +1,20 @@
+{
+  "name": "yemen-drive-phase0-web-slice",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "sync-chunk": "mkdir -p public/chunks/chunk_000 public/vehicles && cp ../../world/chunks/chunk_000/chunk_000_scene.glb ../../world/chunks/chunk_000/chunk_000_manifest.json public/chunks/chunk_000/ && cp ../../assets/models/hd/vehicles/shas_79_hd.glb public/vehicles/",
+    "dev": "npm run sync-chunk && vite --host 0.0.0.0 --port 5175",
+    "build": "npm run sync-chunk && tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 5175"
+  },
+  "dependencies": {
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.172.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7"
+  }
+}

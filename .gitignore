@@ -5,3 +5,7 @@ build/
 *.aab
 *.import.tmp
 .DS_Store
+
+game/web_phase0_slice/node_modules/
+game/web_phase0_slice/dist/
+game/web_phase0_slice/public/

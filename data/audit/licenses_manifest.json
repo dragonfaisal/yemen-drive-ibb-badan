@@ -1,0 +1,45 @@
+{
+  "generated_utc": "2026-12-31",
+  "forbidden_sources_checked": {
+    "google_maps_earth_scraping": false,
+    "fabdem_non_commercial": false
+  },
+  "licensed_sources": [
+    {
+      "layer": "Road network, names, POIs, buildings",
+      "source": "OpenStreetMap (Overpass & OSRM)",
+      "license": "ODbL 1.0",
+      "in_game_attribution": "© OpenStreetMap contributors"
+    },
+    {
+      "layer": "30m Digital Surface Elevation Model",
+      "source": "Copernicus DEM GLO-30 (AWS Open Data)",
+      "license": "Copernicus DEM License (commercial permitted; no raw DEM redistribution)",
+      "in_game_attribution": "Elevation: Copernicus DEM GLO-30 © DLR/Airbus/EU/ESA"
+    },
+    {
+      "layer": "Building heights & footprints supplement",
+      "source": "Overture Maps / GlobalBuildingAtlas LoD1 (TUM)",
+      "license": "ODbL / CDLA-Permissive-2.0 / CC BY 4.0",
+      "in_game_attribution": "Buildings: Overture Maps • GlobalBuildingAtlas"
+    },
+    {
+      "layer": "Road surface audit supplement",
+      "source": "HDX Yemen Road Surface Data",
+      "license": "ODC-ODbL",
+      "in_game_attribution": "Surface Data: HDX Yemen (ODC-ODbL)"
+    },
+    {
+      "layer": "Far terrain color splatmap",
+      "source": "EOX Sentinel-2 Cloudless Mosaic",
+      "license": "CC BY 4.0",
+      "in_game_attribution": "Sentinel-2 cloudless by EOX (CC BY 4.0)"
+    },
+    {
+      "layer": "Confirmed local landmarks & road layout (Layer A)",
+      "source": "Faisal (Road Owner Field Ground Truth)",
+      "license": "Project Owner Asset",
+      "in_game_attribution": "Field Ground Truth: Faisal"
+    }
+  ]
+}

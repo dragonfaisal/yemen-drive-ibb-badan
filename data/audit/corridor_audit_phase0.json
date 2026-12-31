@@ -1,0 +1,392 @@
+{
+  "phase": "Phase 0 — Full Corridor Audit & Engine Decision Gate",
+  "seed": 20261231,
+  "origin_wgs84": {
+    "name": "مثلث المواصلات — إب",
+    "lat": 13.950788,
+    "lon": 44.176117,
+    "copernicus_elev_m": 1909.5
+  },
+  "floating_origin_contract": {
+    "world_coords_precision": "float64",
+    "rebase_interval_m": 2000.0,
+    "max_float32_error_mm_within_2km": 0.244,
+    "estimated_rebases_full_route": 30
+  },
+  "route_summary": {
+    "connected_osrm_km": 61.65,
+    "straight_polyline_km": 22.71,
+    "sinuosity_ratio": 2.71,
+    "total_500m_chunks_full_route": 124,
+    "min_elev_m": 1888.5,
+    "max_elev_m": 2863.8,
+    "total_climb_m": 2729.7,
+    "total_descent_m": 2480.7,
+    "raw_dem_grade_pct": {
+      "median": 7.7,
+      "p95": 28.38,
+      "max": 119.92
+    },
+    "smoothed_road_grade_pct": {
+      "median": 8.24,
+      "p95": 14.87,
+      "max": 21.88
+    }
+  },
+  "osm_corridor_totals": {
+    "total_highway_ways": 928,
+    "surface_paved": 17,
+    "surface_unpaved": 16,
+    "surface_missing": 895,
+    "surface_missing_pct": 96.4,
+    "total_osm_buildings": 15197,
+    "total_osm_named_pois": 830
+  },
+  "stops": [
+    {
+      "seq": 1,
+      "id": "al_muwassalat",
+      "name_ar": "مثلث المواصلات — إب",
+      "accuracy_layer": "A",
+      "lat": 13.950788,
+      "lon": 44.176117,
+      "local_m_float64": [
+        0.0,
+        0.472,
+        -0.0
+      ],
+      "copernicus_elev_m": 1909.9,
+      "leg_osrm_km": 0.0,
+      "cum_osrm_km": 0.0,
+      "leg_straight_km": 0.0,
+      "osm_roads_600m": 81,
+      "osm_surface_paved": 1,
+      "osm_surface_unpaved": 0,
+      "osm_surface_missing": 80,
+      "osm_surface_missing_pct": 98.8,
+      "osm_roads_with_width": 0,
+      "osm_roads_with_lanes": 1,
+      "osm_buildings_600m": 1310,
+      "osm_buildings_with_levels": 0,
+      "overture_cached_buildings_600m": 1188,
+      "osm_named_pois_600m": 24,
+      "sample_pois": [
+        "بريد المثلث",
+        "ستي ماكس",
+        "التوفير مول",
+        "مارح",
+        "مستشفى المنار",
+        "مثلث الاتصالات"
+      ]
+    },
+    {
+      "seq": 2,
+      "id": "al_majd",
+      "name_ar": "مفترق المجد الرباعي",
+      "accuracy_layer": "A",
+      "lat": 13.95248,
+      "lon": 44.18424,
+      "local_m_float64": [
+        877.58,
+        -14.343,
+        -187.203
+      ],
+      "copernicus_elev_m": 1895.1,
+      "leg_osrm_km": 0.95,
+      "cum_osrm_km": 0.95,
+      "leg_straight_km": 0.9,
+      "osm_roads_600m": 81,
+      "osm_surface_paved": 0,
+      "osm_surface_unpaved": 0,
+      "osm_surface_missing": 81,
+      "osm_surface_missing_pct": 100.0,
+      "osm_roads_with_width": 0,
+      "osm_roads_with_lanes": 0,
+      "osm_buildings_600m": 901,
+      "osm_buildings_with_levels": 0,
+      "overture_cached_buildings_600m": 1058,
+      "osm_named_pois_600m": 14,
+      "sample_pois": [
+        "المنزة",
+        "العزي الساده",
+        "مستشفى المجد",
+        "فندق مزايا",
+        "جامع معاذ بن جبل",
+        "سكن ميتم"
+      ]
+    },
+    {
+      "seq": 3,
+      "id": "talat_badan",
+      "name_ar": "طلعة بعدان (فندق تاج إب)",
+      "accuracy_layer": "A",
+      "lat": 13.9636,
+      "lon": 44.1895,
+      "local_m_float64": [
+        1445.851,
+        148.568,
+        -1417.52
+      ],
+      "copernicus_elev_m": 2058.0,
+      "leg_osrm_km": 1.55,
+      "cum_osrm_km": 2.51,
+      "leg_straight_km": 1.36,
+      "osm_roads_600m": 48,
+      "osm_surface_paved": 0,
+      "osm_surface_unpaved": 0,
+      "osm_surface_missing": 48,
+      "osm_surface_missing_pct": 100.0,
+      "osm_roads_with_width": 0,
+      "osm_roads_with_lanes": 0,
+      "osm_buildings_600m": 952,
+      "osm_buildings_with_levels": 0,
+      "overture_cached_buildings_600m": 1095,
+      "osm_named_pois_600m": 9,
+      "sample_pois": [
+        "فندق ومنتزه تاج اب",
+        "فندق ومنتزه الامبراطور",
+        "مسجد التوحيد",
+        "جامع حُمران",
+        "صالة الغزالي",
+        "الشعاب الوسطى"
+      ]
+    },
+    {
+      "seq": 4,
+      "id": "al_maydan",
+      "name_ar": "سوق الميدان (شرق رأس النقيل)",
+      "accuracy_layer": "A",
+      "lat": 13.9809,
+      "lon": 44.2055,
+      "local_m_float64": [
+        3174.434,
+        563.012,
+        -3331.592
+      ],
+      "copernicus_elev_m": 2472.5,
+      "leg_osrm_km": 8.38,
+      "cum_osrm_km": 10.88,
+      "leg_straight_km": 2.58,
+      "osm_roads_600m": 0,
+      "osm_surface_paved": 0,
+      "osm_surface_unpaved": 0,
+      "osm_surface_missing": 0,
+      "osm_surface_missing_pct": 0.0,
+      "osm_roads_with_width": 0,
+      "osm_roads_with_lanes": 0,
+      "osm_buildings_600m": 0,
+      "osm_buildings_with_levels": 0,
+      "overture_cached_buildings_600m": 0,
+      "osm_named_pois_600m": 8,
+      "sample_pois": [
+        "عزلة الموية",
+        "معين زهر",
+        "الحود",
+        "ذي سريرة",
+        "الصلبة",
+        "الديمة"
+      ]
+    },
+    {
+      "seq": 5,
+      "id": "tabi",
+      "name_ar": "طبيع (مركز مديرية بعدان)",
+      "accuracy_layer": "A",
+      "lat": 13.98056,
+      "lon": 44.25472,
+      "local_m_float64": [
+        8491.986,
+        739.33,
+        -3293.974
+      ],
+      "copernicus_elev_m": 2648.8,
+      "leg_osrm_km": 13.28,
+      "cum_osrm_km": 24.16,
+      "leg_straight_km": 5.31,
+      "osm_roads_600m": 0,
+      "osm_surface_paved": 0,
+      "osm_surface_unpaved": 0,
+      "osm_surface_missing": 0,
+      "osm_surface_missing_pct": 0.0,
+      "osm_roads_with_width": 0,
+      "osm_roads_with_lanes": 0,
+      "osm_buildings_600m": 0,
+      "osm_buildings_with_levels": 0,
+      "overture_cached_buildings_600m": 0,
+      "osm_named_pois_600m": 5,
+      "sample_pois": [
+        "طبيع",
+        "الخور",
+        "المنزل العليا",
+        "القشبة",
+        "عرض الجبل"
+      ]
+    },
+    {
+      "seq": 6,
+      "id": "najd_al_aqma",
+      "name_ar": "سوق نجد العقماء",
+      "accuracy_layer": "A",
+      "lat": 14.01928,
+      "lon": 44.27106,
+      "local_m_float64": [
+        10257.301,
+        589.633,
+        -7577.955
+      ],
+      "copernicus_elev_m": 2499.1,
+      "leg_osrm_km": 20.64,
+      "cum_osrm_km": 44.81,
+      "leg_straight_km": 4.65,
+      "osm_roads_600m": 0,
+      "osm_surface_paved": 0,
+      "osm_surface_unpaved": 0,
+      "osm_surface_missing": 0,
+      "osm_surface_missing_pct": 0.0,
+      "osm_roads_with_width": 0,
+      "osm_roads_with_lanes": 0,
+      "osm_buildings_600m": 0,
+      "osm_buildings_with_levels": 0,
+      "overture_cached_buildings_600m": 0,
+      "osm_named_pois_600m": 6,
+      "sample_pois": [
+        "الجبائب",
+        "زينب",
+        "الحجار السود",
+        "المريس",
+        "هباعة",
+        "سوق الخميس"
+      ]
+    },
+    {
+      "seq": 7,
+      "id": "al_dawj_approx",
+      "name_ar": "الضوج — عزلة حيسان (غير مؤكد GPS)",
+      "accuracy_layer": "UNCONFIRMED",
+      "lat": 14.01036,
+      "lon": 44.29626,
+      "local_m_float64": [
+        12979.819,
+        407.421,
+        -6591.046
+      ],
+      "copernicus_elev_m": 2316.9,
+      "leg_osrm_km": 4.27,
+      "cum_osrm_km": 49.08,
+      "leg_straight_km": 2.89,
+      "osm_roads_600m": 2,
+      "osm_surface_paved": 0,
+      "osm_surface_unpaved": 0,
+      "osm_surface_missing": 2,
+      "osm_surface_missing_pct": 100.0,
+      "osm_roads_with_width": 0,
+      "osm_roads_with_lanes": 0,
+      "osm_buildings_600m": 0,
+      "osm_buildings_with_levels": 0,
+      "overture_cached_buildings_600m": 0,
+      "osm_named_pois_600m": 7,
+      "sample_pois": [
+        "النجد",
+        "الصدحات",
+        "الحرامص",
+        "مسحل",
+        "النجد",
+        "المحفد"
+      ]
+    },
+    {
+      "seq": 8,
+      "id": "shawt_al_faras",
+      "name_ar": "شوط الفرس (الملعب والسوق)",
+      "accuracy_layer": "A",
+      "lat": 13.99401,
+      "lon": 44.32205,
+      "local_m_float64": [
+        15766.078,
+        382.402,
+        -4782.082
+      ],
+      "copernicus_elev_m": 2291.9,
+      "leg_osrm_km": 9.98,
+      "cum_osrm_km": 59.07,
+      "leg_straight_km": 3.32,
+      "osm_roads_600m": 3,
+      "osm_surface_paved": 0,
+      "osm_surface_unpaved": 0,
+      "osm_surface_missing": 3,
+      "osm_surface_missing_pct": 100.0,
+      "osm_roads_with_width": 0,
+      "osm_roads_with_lanes": 0,
+      "osm_buildings_600m": 0,
+      "osm_buildings_with_levels": 0,
+      "overture_cached_buildings_600m": 0,
+      "osm_named_pois_600m": 11,
+      "sample_pois": [
+        "المركز الصحي بشوط الفرس",
+        "مديرية بعدان",
+        "المشراح",
+        "شوط الفرس",
+        "الجبجب",
+        "سبل"
+      ]
+    },
+    {
+      "seq": 9,
+      "id": "dalal",
+      "name_ar": "دلال (مجمع دلال وجبل قناصع)",
+      "accuracy_layer": "A",
+      "lat": 13.98797,
+      "lon": 44.33642,
+      "local_m_float64": [
+        17318.561,
+        286.747,
+        -4113.816
+      ],
+      "copernicus_elev_m": 2196.2,
+      "leg_osrm_km": 2.59,
+      "cum_osrm_km": 61.65,
+      "leg_straight_km": 1.69,
+      "osm_roads_600m": 7,
+      "osm_surface_paved": 0,
+      "osm_surface_unpaved": 0,
+      "osm_surface_missing": 7,
+      "osm_surface_missing_pct": 100.0,
+      "osm_roads_with_width": 0,
+      "osm_roads_with_lanes": 0,
+      "osm_buildings_600m": 0,
+      "osm_buildings_with_levels": 0,
+      "overture_cached_buildings_600m": 0,
+      "osm_named_pois_600m": 6,
+      "sample_pois": [
+        "قرية عرف",
+        "تموينات عبدالاله الحجري",
+        "عزلة دلال",
+        "دقار",
+        "صبير",
+        "العقير"
+      ]
+    }
+  ],
+  "unconfirmed_gaps": [
+    {
+      "item": "إحداثي ومفرق شلالات الضوج (عزلة حيسان)",
+      "status": "غير مؤكد",
+      "closure_plan": "إبقاء النقطة موسومة غير مؤكد حتى مرجع ميداني/GPX من فيصل؛ لا يُخترع إحداثي أو جسر."
+    },
+    {
+      "item": "نقص وسم سطح الطريق في OSM (96.4% بلا وسم surface)",
+      "status": "غير مؤكد ميدانياً لكل متر",
+      "closure_plan": "دمج طبقة HDX Yemen Road Surface Data + فيديو داش كام من فيصل لتوثيق الحفر والمقاطع غير المسفلتة."
+    },
+    {
+      "item": "شحّ بصمات مباني OSM في المقاطع الريفية (طبيع / نجد العقماء / شوط الفرس / دلال)",
+      "status": "موثق رقمياً في جدول المحطات",
+      "closure_plan": "سحب بصمات Overture Maps / Microsoft Building Footprints للممر الشرقي عند فتح المراحل 3–6، ووسم أي حشو بـ Layer D صراحةً."
+    },
+    {
+      "item": "معدل الإطارات الفعلي والحرارة بعد 30 دقيقة على هواتف اللاعبين",
+      "status": "غير مقاس قبل تجربة الجهاز الفعلي",
+      "closure_plan": "تشغيل شريحة 500م (Godot APK وWeb) على Samsung Galaxy S22 Ultra وتسجيل قراءة شاشة الأداء قبل أي توسع."
+    }
+  ]
+}

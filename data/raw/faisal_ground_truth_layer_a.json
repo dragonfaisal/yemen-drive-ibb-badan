@@ -1,0 +1,31 @@
+{
+  "version": "phase0-2026-12-31",
+  "owner": "Faisal (Road Owner & Ground Truth Authority)",
+  "accuracy_layer": "A",
+  "confirmed_route_order": [
+    {"seq": 1, "id": "al_muwassalat", "name_ar": "مثلث المواصلات — إب", "lat": 13.950788, "lon": 44.176117, "layer": "A", "notes": "No triangular island — direct street intersection. Confirmed nearby landmarks: سيتي ماكس، كمران، محطة عبدالكريم مارح."},
+    {"seq": 2, "id": "al_majd", "name_ar": "مفترق المجد الرباعي", "lat": 13.952480, "lon": 44.184240, "layer": "A", "notes": "4-way open street intersection (NOT a roundabout, NO center island, NO traffic lights). Hospital Al-Majd on right (شارع ميتم), Maytam branch on left, straight ahead climbs Tal'at Ba'dan."},
+    {"seq": 3, "id": "talat_badan_start", "name_ar": "بداية طلعة بعدان ← فندق تاج إب", "lat": 13.963600, "lon": 44.189500, "layer": "A", "notes": "NO central median island in Tal'at Ba'dan. Fruit & vegetable stalls (بسطات فواكه وخضار) at start of climb; restaurant on the right side of the climb. Road climbs left then right past Taj Ibb Hotel."},
+    {"seq": 4, "id": "al_maydan", "name_ar": "سوق الميدان (شرق رأس النقيل)", "lat": 13.980900, "lon": 44.205500, "layer": "A", "notes": "Confirmed by research appendix & execution mandate: Souq Al-Maydan east of Ras Al-Naqil linked to Qimmat Al-Maydan Park & misty road (NOT Mahallat Al-Maydan / Bani Mufaddal / Old Ibb Souq)."},
+    {"seq": 5, "id": "tabi", "name_ar": "طبيع (مركز مديرية بعدان)", "lat": 13.980560, "lon": 44.254720, "layer": "A", "notes": "District center (~2,637m). Markets, mosque, health center, vocational institute. No qat farms in Ba'dan villages (garlic/onion/carrot/potato/grains terraces; keep Souq Tabi' Al-Jadid as commercial landmark only)."},
+    {"seq": 6, "id": "najd_al_aqma", "name_ar": "سوق نجد العقماء", "lat": 14.019280, "lon": 44.271060, "layer": "A", "notes": "Central market (dozens of shops + mosque) near Al-Jabaib / Samarah & Al-Dalil junction."},
+    {"seq": 7, "id": "al_dawj", "name_ar": "الضوج (شلالات حيسان)", "lat": null, "lon": null, "layer": "UNCONFIRMED", "notes": "UNCONFIRMED exact GPS. Waterfalls/springs in Uzlat Hayssan (~14.01036, 44.29626) near Al-Adaf & Al-Hajar. Marked UNCONFIRMED until Faisal provides field waypoint."},
+    {"seq": 8, "id": "shawt_al_faras", "name_ar": "شوط الفرس", "lat": 13.994010, "lon": 44.322050, "layer": "A", "notes": "Market, mosques, Shawt Al-Faras stadium (Plus Code 7H56X8VC+JR3), health center, Wadi Al-Shanasi overlook."},
+    {"seq": 9, "id": "dalal", "name_ar": "دلال (مجمع دلال وجبل قناصع)", "lat": 13.987970, "lon": 44.336420, "layer": "A", "notes": "End of corridor (~2,177m) with Jabal Qanasi' Dalal horizon."}
+  ],
+  "confirmed_urban_rules": {
+    "al_muwassalat_island": false,
+    "al_majd_island": false,
+    "al_majd_roundabout": false,
+    "al_majd_traffic_lights": false,
+    "talat_badan_central_median_island": false,
+    "talat_badan_start_fruit_veg_stalls": true,
+    "talat_badan_right_side_restaurant": true
+  },
+  "unconfirmed_items": [
+    "Exact GPS waypoint for Al-Dawj waterfalls/branch in Uzlat Hayssan",
+    "Market days, bus stops, and local fare economics (optional for later phases)",
+    "Secondary low-tier Android test phone model (primary test device: Samsung Galaxy S22 Ultra)",
+    "Exact road surface condition per meter (2026 potholes/unpaved patches pending GPX + dashcam)"
+  ]
+}
