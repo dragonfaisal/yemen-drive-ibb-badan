@@ -70,8 +70,8 @@ func setup(world: YemenWorld) -> void:
 			_cross_cum[k] = acc
 		_cross_total = maxf(1.0, acc)
 
-	# 1. Spawn 18 dynamic main-road vehicles clustered around player's active corridor bubble!
-	var main_count := 18
+	# 1. Spawn 14 dynamic main-road vehicles clustered around player's active corridor bubble (keeps draw calls & tris lean!)
+	var main_count := 14
 	for i in range(main_count):
 		var tc := TrafficCar.new()
 		var is_zeffa_car := (i == 2 or i == 3)
@@ -79,28 +79,28 @@ func setup(world: YemenWorld) -> void:
 		var cdef: Dictionary = _car_defs[def_idx]
 		tc.is_zeffa = is_zeffa_car
 		tc.direction = 1.0 if is_zeffa_car else (1.0 if (i % 2 == 0) else -1.0)
-		tc.base_speed_mps = 10.4 if is_zeffa_car else _rng.randf_range(8.4, 15.6)
+		tc.base_speed_mps = 10.6 if is_zeffa_car else _rng.randf_range(8.6, 15.6)
 		tc.cur_speed_mps = tc.base_speed_mps
-		tc.lane_jitter = _rng.randf_range(-0.35, 0.35)
+		tc.lane_jitter = _rng.randf_range(-0.30, 0.30)
 		tc.half_w = float(cdef["hw"])
 		tc.half_l = float(cdef["hl"])
-		# Stagger nicely ahead & behind initial spawn (CP1 = ~72m) with randomized spacing
+		# Stagger cleanly ahead (starting past ri=48 so initial launch lane is open & Zeffa convoy shines ahead!)
 		if is_zeffa_car:
-			tc.dist_m = 138.0 if i == 2 else 124.0 # Iconic Wedding Convoy right ahead on your first drive!
+			tc.dist_m = 218.0 if i == 2 else 202.0
 		else:
-			tc.dist_m = clampf(95.0 + float(i) * 34.0 + _rng.randf_range(-10.0, 12.0), 40.0, world.total_distance_m - 60.0)
+			tc.dist_m = clampf(190.0 + float(i) * 32.0 + _rng.randf_range(-8.0, 10.0), 40.0, world.total_distance_m - 60.0)
 		tc.node = _build_traffic_glb(cdef, tc, is_zeffa_car and i == 3)
 		add_child(tc.node)
 		_cars.append(tc)
 
-	# 2. Spawn 4 dedicated Al-Majd 4-Way Cross-Traffic vehicles (hospitalRight <-> maytamNorth!)
+	# 2. Spawn 3 dedicated Al-Majd 4-Way Cross-Traffic vehicles (hospitalRight <-> maytamNorth!)
 	if _cross_total > 40.0:
-		for ci in range(4):
+		for ci in range(3):
 			var ctc := TrafficCar.new()
 			var cdef: Dictionary = _car_defs[_rng.randi_range(0, _car_defs.size() - 1)]
 			ctc.is_cross = true
 			ctc.direction = 1.0 if ci % 2 == 0 else -1.0
-			ctc.base_speed_mps = _rng.randf_range(7.2, 11.4)
+			ctc.base_speed_mps = _rng.randf_range(7.4, 11.4)
 			ctc.cur_speed_mps = ctc.base_speed_mps
 			ctc.half_w = float(cdef["hw"])
 			ctc.half_l = float(cdef["hl"])
@@ -109,22 +109,22 @@ func setup(world: YemenWorld) -> void:
 			add_child(ctc.node)
 			_cars.append(ctc)
 
-	# 3. Spawn 24 randomized parked Yemeni vehicles along urban shop bays & fuel stations!
+	# 3. Spawn 14 randomized parked Yemeni vehicles cleanly on outer shoulder bays (never blocking driving lanes!)
 	_spawn_parked_yemeni_cars()
 
 func _spawn_parked_yemeni_cars() -> void:
 	_parked.clear()
 	var max_i := mini(_world.road_points.size() - 12, _world.dual_end_index - 8)
 	var placed := 0
-	for i in range(26, max_i, 22):
-		if placed >= 24: break
-		if absi(i - _world.junction_index) <= 14: continue
-		if _rng.randf() < 0.25: continue
+	for i in range(58, max_i, 34):
+		if placed >= 14: break
+		if absi(i - _world.junction_index) <= 16: continue
+		if _rng.randf() < 0.20: continue
 		var rp := _world.road_points[i]; var fwd := _world.road_tangents[i]
 		var right := fwd.cross(Vector3.UP).normalized()
 		var side := 1.0 if _rng.randf() > 0.5 else -1.0
-		# Park neatly along the outer asphalt edge clear of moving lanes & buildings!
-		var p_pos := rp + right * (side * (_world.get_road_half_width(i) - 1.05)) + Vector3(0.0, 0.28, 0.0)
+		# Park cleanly on outer curb/shoulder edge clear of moving lanes & buildings!
+		var p_pos := rp + right * (side * (_world.get_road_half_width(i) + 0.35)) + Vector3(0.0, 0.34, 0.0)
 		var b_chk := _world.resolve_building_collision(p_pos, 2.2)
 		if bool(b_chk["hit"]): continue
 		var cdef: Dictionary = _car_defs[_rng.randi_range(0, _car_defs.size() - 1)]
@@ -358,12 +358,12 @@ func _sample_cross_at_distance(dist: float) -> Array:
 	var fwd := (pts[hi] - pts[lo]).normalized()
 	return [pos, fwd]
 
-func _disable_shadows(node: Node) -> void:
+func _disable_shadows(node: Node, vis_dist: float = 205.0) -> void:
 	if node is GeometryInstance3D:
 		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		(node as GeometryInstance3D).visibility_range_end = 420.0
+		(node as GeometryInstance3D).visibility_range_end = vis_dist
 	for ch in node.get_children():
-		_disable_shadows(ch)
+		_disable_shadows(ch, vis_dist)
 
 func _build_traffic_glb(def: Dictionary, tc: TrafficCar, add_zeffa_riders: bool = false, is_parked: bool = false) -> Node3D:
 	var root := Node3D.new()
@@ -374,7 +374,7 @@ func _build_traffic_glb(def: Dictionary, tc: TrafficCar, add_zeffa_riders: bool 
 		var min_y: float = float(def["min_y"])
 		inst.scale = sc
 		inst.position = Vector3(0.0, -min_y * sc.y, 0.0)
-		_disable_shadows(inst)
+		_disable_shadows(inst, 155.0 if is_parked else 205.0)
 		root.add_child(inst)
 
 	# Authentic Yemeni Yellow Taxi Roof Lamp on random Corollas!

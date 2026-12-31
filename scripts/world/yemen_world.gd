@@ -487,14 +487,14 @@ func _build_dual_and_mountain_highway() -> void:
 				wall_st.set_uv(Vector2(1, v0)); wall_st.add_vertex(wo0); wall_st.set_uv(Vector2(0, v1)); wall_st.add_vertex(wto1); wall_st.set_uv(Vector2(1, v1)); wall_st.add_vertex(wo1)
 				has_wall = true
 
-		# Solid Yemeni Basalt Stone Retaining Wall / Shoulder Embankment anchored deep into bedrock (ZERO floating roads!)
+		# Solid Yemeni Basalt Stone Retaining Wall / Shoulder Embankment anchored cleanly into bedrock (steep vertical walls on switchbacks!)
 		if absi(i - junction_index) > 3 and absi(i - waterfall_index) > 4:
 			var is_mtn_seg := (i > dual_end_index - 10)
-			var ap_out0 := hw0 + (6.8 if is_mtn_seg else 4.2)
-			var ap_out1 := hw1 + (6.8 if is_mtn_seg else 4.2)
+			var ap_out0 := hw0 + (1.65 if is_mtn_seg else 4.0)
+			var ap_out1 := hw1 + (1.65 if is_mtn_seg else 4.0)
 			var al_p0 := p0 - r0 * ap_out0; var ar_p0 := p0 + r0 * ap_out0
 			var al_p1 := p1 - r1 * ap_out1; var ar_p1 := p1 + r1 * ap_out1
-			var max_drop := 24.0 if is_mtn_seg else 6.0
+			var max_drop := 15.0 if is_mtn_seg else 5.5
 			var ly0 := minf(p0.y - 0.12, maxf(p0.y - max_drop, sample_terrain_height(al_p0.x, al_p0.z) - 3.2))
 			var ry0 := minf(p0.y - 0.12, maxf(p0.y - max_drop, sample_terrain_height(ar_p0.x, ar_p0.z) - 3.2))
 			var ly1 := minf(p1.y - 0.12, maxf(p1.y - max_drop, sample_terrain_height(al_p1.x, al_p1.z) - 3.2))
