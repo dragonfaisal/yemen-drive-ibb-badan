@@ -28,6 +28,7 @@ func _ready() -> void:
 	cruiser.name = "YemenCruiser"
 	add_child(cruiser)
 	cruiser.select_vehicle(0) # Toyota Shas 79
+	_disable_shadows_recursive(cruiser._interior_root)
 	cruiser.place_on_road(world, 3)
 
 	hud = HudController.new()
@@ -73,6 +74,7 @@ func _ready() -> void:
 	hud.orbit_dragged.connect(func(dx: float, dy: float): cruiser.add_orbit_drag(dx, dy))
 	hud.vehicle_selected.connect(func(idx: int):
 		var sp := cruiser.select_vehicle(idx)
+		_disable_shadows_recursive(cruiser._interior_root)
 		cruiser.repair_vehicle()
 		hud.set_car_title(str(sp["name"]))
 		if audio:
@@ -103,6 +105,14 @@ func _ready() -> void:
 
 	if _capture_mode:
 		_run_phase0_benchmark()
+
+func _disable_shadows_recursive(n: Node) -> void:
+	if n == null:
+		return
+	if n is GeometryInstance3D:
+		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for ch in n.get_children():
+		_disable_shadows_recursive(ch)
 
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)

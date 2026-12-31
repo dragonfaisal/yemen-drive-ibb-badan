@@ -93,8 +93,9 @@ func build_world() -> void:
 		lbl.font_size = 34
 		lbl.pixel_size = 0.0085
 		lbl.modulate = Color(1.0, 0.96, 0.78) if str(p.get("layer", "B")) == "A" else Color(0.92, 0.97, 1.0)
-		lbl.outline_size = 6
-		lbl.outline_modulate = Color(0.04, 0.08, 0.14)
+		lbl.outline_size = 0
+		lbl.double_sided = false
+		lbl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		lbl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 		lbl.position = pos + Vector3(0.0, 7.5, 0.0)
 		add_child(lbl)
