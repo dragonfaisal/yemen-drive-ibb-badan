@@ -30,7 +30,7 @@ func setup(world: YemenWorld) -> void:
 		{"path": "res://assets/models/hd/vehicles/rube_70_hd.glb", "scale": Vector3(1.70, 1.70, 2.14), "min_y": -0.590, "hw": 0.98, "hl": 2.12},
 	]
 
-	var car_count := 6
+	var car_count := 8
 	for i in range(car_count):
 		var tc := TrafficCar.new()
 		var cdef: Dictionary = car_defs[i % car_defs.size()]

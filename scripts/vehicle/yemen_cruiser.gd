@@ -41,6 +41,13 @@ var _wheel_comp: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _wheel_grounded: Array[bool] = [false, false, false, false]
 var _brake_light_mat: StandardMaterial3D
 var _headlight_mesh_mat: StandardMaterial3D
+var _head_halo_mat: StandardMaterial3D
+var _brake_halo_mat: StandardMaterial3D
+var _tire_dust_mat: StandardMaterial3D
+var _skid_mm: MultiMesh
+var _skid_mmi: MultiMeshInstance3D
+var _skid_idx: int = 0
+var _skid_timer: float = 0.0
 var _headlights: Array[SpotLight3D] = []
 
 var headlights_on: bool = false
@@ -146,15 +153,36 @@ func _build_contact_shadow_and_fx() -> void:
 	_tire_dust_fx.direction = Vector3(0.0, 0.65, -1.0); _tire_dust_fx.spread = 32.0
 	_tire_dust_fx.initial_velocity_min = 1.2; _tire_dust_fx.initial_velocity_max = 2.6
 	_tire_dust_fx.gravity = Vector3(0.0, 0.8, 0.0)
-	var dm := SphereMesh.new(); dm.radius = 0.26; dm.height = 0.52; dm.radial_segments = 6; dm.rings = 4
-	var dmat := StandardMaterial3D.new()
-	dmat.albedo_color = Color(0.84, 0.82, 0.76, 0.42)
-	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	dm.material = dmat
+	var dm := SphereMesh.new(); dm.radius = 0.28; dm.height = 0.56; dm.radial_segments = 6; dm.rings = 4
+	_tire_dust_mat = StandardMaterial3D.new()
+	_tire_dust_mat.albedo_color = Color(0.84, 0.80, 0.72, 0.46)
+	_tire_dust_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_tire_dust_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dm.material = _tire_dust_mat
 	_tire_dust_fx.mesh = dm
 	_tire_dust_fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_tire_dust_fx)
+
+	# 1-Draw-Call Pooled Tire Skidmarks (80 rubber decals laid under rear wheels during ABS/drift!)
+	var sk_q := PlaneMesh.new(); sk_q.size = Vector2(0.32, 0.92)
+	var sk_mat := StandardMaterial3D.new()
+	sk_mat.albedo_color = Color(0.06, 0.06, 0.07, 0.56)
+	sk_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sk_mat.roughness = 0.95
+	sk_q.material = sk_mat
+	_skid_mm = MultiMesh.new()
+	_skid_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_skid_mm.mesh = sk_q
+	_skid_mm.instance_count = 80
+	var hidden_xf := Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO), Vector3(0.0, -500.0, 0.0))
+	for si in range(80):
+		_skid_mm.set_instance_transform(si, hidden_xf)
+	_skid_mmi = MultiMeshInstance3D.new()
+	_skid_mmi.name = "TireSkidmarksPool"
+	_skid_mmi.multimesh = _skid_mm
+	_skid_mmi.top_level = true
+	_skid_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_skid_mmi)
 
 	# Lightweight engine hood smoke when vehicle_health < 58% (sleeps at 100% health!)
 	_damage_smoke_fx = CPUParticles3D.new()
@@ -248,6 +276,8 @@ func select_vehicle(idx: int) -> Dictionary:
 	var built := YemenGarage.build_exterior(_exterior_root, current_spec)
 	_headlight_mesh_mat = built["head_mat"]
 	_brake_light_mat = built["brake_mat"]
+	_head_halo_mat = built.get("head_halo_mat", null)
+	_brake_halo_mat = built.get("brake_halo_mat", null)
 	var fz: float = float(built["front_z"])
 	if _hull_shape and _hull_shape.shape is BoxShape3D:
 		(_hull_shape.shape as BoxShape3D).size = Vector3(tx * 1.94, 0.92, fz * 1.88)
@@ -255,7 +285,9 @@ func select_vehicle(idx: int) -> Dictionary:
 		_headlights[i].position.z = fz + 0.08
 		_headlights[i].visible = headlights_on
 	if _headlight_mesh_mat:
-		_headlight_mesh_mat.emission_energy_multiplier = 4.6 if headlights_on else 1.6
+		_headlight_mesh_mat.emission_energy_multiplier = 4.6 if headlights_on else 1.8
+	if _head_halo_mat:
+		_head_halo_mat.albedo_color.a = 0.72 if headlights_on else 0.16
 
 	_steering_wheel_pivot = YemenGarage.build_interior(_interior_root, current_spec)
 	_apply_camera_visibility()
@@ -289,7 +321,9 @@ func set_headlights(on: bool) -> bool:
 	for spot in _headlights:
 		spot.visible = headlights_on
 	if _headlight_mesh_mat:
-		_headlight_mesh_mat.emission_energy_multiplier = 4.6 if headlights_on else 1.6
+		_headlight_mesh_mat.emission_energy_multiplier = 4.6 if headlights_on else 1.8
+	if _head_halo_mat:
+		_head_halo_mat.albedo_color.a = 0.72 if headlights_on else 0.16
 	return headlights_on
 
 func toggle_headlights() -> bool:
@@ -643,17 +677,22 @@ func _physics_process(delta: float) -> void:
 		spring_forces[2] = maxf(0.0, spring_forces[2] + arb_r)
 		spring_forces[3] = maxf(0.0, spring_forces[3] - arb_r)
 
-	# 5. PACEJKA TIRE FORCES + PROGRESSIVE ABS BRAKING + DRIVETRAIN + FRICTION CIRCLE
+	# 5. PACEJKA TIRE FORCES + PROGRESSIVE ABS BRAKING + CALM ESP STEERING + HILL CLIMB TORQUE
 	var max_spd_kmh: float = 52.0 if low_range_4l else float(current_spec.get("max_speed_kmh", 136.0))
 	var max_mps := max_spd_kmh / 3.6
 	var health_power := 1.0 if vehicle_health >= 40.0 else lerpf(0.76, 1.0, vehicle_health / 40.0)
-	var base_accel: float = float(current_spec.get("accel", 11.0)) * (1.85 if low_range_4l else 1.0) * health_power
+	var uphill_assist := 1.0 + clampf(fwd.y * 1.45, 0.0, 0.24) # Weighty, effortless torque climbing Tal'at Ba'dan & Al-Naqil!
+	var base_accel: float = float(current_spec.get("accel", 11.0)) * (1.85 if low_range_4l else 1.0) * health_power * uphill_assist
 	var brake_dec: float = float(current_spec.get("brake_dec", 24.0))
 
-	var sens_mul := 0.78 if steer_sensitivity_idx == 0 else (1.24 if steer_sensitivity_idx == 2 else 1.0)
-	var spd_ratio := clampf(speed_kmh / 110.0, 0.0, 1.0)
-	var max_steer_rad := deg_to_rad(lerpf(27.0, 7.2, pow(spd_ratio, 0.72)) * sens_mul)
-	var steer_angle := -_smooth_steer * max_steer_rad # Negative Y turns toward -X (driver's right)
+	var sens_mul := 0.76 if steer_sensitivity_idx == 0 else (1.22 if steer_sensitivity_idx == 2 else 1.0)
+	var spd_ratio := clampf(speed_kmh / 105.0, 0.0, 1.0)
+	# Calmer highway precision (5.8 deg at 105 km/h) + nimble hairpin authority (25 deg at low speed)
+	var max_steer_rad := deg_to_rad(lerpf(25.0, 5.8, pow(spd_ratio, 0.64)) * sens_mul)
+	# Subtle automatic counter-steer stabilization prevents twitchy fishtailing on phone touch controls!
+	var lat_vel := linear_velocity.dot(right)
+	var counter_steer := clampf(-lat_vel * 0.018 * clampf(speed_kmh / 35.0, 0.0, 1.0), -0.14, 0.14) if not _handbrake_in else 0.0
+	var steer_angle := -_smooth_steer * max_steer_rad + counter_steer
 
 	# Progressive brake pedal curve + realistic ABS pulse modulation at speed!
 	var prog_brake := pow(clampf(_smooth_brake, 0.0, 1.0), 1.35)
@@ -690,13 +729,10 @@ func _physics_process(delta: float) -> void:
 		var fn := clampf(spring_forces[i], 0.0, mass * 11.5)
 		var hn := hit_normals[i]
 		var r_off := hit_points[i] - global_position
-		# Raise application point slightly toward roll center to prevent excessive roll-over torque on high curbs
 		var force_off := Vector3(r_off.x, r_off.y + 0.18, r_off.z)
 
-		# Apply Suspension Normal Force
 		apply_force(hn * fn, force_off)
 
-		# Wheel steered forward & right vectors projected onto ground plane
 		var w_fwd := (fwd.rotated(up, steer_angle) if i < 2 else fwd)
 		w_fwd = (w_fwd - hn * w_fwd.dot(hn)).normalized()
 		var w_right := w_fwd.cross(hn).normalized()
@@ -705,37 +741,33 @@ func _physics_process(delta: float) -> void:
 		var v_long := v_pt.dot(w_fwd)
 		var v_lat := v_pt.dot(w_right)
 
-		# Pacejka Lateral Cornering Force (smooth low-speed damping -> zero parked jitter!)
 		var f_lat := 0.0
 		var rear_hb_mul := 0.42 if (_handbrake_in and i >= 2 and speed_kmh > 14.0) else 1.0
 		if absf(v_long) < 1.6:
-			f_lat = clampf(-v_lat * (mass * 2.2), -mu_surf * fn, mu_surf * fn)
+			f_lat = clampf(-v_lat * (mass * 2.4), -mu_surf * fn, mu_surf * fn)
 		else:
-			var slip_ang := atan2(v_lat, absf(v_long) + 0.55)
+			var slip_ang := atan2(v_lat, absf(v_long) + 0.65)
 			peak_slip = maxf(peak_slip, clampf(absf(slip_ang) / 0.42, 0.0, 1.0))
-			var pacejka_y := _pacejka(slip_ang, 8.2, 1.35, -0.45)
-			f_lat = -mu_surf * fn * pacejka_y * 1.18 * rear_hb_mul
+			var pacejka_y := _pacejka(slip_ang, 7.8, 1.32, -0.45)
+			f_lat = -mu_surf * fn * pacejka_y * 1.24 * rear_hb_mul
 
-		# Per-wheel Longitudinal Force (4WD 42/58 split on SUVs, FWD on Corolla; 62/38 front brake bias!)
 		var f_long := 0.0
 		if is_parked_hold:
 			f_long = clampf(-v_long * (mass * 2.4), -mu_surf * fn * 0.8, mu_surf * fn * 0.8)
 		else:
-			var share := (0.50 if i < 2 else 0.0) if fwd_only else (0.21 if i < 2 else 0.29)
+			var share := (0.50 if i < 2 else 0.0) if fwd_only else (0.22 if i < 2 else 0.28)
 			if _smooth_brake > 0.05 and forward_speed_mps > 0.45:
-				share = 0.31 if i < 2 else 0.19 # 62/38 front brake bias -> authentic suspension nose dive!
+				share = 0.31 if i < 2 else 0.19
 			elif _handbrake_in:
 				share = 0.0 if i < 2 else 0.50
 			f_long = total_drive_force * share
-			# Natural rolling resistance & engine braking
 			var roll_c := 0.016 if on_asphalt else 0.048
 			f_long -= signf(v_long) * fn * roll_c
 			if eff_throttle < 0.02 and _smooth_brake < 0.05 and absf(v_long) > 0.2:
 				var eb := 0.95 if low_range_4l else 0.30
 				f_long -= signf(v_long) * (mass * eb * 0.25)
 
-		# Friction Circle Clamp (realistic combined grip budget!)
-		var max_grip := mu_surf * fn * 1.18
+		var max_grip := mu_surf * fn * 1.22
 		var f_mag := sqrt(f_long * f_long + f_lat * f_lat)
 		if f_mag > max_grip and f_mag > 0.001:
 			var sc := max_grip / f_mag
@@ -748,28 +780,44 @@ func _physics_process(delta: float) -> void:
 	if _handbrake_in and speed_kmh > 14.0 and grounded_wheels_count >= 2:
 		peak_slip = maxf(peak_slip, 0.88)
 	elif abs_active:
-		peak_slip = maxf(peak_slip, 0.52)
-	elif not on_asphalt and speed_kmh > 18.0 and grounded_wheels_count >= 2:
-		peak_slip = maxf(peak_slip, 0.42)
+		peak_slip = maxf(peak_slip, 0.56)
+	elif not on_asphalt and speed_kmh > 16.0 and grounded_wheels_count >= 2:
+		peak_slip = maxf(peak_slip, 0.44)
 	tire_slip_norm = lerpf(tire_slip_norm, peak_slip, 1.0 - exp(-10.0 * dt))
 
 	if _tire_dust_fx:
-		_tire_dust_fx.emitting = (tire_slip_norm > 0.30 and speed_kmh > 12.0 and grounded_wheels_count >= 2)
+		_tire_dust_fx.emitting = (tire_slip_norm > 0.28 and speed_kmh > 12.0 and grounded_wheels_count >= 2)
+		if _tire_dust_mat:
+			var target_dust := Color(0.84, 0.88, 0.94, 0.36) if _wetness > 0.5 else (Color(0.86, 0.86, 0.88, 0.38) if on_asphalt else Color(0.70, 0.62, 0.46, 0.52))
+			_tire_dust_mat.albedo_color = _tire_dust_mat.albedo_color.lerp(target_dust, 1.0 - exp(-6.0 * dt))
+
+	# Stamp pooled 1-draw-call dark rubber skidmarks under rear wheels during ABS/drift/hard braking!
+	_skid_timer += dt
+	if _skid_mm != null and tire_slip_norm > 0.42 and speed_kmh > 14.0 and _skid_timer >= 0.045:
+		_skid_timer = 0.0
+		var flat_yaw := atan2(fwd.x, fwd.z)
+		var sk_basis := Basis(Vector3.UP, flat_yaw)
+		for wi in range(2, 4):
+			if _wheel_grounded[wi]:
+				var hp := hit_points[wi] + hit_normals[wi] * 0.035
+				_skid_mm.set_instance_transform(_skid_idx, Transform3D(sk_basis, hp))
+				_skid_idx = (_skid_idx + 1) % 80
+
 	if _damage_smoke_fx:
 		_damage_smoke_fx.emitting = (vehicle_health < 58.0)
 
-	# 6. Gentle Aerodynamic Drag + ESP Yaw Stability + Anti-Flip Safety
+	# 6. Aerodynamic Drag + Strong Planted ESP Yaw Stability + Anti-Flip Safety
 	if grounded_wheels_count >= 2:
 		var aero_f := -linear_velocity * linear_velocity.length() * 0.42
 		apply_central_force(aero_f)
-		# Subtle ESP yaw damping prevents twitchy fishtailing on phone touch buttons
+		# Calm planted ESP yaw damping — eliminates wobble & makes phone steering effortless!
 		var yaw_v := angular_velocity.dot(up)
-		apply_torque(-up * yaw_v * mass * 0.65)
+		var esp_k := lerpf(1.15, 2.25, spd_ratio)
+		apply_torque(-up * yaw_v * mass * esp_k)
 		if is_parked_hold:
 			linear_velocity = linear_velocity.move_toward(Vector3.ZERO, dt * 6.0)
 			angular_velocity = angular_velocity.move_toward(Vector3.ZERO, dt * 6.0)
 
-	# Prevent unrealistic full upside-down rollovers while allowing full realistic leaning!
 	if up.y < 0.65:
 		var corr_axis := up.cross(Vector3.UP)
 		apply_torque(corr_axis * mass * 14.0)
@@ -804,8 +852,11 @@ func _physics_process(delta: float) -> void:
 	engine_rpm = lerpf(engine_rpm, t_rpm, 1.0 - exp(-9.5 * dt))
 	engine_rpm_norm = clampf((engine_rpm - 850.0) / 5350.0, 0.0, 1.0)
 
+	var braking_vis := (_smooth_brake > 0.08 or _handbrake_in)
 	if _brake_light_mat:
-		_brake_light_mat.emission_energy_multiplier = 4.4 if (_smooth_brake > 0.08 or _handbrake_in) else 0.25
+		_brake_light_mat.emission_energy_multiplier = 5.2 if braking_vis else 0.35
+	if _brake_halo_mat:
+		_brake_halo_mat.albedo_color.a = 0.78 if braking_vis else 0.10
 	if _steering_wheel_pivot:
 		_steering_wheel_pivot.rotation.z = lerpf(_steering_wheel_pivot.rotation.z, _smooth_steer * 2.2, 1.0 - exp(-12.0 * dt))
 

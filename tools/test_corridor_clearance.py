@@ -11,7 +11,7 @@ import json
 import math
 import sys
 
-DATA_PATH = sys.argv[1] if len(sys.argv) > 1 else "data/proof_almuwassalat_almajd.json"
+DATA_PATH = sys.argv[1] if len(sys.argv) > 1 else "data/seg1_almuwassalat_almaydan.json"
 SUB_CAPS = {1: 5.0, 2: 2.5, 3: 9.0, 4: 12.0, 5: 10.0}
 
 

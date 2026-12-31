@@ -87,11 +87,11 @@ static func _polish_glb_car_materials(node: Node, tint: Color) -> void:
 				var mat := mi.get_active_material(s)
 				if mat is StandardMaterial3D:
 					var dup := mat.duplicate() as StandardMaterial3D
-					dup.albedo_color = dup.albedo_color * tint * Color(0.84, 0.83, 0.80)
+					dup.albedo_color = dup.albedo_color * tint * Color(0.96, 0.96, 0.95)
 					dup.clearcoat_enabled = false
-					dup.roughness = clampf(dup.roughness * 0.95, 0.38, 0.84)
-					dup.metallic = clampf(dup.metallic, 0.05, 0.20)
-					dup.metallic_specular = 0.28
+					dup.roughness = clampf(dup.roughness * 0.72, 0.22, 0.58)
+					dup.metallic = clampf(dup.metallic + 0.12, 0.14, 0.34)
+					dup.metallic_specular = 0.62
 					dup.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 					mi.set_surface_override_material(s, dup)
 	for child in node.get_children():
@@ -102,16 +102,32 @@ static func build_exterior(root: Node3D, spec: Dictionary) -> Dictionary:
 		c.queue_free()
 
 	var head_mat := StandardMaterial3D.new()
-	head_mat.albedo_color = Color(1.0, 0.97, 0.88)
+	head_mat.albedo_color = Color(1.0, 0.98, 0.90)
 	head_mat.emission_enabled = true
-	head_mat.emission = Color(1.0, 0.94, 0.78)
-	head_mat.emission_energy_multiplier = 1.8
+	head_mat.emission = Color(1.0, 0.95, 0.80)
+	head_mat.emission_energy_multiplier = 2.0
 
 	var brake_mat := StandardMaterial3D.new()
-	brake_mat.albedo_color = Color(0.64, 0.04, 0.04)
+	brake_mat.albedo_color = Color(0.68, 0.04, 0.04)
 	brake_mat.emission_enabled = true
-	brake_mat.emission = Color(0.95, 0.08, 0.04)
-	brake_mat.emission_energy_multiplier = 0.25
+	brake_mat.emission = Color(0.98, 0.10, 0.04)
+	brake_mat.emission_energy_multiplier = 0.35
+
+	var head_halo_mat := StandardMaterial3D.new()
+	head_halo_mat.albedo_texture = YemenWorld.get_glow_texture()
+	head_halo_mat.albedo_color = Color(1.0, 0.95, 0.82, 0.18)
+	head_halo_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	head_halo_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	head_halo_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	head_halo_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+
+	var brake_halo_mat := StandardMaterial3D.new()
+	brake_halo_mat.albedo_texture = YemenWorld.get_glow_texture()
+	brake_halo_mat.albedo_color = Color(1.0, 0.12, 0.06, 0.10)
+	brake_halo_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	brake_halo_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	brake_halo_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	brake_halo_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 
 	var front_z: float = float(spec.get("front_z", 2.48))
 	var rear_z: float = float(spec.get("rear_z", -2.48))
@@ -127,7 +143,6 @@ static func build_exterior(root: Node3D, spec: Dictionary) -> Dictionary:
 			var sc: Vector3 = spec.get("glb_scale", Vector3(2.4, 2.5, 2.6))
 			var min_y: float = float(spec.get("glb_min_y", -0.36))
 			inst.scale = sc
-			# Equilibrium ground plane sits at local y ~= +0.15m on Jolt 4-wheel suspension -> tires kiss asphalt!
 			inst.position = Vector3(0.0, (-min_y * sc.y) + 0.14, 0.0)
 			_polish_glb_car_materials(inst, spec.get("tint", Color(1, 1, 1)))
 			root.add_child(inst)
@@ -139,7 +154,6 @@ static func build_exterior(root: Node3D, spec: Dictionary) -> Dictionary:
 		paint.metallic = 0.28; paint.roughness = 0.22; paint.clearcoat_enabled = true; paint.clearcoat = 0.90
 		_box(root, Vector3(1.90, 1.35, 4.70), Vector3(0.0, 1.10, 0.0), paint)
 
-	# Sleek Yemeni license plate & flush recessed brake/headlight glow strips (NEVER sticking past fender corners!)
 	var plate_mat := StandardMaterial3D.new()
 	plate_mat.albedo_color = Color(0.92, 0.92, 0.88); plate_mat.roughness = 0.45
 	_box(root, Vector3(0.32, 0.10, 0.02), Vector3(0.0, light_y - 0.22, rear_z + 0.06), plate_mat)
@@ -148,15 +162,31 @@ static func build_exterior(root: Node3D, spec: Dictionary) -> Dictionary:
 	for sx in l_xs:
 		_box(root, Vector3(0.20, 0.11, 0.02), Vector3(sx, light_y + 0.02, front_z - 0.04), head_mat)
 		_box(root, Vector3(0.08, 0.20, 0.02), Vector3(sx * 1.18, light_y + 0.08, rear_z + 0.06), brake_mat)
+		var hh := MeshInstance3D.new()
+		var hqm := QuadMesh.new(); hqm.size = Vector2(0.85, 0.85); hqm.material = head_halo_mat
+		hh.mesh = hqm; hh.position = Vector3(sx, light_y + 0.02, front_z + 0.06)
+		hh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(hh)
+		var bh := MeshInstance3D.new()
+		var bqm := QuadMesh.new(); bqm.size = Vector2(0.75, 0.75); bqm.material = brake_halo_mat
+		bh.mesh = bqm; bh.position = Vector3(sx * 1.18, light_y + 0.08, rear_z - 0.04)
+		bh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(bh)
 
-	# Authentic Yemeni Shas 79 off-road snorkel along right A-pillar (iconic in Ibb & Ba'dan!)
 	if str(spec.get("body_type", "")) == "shas":
 		var trim := StandardMaterial3D.new()
 		trim.albedo_color = Color(0.08, 0.09, 0.10); trim.roughness = 0.68
 		_cyl(root, 0.042, 0.72, Vector3(-0.92, 1.56, 0.58), Vector3(-22.0, 0.0, 0.0), trim)
 		_box(root, Vector3(0.11, 0.12, 0.15), Vector3(-0.92, 1.92, 0.48), trim)
 
-	return {"head_mat": head_mat, "brake_mat": brake_mat, "front_z": front_z, "loaded_hd": loaded_hd}
+	return {
+		"head_mat": head_mat,
+		"brake_mat": brake_mat,
+		"head_halo_mat": head_halo_mat,
+		"brake_halo_mat": brake_halo_mat,
+		"front_z": front_z,
+		"loaded_hd": loaded_hd,
+	}
 
 static func build_wheel_visual(parent: Node3D, wheel_glb_path: String, rad: float, visible_wheels: bool = true) -> void:
 	for c in parent.get_children():

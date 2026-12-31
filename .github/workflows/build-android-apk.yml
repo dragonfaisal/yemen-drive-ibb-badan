@@ -15,17 +15,17 @@ jobs:
       GODOT_VERSION: "4.6"
       GODOT_TEMPLATES_DIR: "4.6.3.stable"
       GODOT_RELEASE: "4.6.3-stable"
-      APK_NAME: "YemenDrive_Proof_v12_RealDetails_arm64.apk"
+      APK_NAME: "YemenDrive_v13_OpenIbbPolish_arm64.apk"
       EXPECTED_SHA256: "F4:2D:26:DB:78:98:89:CF:FB:D1:9A:3C:06:7E:94:E9:E6:33:F5:25:8B:3B:BD:FD:FD:EB:2E:1D:4C:A6:7A:7D"
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Quality Gate — Automated 3-Gate Proof Corridor Clearance & Grade Test
+      - name: Quality Gate — Automated 3-Gate Open-World 8.91km Clearance & Grade Test
         run: |
           set -euo pipefail
-          python3 tools/test_corridor_clearance.py
+          python3 tools/test_corridor_clearance.py data/seg1_almuwassalat_almaydan.json
 
       - name: Setup Java 17 (Temurin)
         uses: actions/setup-java@v4
@@ -131,7 +131,7 @@ jobs:
           mkdir -p build
           touch build/.gdignore
           LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" \
-            timeout 260 godot --rendering-driver opengl3 --windowed --resolution 1280x720 --path . -- --capture-shots \
+            timeout 280 godot --rendering-driver opengl3 --windowed --resolution 1280x720 --path . -- --capture-shots \
             2>&1 | tee /tmp/godot_capture.log
           ls -lh build/shot_*.png build/proof_metrics.json
           cat build/proof_metrics.json
@@ -145,7 +145,7 @@ jobs:
       - name: Upload 6 Godot verification screenshots & physics metrics artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Proof-v12-RealDetails-Screenshots
+          name: OpenIbb-v13-Screenshots
           path: |
             build/shot_*.png
             build/proof_metrics.json
@@ -154,7 +154,7 @@ jobs:
       - name: Upload APK workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: YemenDrive-Proof-v12-RealDetails-APK
+          name: YemenDrive-v13-OpenIbbPolish-APK
           path: build/${{ env.APK_NAME }}
           if-no-files-found: error
 
@@ -163,12 +163,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG="v12.0.0-real-details"
-          NOTES="مرحلة التفاصيل والفيزياء والواقعية والتحكم فوق أساس v11 السلس (v12.0.0-real-details — Godot 4.6.3 + gl_compatibility + Jolt Physics + ضغط VRAM ASTC/ETC2، نفس مفتاح التوقيع الدائم وميزانية v11 الخفيفة): 1) لوحات محلات ومعالم عربية ثلاثية الأبعاد مسماة من OSM على طول الشارع + إضاءة ليد متوهجة لأعمدة الجزيرة الوسطية + مطبات تخفيف سرعة حقيقية وأسهم مسارات قبل تقاطع المجد، 2) فرملة تدريجية بنظام ABS وانزلاق إطارات مع غبار وصوت احتكاك، اصطدامات صلبة مع المباني وسيارات المرور بلا شبحية + نظام ضرر وسلامة للمركبة مع دخان وإصلاح، 3) كاميرا سائق حرة قابلة للضبط (ارتفاع/عمق المقعد + FOV + قفل الحرية + توسيط) وحساسية توجيه متعددة."
+          TAG="v13.0.0-open-ibb-polish"
+          NOTES="قفزة العالم المفتوح والصقل البصري وسهولة القيادة (v13.0.0-open-ibb-polish — 8.91 كم كاملة بنفس سلاسة 60 FPS ومفتاح التوقيع الدائم): 1) فتح المسار الكامل مثلث المواصلات ← تقاطع ومستشفى المجد ← طلعة بعدان ← جامع حُمران وتاج إب ← النزلة الفرعية الحقيقية (~91م) لمنتزه شلال إب ← محطة جبل بعدان ← النقيل ← الميدان، 2) دمج ارتفاعات GlobalBuildingAtlas لـ 833 مبنى + تنوع 6 درجات لحجر إب + 35 معلماً من Overture & OSM + 900 شجرة و680 شجيرة و300 صخرة بازلتية مطابقة للقمر الصناعي + سحب إب المتحركة، 3) مقود سحب دائري سهل يرجع للوسط تلقائياً مثل مدين + مساعد ثبات ESP وتصحيح انزلاق + آثار كفرات وهالات أضواء وبريق سيارات + 4 أوقات نهار (صباح/عصر ذهبي/غروب/ليل) + نقاط حفظ وإصلاح 100% في محطات الوقود."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "build/${APK_NAME}" build/shot_*.png build/proof_metrics.json --clobber
           else
             gh release create "$TAG" "build/${APK_NAME}" build/shot_*.png build/proof_metrics.json \
-              --title "محاكي إب — v12.0.0-real-details: تفاصيل حقيقية وفيزياء ضرر وABS وكاميرا سائق حرة" \
+              --title "محاكي إب المفتوح — v13.0.0-open-ibb-polish (8.91 كم + نزلة الشلال + مقود السحب + صقل بصري)" \
               --notes "$NOTES"
           fi

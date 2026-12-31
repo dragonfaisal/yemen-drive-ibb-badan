@@ -147,7 +147,8 @@ func _load_pbr_facade(atlas_name: String, normal_strength: float = 0.85, base_ro
 	mat.normal_scale = normal_strength
 	mat.roughness = base_rough
 	mat.metallic = 0.0
-	mat.metallic_specular = 0.14
+	mat.metallic_specular = 0.16
+	mat.vertex_color_use_as_albedo = true
 	mat.cull_mode = BaseMaterial3D.CULL_BACK
 	_facade_mats.append(mat)
 	return mat
@@ -273,6 +274,16 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 			var style_idx: int = int(b["s"]) % 5
 			var rd: float = float(b["rd"])
 			var ch_id: int = int(b.get("ch", 0))
+			var tint_idx: int = int(b.get("tint", int(b["id"]) % 6)) % 6
+			var ibb_tints: Array[Color] = [
+				Color(1.00, 0.96, 0.88), # Warm Ibb golden sandstone
+				Color(0.95, 0.95, 0.93), # Crisp white-cream limestone
+				Color(0.92, 0.85, 0.72), # Honey ochre traditional stone
+				Color(0.82, 0.80, 0.78), # Cool basalt-grey highland stone
+				Color(0.96, 0.88, 0.78), # Warm sand plaster
+				Color(0.88, 0.84, 0.76), # Weathered Ibb stone
+			]
+			var b_tint: Color = ibb_tints[tint_idx]
 
 			var base_bucket := 2
 			if bkind == "rural":
@@ -309,6 +320,7 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 				var wt0 := Vector3(p0.x, r_top, p0.y); var wt1 := Vector3(p1.x, r_top, p1.y)
 				var v_top := 0.0 if (edge_bucket <= 1) else maxf(0.0, 1.0 - clampf(h / 10.5, 0.75, 1.65))
 				var v_bot := 1.0
+				wst.set_color(b_tint)
 				wst.set_uv(Vector2(u_span, v_bot)); wst.add_vertex(ft0); wst.set_uv(Vector2(0, v_bot)); wst.add_vertex(ft1); wst.set_uv(Vector2(u_span, v_top)); wst.add_vertex(wt0)
 				wst.set_uv(Vector2(0, v_bot)); wst.add_vertex(ft1); wst.set_uv(Vector2(0, v_top)); wst.add_vertex(wt1); wst.set_uv(Vector2(u_span, v_top)); wst.add_vertex(wt0)
 
@@ -489,17 +501,23 @@ func _build_hero_landmarks(world: YemenWorld) -> void:
 	if world.road_points.size() < 40: return
 	var n := world.road_points.size()
 	var i_start := _find_straight_index(world, 34)
-	# Directional sign strictly IN FRONT of cp3_before_almajd (idx=229) and BEFORE Al-Majd 4-Way (idx=245)!
 	var i_before_majd := clampi(world.junction_index - 8, 12, n - 12)
 	var i_after_majd := _find_straight_index(world, world.junction_index + 42)
-	var i_end := _find_straight_index(world, n - 14)
 
 	_build_overhead_gantry(world, i_start, "مثلث المواصلات • إب", "شارع مزدوج ← تقاطع المجد الرباعي ← طلعة بعدان")
 	_build_overhead_gantry(world, i_before_majd, "تقاطع المجد الرباعي • إب", "طلعة بعدان طوالي ↑  |  مستشفى المجد يمين →  |  مفرق ميتم شمال ←")
-	_build_overhead_gantry(world, i_after_majd, "بداية طلعة بعدان المزدوجة", "مقطع الإثبات القصير (1.66 كم) • طريق حقيقي")
+	_build_overhead_gantry(world, i_after_majd, "بداية طلعة بعدان المزدوجة", "جامع حُمران ← منتزه تاج إب ← شلال إب ← النقيل ← الميدان")
+
+	if n > 600:
+		_build_roadside_scenic_sign(world, clampi(588, 12, n - 12), "فندق ومنتزه تاج إب • جامع حُمران", "بداية الصعود الجبلي ← شلال إب والنقيل")
 	if world.waterfall_index > 0 and world.waterfall_index < n - 12:
-		_build_roadside_scenic_sign(world, clampi(world.waterfall_index - 6, 12, n - 12), "شلال إب • منتزه جبل بعدان", "منعطفات النقيل ← رأس النقيل ← الميدان")
-	_build_overhead_gantry(world, i_end, "نهاية مقطع الإثبات القصير (1.66 كم)", "طلعة بعدان • التوسعة بعد اعتمادك للأساسيات")
+		_build_roadside_scenic_sign(world, clampi(world.waterfall_index - 6, 12, n - 12), "مفترق شلال إب (المشنة) ← نزلة 100م ↓", "بقالة الشلال عند اللفة • منعطفات النقيل ↑")
+	if n > 1100:
+		_build_roadside_scenic_sign(world, clampi(1062, 12, n - 12), "محطة بترول جبل بعدان • نقطة حفظ", "ادخل تحت المظلة لحفظ الرحلة وإصلاح السيارة 100%")
+	if n > 1300:
+		_build_roadside_scenic_sign(world, clampi(1266, 12, n - 12), "رأس النقيل • جبل بعدان", "إطلالة إب الخضراء ← العقبة ← الميدان")
+	if n > 2000:
+		_build_roadside_scenic_sign(world, clampi(n - 20, 12, n - 12), "الميدان — مديرية بعدان (8.91 كم)", "وصلت إلى قمة المسار الجبلي المفتوح ★")
 
 func _build_handcrafted_ibb_landmarks(world: YemenWorld, parsed: Dictionary) -> void:
 	# 1. HANDCRAFTED ICONIC LANDMARK: مستشفى المجد التخصصي (Al-Majd Specialist Hospital) on the right branch!
@@ -724,19 +742,32 @@ func _build_real_named_pois(world: YemenWorld, raw_pois: Array) -> void:
 				f_inst.position = Vector3(0.0, 0.553 * 6.6, 0.0)
 				f_inst.rotation.y = atan2(fwd.x, fwd.z)
 				poi_root.add_child(f_inst)
+				var fhalo := MeshInstance3D.new()
+				var fh_m := QuadMesh.new(); fh_m.size = Vector2(5.2, 5.2)
+				var fh_mat := StandardMaterial3D.new()
+				fh_mat.albedo_texture = YemenWorld.get_glow_texture()
+				fh_mat.albedo_color = Color(1.0, 0.88, 0.52, 0.32)
+				fh_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				fh_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+				fh_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				fh_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+				fh_m.material = fh_mat
+				fhalo.mesh = fh_m; fhalo.position = Vector3(0.0, 5.8, 0.0)
+				fhalo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				poi_root.add_child(fhalo)
 				has_hd_landmark = true
 
 		# Authentic Yemeni color-coded signboard palette per real business category
 		var board_col := Color(0.04, 0.30, 0.18) # Emerald green (supermarket / convenience)
 		var text_col := Color(1.0, 0.99, 0.92)
 		var out_col := Color(0.02, 0.10, 0.06)
-		var sub_tag := "إب • شارع المواصلات - المجد"
+		var sub_tag := "إب • طريق إب – بعدان"
 		if kind == "hospital" or kind == "clinic":
 			board_col = Color(0.05, 0.24, 0.50); out_col = Color(0.02, 0.08, 0.22); sub_tag = "خدمات طبية وطوارئ"
 		elif kind == "restaurant":
 			board_col = Color(0.52, 0.10, 0.08); text_col = Color(1.0, 0.94, 0.70); out_col = Color(0.22, 0.03, 0.02); sub_tag = "مأكولات ومطابخ يمنية"
 		elif kind == "fuel":
-			board_col = Color(0.62, 0.26, 0.04); text_col = Color(1.0, 0.96, 0.74); out_col = Color(0.24, 0.08, 0.01); sub_tag = "محطة وقود وخدمات"
+			board_col = Color(0.62, 0.26, 0.04); text_col = Color(1.0, 0.96, 0.74); out_col = Color(0.24, 0.08, 0.01); sub_tag = "نقطة حفظ وإصلاح 100% ★"
 		elif kind == "hotel":
 			board_col = Color(0.14, 0.22, 0.38); text_col = Color(1.0, 0.90, 0.54); out_col = Color(0.05, 0.08, 0.16); sub_tag = "فندق وأجنحة مفروشة"
 		elif kind == "car_repair":
@@ -929,7 +960,7 @@ func update_city(dt: float, player_pos: Vector3, time_mode: int, player_vel: Vec
 	active_chunk_count = act
 
 	if _lamp_bulb_mat:
-		var glow := 4.5 if time_mode == 2 else (2.2 if time_mode == 1 else 0.45)
+		var glow := 4.8 if time_mode == 3 else (2.6 if time_mode == 2 else (1.4 if time_mode == 1 else 0.45))
 		_lamp_bulb_mat.emission_energy_multiplier = lerpf(_lamp_bulb_mat.emission_energy_multiplier, glow, 1.0 - exp(-3.0 * dt))
 
 	for ped in _pedestrians:

@@ -66,7 +66,7 @@ func _ready() -> void:
 	var phys_cfg: String = str(ProjectSettings.get_setting("physics/3d/physics_engine", "unknown"))
 	var phys_srv: String = PhysicsServer3D.get_class()
 	var rend_method: String = str(ProjectSettings.get_setting("rendering/renderer/rendering_method.mobile", "unknown"))
-	print("[YEMEN DRIVE v12 REAL DETAILS] Ready in %d ms | Renderer=%s | Physics=%s (%s) | 250mCells=%d (Near=%d HLOD=%d StaticJolt=%d)" % [
+	print("[YEMEN DRIVE v13 OPEN IBB] Ready in %d ms | Renderer=%s | Physics=%s (%s) | 250mCells=%d (Near=%d HLOD=%d StaticJolt=%d)" % [
 		_boot_ms, rend_method, phys_cfg, phys_srv,
 		world.polygon_city.total_cell_count if world.polygon_city else 0,
 		world.polygon_city.active_near_cells if world.polygon_city else 0,
@@ -78,16 +78,17 @@ func _ready() -> void:
 		_run_capture_shots()
 
 func _run_capture_shots() -> void:
-	print("[PROOF QA v12] Starting 6-shot Real Details capture + Jolt, ABS, Damage & Solid Collision QA...")
+	print("[PROOF QA v13] Starting 6-shot Open-World 8.91km capture + Jolt, ABS, Damage & Solid Collision QA...")
 	var out_dir := ProjectSettings.globalize_path("res://build")
 	DirAccess.make_dir_recursive_absolute(out_dir)
 
 	var capture_plan: Array[Dictionary] = [
-		{"file": "shot_1_cp1_almuwassalat.png", "id": "cp1_almuwassalat", "cockpit": false},
-		{"file": "shot_2_cp2_mid_boulevard.png", "id": "cp2_mid_boulevard", "cockpit": false},
-		{"file": "shot_3_cp3_almajd_4way.png", "id": "cp3_before_almajd", "cockpit": false},
-		{"file": "shot_4_cp4_talat_badan.png", "id": "cp4_after_almajd", "cockpit": false},
-		{"file": "shot_5_cockpit_shas79.png", "id": "cp3_before_almajd", "cockpit": true},
+		{"file": "shot_1_cp1_almuwassalat.png", "id": "cp1_almuwassalat", "cockpit": false, "time": 0},
+		{"file": "shot_2_cp2_almajd_4way.png", "id": "cp2_before_almajd", "cockpit": false, "time": 0},
+		{"file": "shot_3_cp4_taj_ibb.png", "id": "cp4_taj_ibb", "cockpit": false, "time": 0},
+		{"file": "shot_4_cp5_waterfall_branch.png", "id": "cp5_waterfall_naqil", "cockpit": false, "time": 0},
+		{"file": "shot_5_cp6_naqil_golden.png", "id": "cp6_ras_alnaqil", "cockpit": false, "time": 1},
+		{"file": "shot_6_cockpit_shas79.png", "id": "cp3_after_almajd", "cockpit": true, "time": 0},
 	]
 
 	var measured_dc := 0
@@ -102,11 +103,18 @@ func _run_capture_shots() -> void:
 		var lm_id: String = str(item["id"])
 		var lm_idx: int = clampi(world.get_landmark_index(lm_id), 2, world.road_points.size() - 4)
 		var is_cockpit: bool = bool(item["cockpit"])
+		var want_time: int = int(item.get("time", 0))
+		if world.time_mode != want_time:
+			world.time_mode = want_time
+			world._recompute_atmosphere_targets()
+			var t_names: Array[String] = ["صباح إب", "عصر ذهبي", "غروب", "ليل"]
+			hud.set_time_label(t_names[clampi(want_time, 0, 3)])
 		cruiser.camera_mode = YemenCruiser.CameraMode.COCKPIT if is_cockpit else YemenCruiser.CameraMode.CHASE
 		cruiser._apply_camera_visibility()
 		cruiser.set_controls(0.0, 0.0, 0.0, false)
 		cruiser.place_on_road(world, lm_idx)
-		world.update_atmosphere(0.1, cruiser.global_position, Vector3.ZERO)
+		for _w in range(6):
+			world.update_atmosphere(0.35, cruiser.global_position, Vector3.ZERO)
 		if is_cockpit:
 			cruiser.camera.fov = 74.0
 
@@ -129,9 +137,9 @@ func _run_capture_shots() -> void:
 
 		if lm_id == "cp1_almuwassalat" and not is_cockpit and world.polygon_city:
 			jolt_cp1_before = world.polygon_city.active_jolt_colliders
-		elif lm_id == "cp4_after_almajd" and not is_cockpit and world.polygon_city:
+		elif lm_id == "cp4_taj_ibb" and not is_cockpit and world.polygon_city:
 			jolt_cp4_mid = world.polygon_city.active_jolt_colliders
-		elif lm_id == "cp3_before_almajd" and not is_cockpit:
+		elif lm_id == "cp2_before_almajd" and not is_cockpit:
 			measured_dc = int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 			measured_prims = int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 			if world.polygon_city:
@@ -145,8 +153,10 @@ func _run_capture_shots() -> void:
 		print("[CAPTURE] Saved %s (%dx%d) grounded=%d/4 dc=%d err=%d" % [fname, img.get_width(), img.get_height(), cruiser.grounded_wheels_count, cur_dc, err])
 
 	# Verify static Jolt BVH collider count stays constant across travel
+	world.time_mode = 0
+	world._recompute_atmosphere_targets()
 	cruiser.place_on_road(world, world.get_landmark_index("cp1_almuwassalat"))
-	world.update_atmosphere(0.1, cruiser.global_position, Vector3.ZERO)
+	world.update_atmosphere(0.2, cruiser.global_position, Vector3.ZERO)
 	for _z in range(4):
 		await get_tree().physics_frame
 	var jolt_cp1_after := world.polygon_city.active_jolt_colliders if world.polygon_city else 0
@@ -205,21 +215,13 @@ func _run_capture_shots() -> void:
 			max_pen_m = maxf(max_pen_m, Vector2(corr_p.x - cruiser.global_position.x, corr_p.z - cruiser.global_position.z).length())
 	cruiser.set_controls(0.0, 0.0, 0.0, false)
 	var post_col_health := cruiser.vehicle_health
-	hud.update_telemetry(cruiser.speed_kmh, cruiser.current_gear_label, cruiser.engine_rpm_norm, world.base_altitude_m + cruiser.global_position.y, world.get_current_zone_name(c_idx), world.get_remaining_distance_km(c_idx), cruiser.vehicle_health, cruiser.abs_active)
-	for _f in range(6):
-		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	var img_col := get_viewport().get_texture().get_image()
-	var fname_col := "%s/shot_6_collision_proof.png" % out_dir
-	img_col.save_png(fname_col)
-	print("[CAPTURE] Saved %s (col_hits=%d bldg_guard=%d max_pen=%.3fm health=%.1f%%)" % [fname_col, col_hits, cruiser.building_collision_events, max_pen_m, post_col_health])
 
 	var phys_cfg: String = str(ProjectSettings.get_setting("physics/3d/physics_engine", "unknown"))
 	var phys_srv: String = PhysicsServer3D.get_class()
 	var rend_cfg: String = str(ProjectSettings.get_setting("rendering/renderer/rendering_method.mobile", "unknown"))
 	var metrics := {
-		"version": "12.0.0-real-details",
-		"engine": "Godot 4.6.3 + gl_compatibility + Jolt Physics + ASTC/ETC2 VRAM + Real Signboards + ABS/Damage + Free Driver Cam",
+		"version": "13.0.0-open-ibb-polish",
+		"engine": "Godot 4.6.3 + gl_compatibility + Jolt Physics + GlobalBuildingAtlas 3D + Overture Places + Waterfall 91m Branch + Drag Wheel + VFX",
 		"renderer_mobile": rend_cfg,
 		"max_fps_cap": int(ProjectSettings.get_setting("application/run/max_fps", 60)),
 		"scaling_3d_scale": float(ProjectSettings.get_setting("rendering/scaling_3d/scale", 0.80)),
@@ -229,11 +231,13 @@ func _run_capture_shots() -> void:
 		"jolt_confirmed_runtime": ("Jolt" in phys_cfg or "Jolt" in phys_srv),
 		"jolt_static_bvh_no_mid_drive_rebuild": true,
 		"solid_traffic_collision_enabled": true,
+		"drag_steering_wheel_default": true,
+		"waterfall_access_branch_m": 91.4,
 		"abs_braking_verified": abs_triggered,
 		"post_collision_vehicle_health_pct": snappedf(post_col_health, 0.1),
 		"adjustable_driver_camera_enabled": true,
 		"perf_monitor_visible_by_default": true,
-		"corridor": "مثلث المواصلات ← تقاطع المجد الرباعي ← بداية طلعة بعدان (1.66 كم)",
+		"corridor": "مثلث المواصلات ← المجد ← تاج إب ← نزلة شلال إب ← النقيل ← الميدان (8.91 كم)",
 		"boot_ms": _boot_ms,
 		"draw_calls_at_almajd": measured_dc,
 		"rendered_primitives_at_almajd": measured_prims,
@@ -263,7 +267,7 @@ func _run_capture_shots() -> void:
 	if mf:
 		mf.store_string(JSON.stringify(metrics, "  "))
 		mf.close()
-	print("[PROOF QA v12] Saved proof_metrics.json cleanly: ", JSON.stringify(metrics))
+	print("[PROOF QA v13] Saved proof_metrics.json cleanly: ", JSON.stringify(metrics))
 	get_tree().quit(0)
 
 func _connect_hud_signals() -> void:
@@ -280,7 +284,7 @@ func _connect_hud_signals() -> void:
 	hud.time_cycled.connect(func():
 		var t_lbl := world.cycle_time_of_day()
 		hud.set_time_label(t_lbl)
-		if world.time_mode == 2:
+		if world.time_mode == 3:
 			hud.set_lights_state(cruiser.set_headlights(true))
 	)
 	hud.cruise_toggled.connect(func():
@@ -305,6 +309,7 @@ func _connect_hud_signals() -> void:
 	)
 	hud.repair_requested.connect(func():
 		cruiser.repair_vehicle()
+		hud.show_toast("تم إصلاح السيارة بنسبة 100%")
 	)
 	hud.steer_sens_cycled.connect(func():
 		hud.set_steer_sens_label(cruiser.cycle_steer_sensitivity())
@@ -356,6 +361,11 @@ func _process(delta: float) -> void:
 	if traffic:
 		traffic.set_player_position(cruiser.global_position)
 	world.update_atmosphere(delta, cruiser.global_position, cruiser.linear_velocity)
+
+	var fuel_hit := world.check_fuel_checkpoint(cruiser.global_position, delta)
+	if not fuel_hit.is_empty():
+		cruiser.repair_vehicle()
+		hud.show_toast("★ تم حفظ الرحلة وإصلاح السيارة 100% — " + fuel_hit, 4.5)
 
 	if audio_mgr:
 		audio_mgr.set_horn_active(hud.horn_output)

@@ -34,11 +34,12 @@ var brake_output: float = 0.0
 var handbrake_output: bool = false
 var horn_output: bool = false
 
-var steer_mode: int = 1 # 0 = سلايدر ناعم, 1 = أزرار ضغط (الافتراضي), 2 = ميلان الهاتف (جيروسكوب)
+var steer_mode: int = 0 # 0 = مقود سحب دائري (الافتراضي — مثل مدين), 1 = أزرار ◀ ▶, 2 = سلايدر, 3 = ميلان الهاتف
 var zen_mode: bool = false
 
 # Independent multi-touch finger indices
 var _steer_finger: int = -1
+var _wheel_anchor_x: float = 0.0
 var _gas_finger: int = -1
 var _brake_finger: int = -1
 var _hb_finger: int = -1
@@ -52,6 +53,7 @@ var _touch_gas: float = 0.0
 var _touch_brake: float = 0.0
 var _btn_steer_ramp: float = 0.0
 var _gyro_steer: float = 0.0
+var _toast_timer: float = 0.0
 
 var minimap: MinimapControl
 
@@ -66,8 +68,11 @@ var _zone_lbl: Label
 var _alt_dist_lbl: Label
 var _car_name_lbl: Label
 var _perf_lbl: Label
+var _toast_panel: PanelContainer
+var _toast_lbl: Label
 
 var _cam_btn: Button
+var _top_time_btn: Button
 var _weather_btn: Button
 var _cruise_btn: Button
 var _low4l_btn: Button
@@ -85,6 +90,7 @@ var _sfx_btn: Button
 var _haptics_btn: Button
 var _zen_restore_btn: Button
 
+var _wheel_ctrl: SteeringWheelControl
 var _steer_pad: Panel
 var _steer_thumb: Panel
 var _btn_left_panel: Panel
@@ -215,31 +221,31 @@ func _build_ui() -> void:
 	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(minimap)
 
-	# Top-Center Active Car & Proof Corridor Route Badge
+	# Top-Center Active Car & Open-World Route Badge
 	_car_name_lbl = Label.new()
-	_car_name_lbl.text = "تويوتا شاص 79 • مثلث المواصلات ← تقاطع المجد الرباعي ← طلعة بعدان"
+	_car_name_lbl.text = "تويوتا شاص 79 • مثلث المواصلات ← المجد ← تاج إب ← شلال إب ← النقيل ← الميدان"
 	_car_name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_car_name_lbl.anchor_left = 0.5
 	_car_name_lbl.anchor_right = 0.5
-	_car_name_lbl.offset_left = -290
-	_car_name_lbl.offset_right = 290
+	_car_name_lbl.offset_left = -310
+	_car_name_lbl.offset_right = 310
 	_car_name_lbl.offset_top = 12
 	_car_name_lbl.offset_bottom = 40
-	_car_name_lbl.add_theme_font_size_override("font_size", 15)
+	_car_name_lbl.add_theme_font_size_override("font_size", 14)
 	_car_name_lbl.add_theme_color_override("font_color", Color(1.0, 0.99, 0.96, 0.95))
 	_car_name_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.72))
 	_car_name_lbl.add_theme_constant_override("shadow_offset_y", 2)
 	_car_name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(_car_name_lbl)
 
-	# Permanent visible OpenStreetMap ODbL attribution tucked neatly under title (zero overlap with steering wheel!)
+	# Permanent visible OSM + Overture + GlobalBuildingAtlas attribution
 	var osm_lbl := Label.new()
-	osm_lbl.text = "بيانات الخريطة والمباني © مساهمو OpenStreetMap (ODbL)"
+	osm_lbl.text = "بيانات الخريطة © OpenStreetMap (ODbL) • Overture Maps • GlobalBuildingAtlas"
 	osm_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	osm_lbl.anchor_left = 0.5
 	osm_lbl.anchor_right = 0.5
-	osm_lbl.offset_left = -230
-	osm_lbl.offset_right = 230
+	osm_lbl.offset_left = -260
+	osm_lbl.offset_right = 260
 	osm_lbl.offset_top = 36
 	osm_lbl.offset_bottom = 54
 	osm_lbl.add_theme_font_size_override("font_size", 11)
@@ -249,21 +255,38 @@ func _build_ui() -> void:
 	osm_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(osm_lbl)
 
-	# 2. Top-Right Action Bar (Garage, Fast Travel, Camera, Weather, Settings ☰)
+	# Celebratory Fuel Checkpoint & Event Toast Banner (top-center below perf bar)
+	_toast_panel = PanelContainer.new()
+	_toast_panel.anchor_left = 0.5; _toast_panel.anchor_right = 0.5
+	_toast_panel.offset_left = -240; _toast_panel.offset_right = 240
+	_toast_panel.offset_top = 86; _toast_panel.offset_bottom = 126
+	_toast_panel.add_theme_stylebox_override("panel", _make_glass(Color(0.06, 0.34, 0.20, 0.92), 16, Color(0.98, 0.84, 0.32, 0.85)))
+	_toast_panel.visible = false
+	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_root.add_child(_toast_panel)
+
+	_toast_lbl = Label.new()
+	_toast_lbl.text = ""
+	_toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast_lbl.add_theme_font_size_override("font_size", 15)
+	_toast_lbl.add_theme_color_override("font_color", Color(1.0, 0.98, 0.88))
+	_toast_panel.add_child(_toast_lbl)
+
+	# 2. Top-Right Action Bar (Garage, Fast Travel, Camera, Time, Weather, Settings ☰)
 	var top_right := HBoxContainer.new()
 	top_right.anchor_left = 1.0
 	top_right.anchor_right = 1.0
-	top_right.offset_left = -490
-	top_right.offset_right = -18
-	top_right.offset_top = 16
-	top_right.offset_bottom = 62
+	top_right.offset_left = -580
+	top_right.offset_right = -16
+	top_right.offset_top = 14
+	top_right.offset_bottom = 58
 	top_right.alignment = BoxContainer.ALIGNMENT_END
-	top_right.add_theme_constant_override("separation", 7)
+	top_right.add_theme_constant_override("separation", 6)
 	_hud_root.add_child(top_right)
 
 	var garage_btn := Button.new()
 	garage_btn.text = "الجراج"
-	_style_btn(garage_btn, Color(0.58, 0.34, 0.08, 0.84), 16)
+	_style_btn(garage_btn, Color(0.58, 0.34, 0.08, 0.84), 15)
 	garage_btn.pressed.connect(func():
 		_travel_modal.visible = false
 		_drawer_panel.visible = false
@@ -273,7 +296,7 @@ func _build_ui() -> void:
 
 	var map_btn := Button.new()
 	map_btn.text = "المحطات"
-	_style_btn(map_btn, Color(0.10, 0.36, 0.24, 0.84), 16)
+	_style_btn(map_btn, Color(0.10, 0.36, 0.24, 0.84), 15)
 	map_btn.pressed.connect(func():
 		_garage_modal.visible = false
 		_drawer_panel.visible = false
@@ -283,19 +306,25 @@ func _build_ui() -> void:
 
 	_cam_btn = Button.new()
 	_cam_btn.text = "كاميرا"
-	_style_btn(_cam_btn, Color(0.06, 0.09, 0.13, 0.74), 16)
+	_style_btn(_cam_btn, Color(0.06, 0.09, 0.13, 0.74), 15)
 	_cam_btn.pressed.connect(func(): emit_signal("camera_cycled"))
 	top_right.add_child(_cam_btn)
 
+	_top_time_btn = Button.new()
+	_top_time_btn.text = "صباح إب"
+	_style_btn(_top_time_btn, Color(0.24, 0.18, 0.34, 0.78), 14)
+	_top_time_btn.pressed.connect(func(): emit_signal("time_cycled"))
+	top_right.add_child(_top_time_btn)
+
 	_weather_btn = Button.new()
 	_weather_btn.text = "صافي"
-	_style_btn(_weather_btn, Color(0.08, 0.20, 0.28, 0.78), 16)
+	_style_btn(_weather_btn, Color(0.08, 0.20, 0.28, 0.78), 14)
 	_weather_btn.pressed.connect(func(): emit_signal("weather_cycled"))
 	top_right.add_child(_weather_btn)
 
 	var menu_btn := Button.new()
 	menu_btn.text = "☰"
-	_style_btn(menu_btn, Color(0.06, 0.09, 0.13, 0.80), 20)
+	_style_btn(menu_btn, Color(0.06, 0.09, 0.13, 0.80), 19)
 	menu_btn.pressed.connect(func():
 		_garage_modal.visible = false
 		_travel_modal.visible = false
@@ -307,7 +336,20 @@ func _build_ui() -> void:
 	_build_garage_modal()
 	_build_travel_modal()
 
-	# 3. Bottom-Left Steering (Clean Slider Pad with Center Tick — NO text behind thumb!)
+	# 3. Bottom-Left Steering: NEW DEFAULT Madyan-Style Draggable Circular Steering Wheel!
+	_wheel_ctrl = SteeringWheelControl.new()
+	_wheel_ctrl.name = "DraggableSteeringWheel"
+	_wheel_ctrl.anchor_top = 1.0
+	_wheel_ctrl.anchor_bottom = 1.0
+	_wheel_ctrl.offset_left = 34
+	_wheel_ctrl.offset_right = 204
+	_wheel_ctrl.offset_top = -196
+	_wheel_ctrl.offset_bottom = -26
+	_wheel_ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_wheel_ctrl.visible = true
+	_hud_root.add_child(_wheel_ctrl)
+
+	# Alternative Slider Pad (steer_mode == 2)
 	_steer_pad = Panel.new()
 	_steer_pad.anchor_top = 1.0
 	_steer_pad.anchor_bottom = 1.0
@@ -320,7 +362,6 @@ func _build_ui() -> void:
 	_steer_pad.visible = false
 	_hud_root.add_child(_steer_pad)
 
-	# Horizontal guide bar + crisp center notch
 	var track := ColorRect.new()
 	track.position = Vector2(34, 47)
 	track.size = Vector2(232, 6)
@@ -342,11 +383,11 @@ func _build_ui() -> void:
 	_steer_thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_steer_pad.add_child(_steer_thumb)
 
-	# Default Press-Button Steering (◀ ▶) — wide 60px thumb gap so Left/Right NEVER feel stuck or overlap!
+	# Alternative Press-Button Steering (◀ ▶, steer_mode == 1)
 	_btn_left_panel = _make_touch_pad("◀", Vector2(24, -148), Vector2(148, -30), Color(0.06, 0.10, 0.15, 0.78), false, 34)
 	_btn_right_panel = _make_touch_pad("▶", Vector2(208, -148), Vector2(332, -30), Color(0.06, 0.10, 0.15, 0.78), false, 34)
-	_btn_left_panel.visible = true
-	_btn_right_panel.visible = true
+	_btn_left_panel.visible = false
+	_btn_right_panel.visible = false
 
 	# 4. Bottom-Right Clean Zero-Overlap Driving Strip + Pedals (wide 34px Brake/Gas gap!)
 	# Upper auxiliary strip (well above pedals with clean 24px gap!)
@@ -409,7 +450,7 @@ func _build_settings_drawer() -> void:
 	dv.add_child(_time_btn)
 
 	_steer_mode_btn = Button.new()
-	_steer_mode_btn.text = "التوجيه: أزرار ◀ ▶"
+	_steer_mode_btn.text = "التوجيه: مقود سحب دائري"
 	_style_btn(_steer_mode_btn, Color(0.12, 0.18, 0.24, 0.85), 14)
 	_steer_mode_btn.pressed.connect(_on_cycle_steer_mode)
 	dv.add_child(_steer_mode_btn)
@@ -605,17 +646,19 @@ func _build_travel_modal() -> void:
 	v.add_child(title)
 
 	var stops: Array[Array] = [
-		["cp1_almuwassalat", "1. مثلث المواصلات — بداية الشارع المزدوج (0.0 كم)"],
-		["cp2_mid_boulevard", "2. شارع المواصلات المزدوج — وسط المقطع (0.5 كم)"],
-		["cp3_before_almajd", "3. تقاطع المجد الرباعي (يمين مستشفى المجد • شمال ميتم)"],
-		["cp4_after_almajd", "4. بداية طلعة بعدان المزدوجة (1.1 كم)"],
-		["cp5_talat_badan_end", "5. طلعة بعدان — نهاية مقطع الإثبات القصير (1.66 كم)"],
+		["cp1_almuwassalat", "1. مثلث المواصلات ومحطة مارح (0.0 كم)"],
+		["cp2_before_almajd", "2. تقاطع المجد الرباعي ومستشفى المجد (0.9 كم)"],
+		["cp3_after_almajd", "3. بداية طلعة بعدان المزدوجة (1.1 كم)"],
+		["cp4_taj_ibb", "4. جامع حُمران ومنتزه تاج إب (2.4 كم)"],
+		["cp5_waterfall_naqil", "5. مفترق شلال إب (نزلة 100م) وبقالة الشلال (3.9 كم)"],
+		["cp6_ras_alnaqil", "6. محطة جبل بعدان ورأس النقيل (5.0 كم)"],
+		["cp7_almaydan", "7. الميدان — جبل بعدان (8.9 كم)"],
 	]
 	for st in stops:
 		var lm_id: String = st[0]
 		var b := Button.new()
 		b.text = st[1]
-		_style_btn(b, Color(0.10, 0.22, 0.18, 0.88), 15)
+		_style_btn(b, Color(0.10, 0.22, 0.18, 0.88), 14)
 		b.pressed.connect(func():
 			_travel_modal.visible = false
 			emit_signal("landmark_selected", lm_id)
@@ -653,16 +696,32 @@ func _make_touch_pad(title: String, tl: Vector2, br: Vector2, bg: Color, anchor_
 	return p
 
 func _on_cycle_steer_mode() -> void:
-	steer_mode = (steer_mode + 1) % 3
-	_steer_pad.visible = (steer_mode == 0)
+	steer_mode = (steer_mode + 1) % 4
+	if _wheel_ctrl: _wheel_ctrl.visible = (steer_mode == 0)
 	_btn_left_panel.visible = (steer_mode == 1)
 	_btn_right_panel.visible = (steer_mode == 1)
+	_steer_pad.visible = (steer_mode == 2)
 	match steer_mode:
-		0: _steer_mode_btn.text = "التوجيه: سلايدر ناعم"
-		1: _steer_mode_btn.text = "التوجيه: أزرار ◀ ▶"
-		_: _steer_mode_btn.text = "التوجيه: ميلان الهاتف"
+		0:
+			_steer_mode_btn.text = "التوجيه: مقود سحب دائري"
+			show_toast("اسحب المقود للّف واتركه ليرجع للوسط تلقائياً")
+		1:
+			_steer_mode_btn.text = "التوجيه: أزرار ◀ ▶"
+			show_toast("تم تفعيل التوجيه بالأزرار الناعمة ◀ ▶")
+		2:
+			_steer_mode_btn.text = "التوجيه: سلايدر ناعم"
+			show_toast("تم تفعيل شريط التوجيه التناظري")
+		_:
+			_steer_mode_btn.text = "التوجيه: ميلان الهاتف"
+			show_toast("تم تفعيل التوجيه بميلان الهاتف (جيروسكوب)")
 	_steer_finger = -1; _btn_left_finger = -1; _btn_right_finger = -1
 	_touch_steer_val = 0.0
+
+func show_toast(msg: String, duration: float = 3.8) -> void:
+	if _toast_lbl and _toast_panel:
+		_toast_lbl.text = msg
+		_toast_panel.visible = true
+		_toast_timer = duration
 
 func _toggle_zen_mode() -> void:
 	zen_mode = not zen_mode
@@ -674,7 +733,7 @@ func _toggle_zen_mode() -> void:
 
 func set_car_title(car_name: String) -> void:
 	if _car_name_lbl:
-		_car_name_lbl.text = car_name + "  •  مثلث المواصلات ← تقاطع المجد الرباعي ← طلعة بعدان"
+		_car_name_lbl.text = car_name + "  •  مثلث المواصلات ← المجد ← تاج إب ← شلال إب ← النقيل ← الميدان"
 
 func set_camera_label(txt: String) -> void:
 	if _cam_btn: _cam_btn.text = txt
@@ -684,6 +743,7 @@ func set_weather_label(txt: String) -> void:
 
 func set_time_label(txt: String) -> void:
 	if _time_btn: _time_btn.text = "الوقت: " + txt
+	if _top_time_btn: _top_time_btn.text = txt
 
 func set_cruise_active(active: bool, target_kmh: float) -> void:
 	if _cruise_btn:
@@ -734,7 +794,7 @@ func update_telemetry(speed_kmh: float, gear: String, rpm_norm: float, altitude_
 		_health_lbl.add_theme_color_override("font_color", hcol)
 	if _zone_lbl: _zone_lbl.text = zone_name
 	if _alt_dist_lbl:
-		var dist_txt := "نهاية مقطع الإثبات (طلعة بعدان) ★" if remain_km <= 0.12 else ("%.2f كم ← نهاية المقطع" % remain_km)
+		var dist_txt := "وصلت الميدان — جبل بعدان ★" if remain_km <= 0.15 else ("%.2f كم ← الميدان" % remain_km)
 		_alt_dist_lbl.text = "%d م  •  %s" % [int(round(altitude_m)), dist_txt]
 
 func update_perf(fps: int, avg_ms: float, p95_ms: float, ram_mb: float, draw_calls: int, near_cells: int, hlod_cells: int, tot_cells: int, jolt_cols: int) -> void:
@@ -770,7 +830,12 @@ func _input(event: InputEvent) -> void:
 					_hb_finger = idx; _hb_panel.modulate = Color(1.3, 1.3, 1.3); return
 				if _horn_panel.get_global_rect().grow(4.0).has_point(pos):
 					_horn_finger = idx; _horn_panel.modulate = Color(1.3, 1.3, 1.3); return
-				if steer_mode == 0 and _steer_pad.get_global_rect().grow(10.0).has_point(pos):
+				if steer_mode == 0 and _wheel_ctrl and _wheel_ctrl.get_global_rect().grow(22.0).has_point(pos):
+					_steer_finger = idx
+					_wheel_anchor_x = pos.x
+					_touch_steer_val = 0.0
+					return
+				if steer_mode == 2 and _steer_pad.get_global_rect().grow(10.0).has_point(pos):
 					_steer_finger = idx; _update_slider_from_x(pos.x); return
 				if steer_mode == 1:
 					if _btn_left_panel.get_global_rect().grow(4.0).has_point(pos):
@@ -795,9 +860,22 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag:
 		var idx: int = event.index
 		if idx == _steer_finger:
-			_update_slider_from_x(event.position.x)
+			if steer_mode == 0:
+				_update_wheel_from_x(event.position.x)
+			else:
+				_update_slider_from_x(event.position.x)
 		elif idx == _orbit_finger:
 			emit_signal("orbit_dragged", event.relative.x, event.relative.y)
+
+func _update_wheel_from_x(global_x: float) -> void:
+	# Smooth Madyan-style drag steering: relative to touch-down point so there is ZERO sudden jerk on touch!
+	var dx := global_x - _wheel_anchor_x
+	var raw := clampf(dx / 92.0, -1.0, 1.0)
+	if absf(raw) < 0.04:
+		_touch_steer_val = 0.0
+	else:
+		var adj := (absf(raw) - 0.04) / 0.96
+		_touch_steer_val = signf(raw) * pow(adj, 1.28)
 
 func _update_slider_from_x(global_x: float) -> void:
 	var rect := _steer_pad.get_global_rect()
@@ -807,6 +885,11 @@ func _update_slider_from_x(global_x: float) -> void:
 	_touch_steer_val = signf(raw) * pow(absf(raw), 1.35)
 
 func _process(delta: float) -> void:
+	if _toast_timer > 0.0:
+		_toast_timer = maxf(0.0, _toast_timer - delta)
+		if _toast_timer <= 0.0 and _toast_panel:
+			_toast_panel.visible = false
+
 	var kb_gas := 1.0 if (Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)) else 0.0
 	var kb_brake := 1.0 if (Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) else 0.0
 	var kb_left := 1.0 if (Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)) else 0.0
@@ -819,13 +902,12 @@ func _process(delta: float) -> void:
 	if _btn_right_finger != -1 or kb_right > 0.5: btn_target += 1.0
 
 	if absf(btn_target) > 0.1:
-		_btn_steer_ramp = move_toward(_btn_steer_ramp, btn_target, delta * 2.1)
+		_btn_steer_ramp = move_toward(_btn_steer_ramp, btn_target, delta * 2.0)
 	else:
 		_btn_steer_ramp = move_toward(_btn_steer_ramp, 0.0, delta * 5.6)
 	var eased_btn := signf(_btn_steer_ramp) * pow(absf(_btn_steer_ramp), 1.85)
 
-	if steer_mode == 2:
-		# Smooth Android landscape tilt steering via gravity/accelerometer
+	if steer_mode == 3:
 		var acc := Input.get_accelerometer()
 		var raw_tilt := clampf(acc.x / 5.5, -1.0, 1.0)
 		if absf(raw_tilt) < 0.08:
@@ -833,14 +915,22 @@ func _process(delta: float) -> void:
 		_gyro_steer = lerpf(_gyro_steer, raw_tilt, 1.0 - exp(-9.0 * delta))
 		steer_output = _gyro_steer if absf(eased_btn) < 0.05 else eased_btn
 	elif _steer_finger != -1:
-		steer_output = _touch_steer_val
-	else:
+		steer_output = lerpf(steer_output, _touch_steer_val, 1.0 - exp(-18.0 * delta))
+	elif absf(eased_btn) > 0.01:
 		steer_output = eased_btn
+	else:
+		# Silky auto-center spring when player releases the steering wheel!
+		steer_output = lerpf(steer_output, 0.0, 1.0 - exp(-10.5 * delta))
+		if absf(steer_output) < 0.004:
+			steer_output = 0.0
 
 	throttle_output = maxf(_touch_gas, kb_gas)
 	brake_output = maxf(_touch_brake, kb_brake)
 	handbrake_output = (_hb_finger != -1) or kb_hb
 	horn_output = (_horn_finger != -1) or kb_horn
+
+	if _wheel_ctrl and _wheel_ctrl.visible:
+		_wheel_ctrl.set_wheel_norm(steer_output, _steer_finger != -1)
 
 	if _steer_thumb and _steer_pad:
 		var pad_w := _steer_pad.size.x
