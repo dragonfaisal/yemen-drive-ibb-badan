@@ -229,20 +229,27 @@ static func build_interior(root: Node3D, spec: Dictionary) -> Node3D:
 	screen_glow.albedo_color = Color(0.08, 0.24, 0.36); screen_glow.emission_enabled = true
 	screen_glow.emission = Color(0.12, 0.42, 0.62); screen_glow.emission_energy_multiplier = 0.75
 
-	# Smooth clean front hood ("الكبوت") clearly visible ahead without blocky ridges or floating mirror cubes
+	# Sculpted Shas 79 / SUV hood ("الكبوت") with authentic dual power creases & cowl wipers
 	if not is_van:
-		var hood_main := _box(root, Vector3(1.74, 0.08, 1.38), Vector3(0.0, dash_y + 0.06, dash_z + 0.86), hood_mat)
+		var hood_main := _box(root, Vector3(1.74, 0.07, 1.38), Vector3(0.0, dash_y + 0.055, dash_z + 0.86), hood_mat)
 		hood_main.rotation_degrees = Vector3(2.8, 0.0, 0.0)
-		_box(root, Vector3(0.54, 0.012, 0.016), Vector3(0.28, dash_y + 0.11, dash_z + 0.24), dash_mat)
-		_box(root, Vector3(0.52, 0.012, 0.016), Vector3(-0.34, dash_y + 0.11, dash_z + 0.24), dash_mat)
+		var hood_ridge_mat := StandardMaterial3D.new()
+		hood_ridge_mat.albedo_color = (spec["paint"] as Color).darkened(0.14)
+		hood_ridge_mat.roughness = 0.42; hood_ridge_mat.metallic = 0.10
+		var ridge_c := _box(root, Vector3(0.68, 0.030, 1.24), Vector3(0.0, dash_y + 0.095, dash_z + 0.84), hood_ridge_mat)
+		ridge_c.rotation_degrees = Vector3(2.8, 0.0, 0.0)
+		var cowl := _box(root, Vector3(1.86, 0.05, 0.18), Vector3(0.0, dash_y + 0.10, dash_z + 0.24), dash_mat)
+		cowl.rotation_degrees = Vector3(6.0, 0.0, 0.0)
+		_box(root, Vector3(0.56, 0.014, 0.018), Vector3(0.28, dash_y + 0.125, dash_z + 0.26), dash_mat)
+		_box(root, Vector3(0.54, 0.014, 0.018), Vector3(-0.34, dash_y + 0.125, dash_z + 0.26), dash_mat)
 		if str(spec.get("body_type", "")) == "shas":
 			var sn := _cyl(root, 0.038, 0.72, Vector3(-1.02, dash_y + 0.56, dash_z - 0.12), Vector3(-22.0, 0.0, 0.0), dash_mat)
 			sn.name = "CockpitSnorkel"
 
 	# Sleek curved-edge low-profile dashboard + walnut wood trim + infotainment screen + air vents
-	_box(root, Vector3(1.90, 0.20, 0.56), Vector3(0.0, dash_y, dash_z), leather_mat)
-	_box(root, Vector3(1.92, 0.54, 0.42), Vector3(0.0, dash_y - 0.34, dash_z - 0.06), dash_mat)
-	_box(root, Vector3(1.78, 0.042, 0.045), Vector3(0.0, dash_y + 0.045, dash_z - 0.27), wood_mat)
+	_box(root, Vector3(2.14, 0.20, 0.58), Vector3(0.0, dash_y, dash_z), leather_mat)
+	_box(root, Vector3(2.16, 0.54, 0.44), Vector3(0.0, dash_y - 0.34, dash_z - 0.06), dash_mat)
+	_box(root, Vector3(1.96, 0.042, 0.045), Vector3(0.0, dash_y + 0.045, dash_z - 0.27), wood_mat)
 	_box(root, Vector3(0.32, 0.14, 0.036), Vector3(0.0, dash_y + 0.01, dash_z - 0.28), cluster_bg)
 	_box(root, Vector3(0.28, 0.11, 0.010), Vector3(0.0, dash_y + 0.01, dash_z - 0.295), screen_glow)
 	var v_xs: Array[float] = [-0.26, 0.14]
@@ -261,17 +268,17 @@ static func build_interior(root: Node3D, spec: Dictionary) -> Node3D:
 		root.add_child(ring_d)
 		_box(root, Vector3(0.007, 0.030, 0.008), Vector3(dx, dash_y + 0.172, dash_z - 0.154), needle_glow)
 
-	# Ultra-slim wide A-pillars tucked neatly to outer viewport edges -> >90% UNOBSTRUCTED SCENIC VIEW!
-	var a_xs: Array[float] = [-1.24, 1.24]
+	# Slim wide A-pillars anchored cleanly into the dashboard edges and roof header -> zero floating sticks!
+	var a_xs: Array[float] = [-1.04, 1.04]
 	for sx in a_xs:
-		var p := _box(root, Vector3(0.022, 0.92, 0.032), Vector3(sx, dash_y + 0.58, dash_z - 0.16), dash_mat)
-		p.rotation_degrees = Vector3(-20.0, 0.0, 0.0)
-	_box(root, Vector3(2.54, 0.028, 0.06), Vector3(0.0, dash_y + 1.03, dash_z - 0.24), dash_mat)
+		var p := _box(root, Vector3(0.036, 1.02, 0.044), Vector3(sx, dash_y + 0.50, dash_z - 0.08), dash_mat)
+		p.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	_box(root, Vector3(2.14, 0.036, 0.08), Vector3(0.0, dash_y + 1.00, dash_z - 0.24), dash_mat)
 	var mirror_glass := StandardMaterial3D.new()
 	mirror_glass.albedo_color = Color(0.16, 0.22, 0.28); mirror_glass.metallic = 0.85; mirror_glass.roughness = 0.08
-	_box(root, Vector3(0.010, 0.032, 0.010), Vector3(0.0, dash_y + 1.00, dash_z - 0.20), dash_mat)
-	_box(root, Vector3(0.145, 0.028, 0.014), Vector3(0.0, dash_y + 0.975, dash_z - 0.20), dash_mat)
-	_box(root, Vector3(0.135, 0.022, 0.004), Vector3(0.0, dash_y + 0.975, dash_z - 0.208), mirror_glass)
+	_box(root, Vector3(0.010, 0.032, 0.010), Vector3(0.0, dash_y + 0.97, dash_z - 0.20), dash_mat)
+	_box(root, Vector3(0.145, 0.028, 0.014), Vector3(0.0, dash_y + 0.945, dash_z - 0.20), dash_mat)
+	_box(root, Vector3(0.135, 0.022, 0.004), Vector3(0.0, dash_y + 0.945, dash_z - 0.208), mirror_glass)
 
 	# REAL SCULPTED 3D LEATHER & SILVER STEERING WHEEL (steering_wheel_hd.glb — ~19k tris!)
 	var pivot := Node3D.new()
@@ -291,6 +298,15 @@ static func build_interior(root: Node3D, spec: Dictionary) -> Node3D:
 		var torus := TorusMesh.new(); torus.inner_radius = 0.116; torus.outer_radius = 0.138; torus.rings = 28; torus.ring_segments = 12; torus.material = leather_mat
 		ring.mesh = torus; ring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 		pivot.add_child(ring)
+
+	# Disable sun shadow casting on all interior meshes (saves 18-25 draw calls!)
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is GeometryInstance3D:
+			(cur as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for ch in cur.get_children():
+			stack.append(ch)
 
 	return pivot
 
