@@ -233,11 +233,11 @@ func _run_phase0_benchmark() -> void:
 	var post_brake := cruiser.speed_kmh
 	cruiser.set_controls(0.0, 0.0, 0.0, false)
 
-	# Building zero-penetration test
-	var b_idx := 20
+	# Building zero-penetration test (start right off the 16.8m boulevard facing nearest frontline building!)
+	var b_idx := 10
 	var rp := world.road_points[b_idx]
 	var right := world.road_tangents[b_idx].cross(Vector3.UP).normalized()
-	cruiser.place_at_transform(world, rp + right * 4.2 + Vector3(0.0, 0.55, 0.0), atan2(right.x, right.z))
+	cruiser.place_at_transform(world, rp + right * 8.5 + Vector3(0.0, 0.55, 0.0), atan2(right.x, right.z))
 	for _s in range(10):
 		await get_tree().physics_frame
 	var max_pen := 0.0
@@ -261,7 +261,7 @@ func _run_phase0_benchmark() -> void:
 		"boot_ms": _boot_ms,
 		"chunk_load_ms": snappedf(world.chunk_load_ms, 0.01),
 		"chunk_load_under_50ms_pass": (world.chunk_load_ms <= 50.0),
-		"camera_interp_mode_off": (cruiser.camera.physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_OFF),
+		"cockpit_cam_native_child_locked": (not cruiser.camera.top_level),
 		"max_cockpit_cam_drift_mm": snappedf(measured_cockpit_drift_mm, 0.001),
 		"cockpit_jitter_zero_pass": (measured_cockpit_drift_mm <= 0.5),
 		"max_road_vertical_hop_mm": snappedf(max_vert_hop_mm, 0.1),

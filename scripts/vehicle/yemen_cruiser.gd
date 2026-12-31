@@ -244,9 +244,10 @@ func _build_camera() -> void:
 	camera = Camera3D.new()
 	camera.name = "VehicleCamera"
 	camera.top_level = true
-	# CRITICAL FIX (Godot 4.6 Physics Interpolation): Camera is driven in _process() from get_global_transform_interpolated().
-	# Leaving physics_interpolation_mode=INHERIT causes double-interpolation and a 25-38cm periodic 1-tick cockpit teleport beat!
-	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	# Native Godot 4.6 Physics Interpolation:
+	# - COCKPIT / HOOD: top_level = false (direct child of YemenCruiser -> mathematically 0.000mm relative drift!)
+	# - CHASE / SCENIC: top_level = true updated strictly inside _physics_process() -> identical interpolation alpha!
+	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
 	camera.fov = 64.0
 	camera.near = 0.08
 	camera.far = 3600.0
@@ -886,27 +887,44 @@ func _physics_process(delta: float) -> void:
 	if _steering_wheel_pivot:
 		_steering_wheel_pivot.rotation.z = lerpf(_steering_wheel_pivot.rotation.z, _smooth_steer * 2.2, 1.0 - exp(-12.0 * dt))
 
-func _process(delta: float) -> void:
-	_update_camera(delta)
+	# 9. Update Camera strictly in _physics_process so SceneTree Physics Interpolation applies identical alpha to car & camera!
+	_update_camera_physics(dt)
+
+func _process(_delta: float) -> void:
+	if camera == null:
+		return
+	# Measure TRUE rendered camera-to-cockpit interpolated drift in millimeters every display frame!
+	if camera_mode == CameraMode.COCKPIT:
+		var ixf := get_global_transform_interpolated()
+		var base_eye: Vector3 = current_spec.get("eye_offset", Vector3(0.42, 1.66, 0.24))
+		var eye_local := base_eye + Vector3(0.0, seat_height_offset, seat_depth_offset)
+		var expected_eye := ixf * eye_local
+		var actual_cam := camera.get_global_transform_interpolated().origin
+		cockpit_cam_drift_mm = actual_cam.distance_to(expected_eye) * 1000.0
+		max_cockpit_cam_drift_mm = maxf(max_cockpit_cam_drift_mm, cockpit_cam_drift_mm)
+	else:
+		cockpit_cam_drift_mm = 0.0
+	var cur_p := camera.get_global_transform_interpolated().origin
+	if _prev_cam_world_pos != Vector3.ZERO:
+		last_cam_step_m = cur_p.distance_to(_prev_cam_world_pos)
+	_prev_cam_world_pos = cur_p
 
 func reset_jitter_stats() -> void:
 	cockpit_cam_drift_mm = 0.0
 	max_cockpit_cam_drift_mm = 0.0
 	last_cam_step_m = 0.0
 	if camera:
-		_prev_cam_world_pos = camera.global_position
+		camera.reset_physics_interpolation()
+		_prev_cam_world_pos = camera.get_global_transform_interpolated().origin
 
-func _update_camera(delta: float) -> void:
+func _update_camera_physics(dt: float) -> void:
 	if camera == null:
 		return
-	var dt := clampf(delta, 0.001, 0.05)
 
-	# Read native Godot 4.6 interpolated transform with camera.physics_interpolation_mode = OFF -> 0.000mm cockpit drift!
-	var ixf := get_global_transform_interpolated()
-	var pos := ixf.origin
-	var fwd := ixf.basis.z.normalized()
-	var up := ixf.basis.y.normalized()
-	var right := -ixf.basis.x.normalized()
+	var pos := global_position
+	var fwd := global_transform.basis.z.normalized()
+	var up := global_transform.basis.y.normalized()
+	var right := -global_transform.basis.x.normalized()
 
 	_orbit_idle_time += dt
 	if camera_auto_recenter and _orbit_idle_time > 2.4 and speed_kmh > 5.0:
@@ -922,33 +940,40 @@ func _update_camera(delta: float) -> void:
 
 	match camera_mode:
 		CameraMode.COCKPIT:
-			# Adjustable Free Driver Camera locked directly to interpolated chassis -> ZERO periodic snap/stutter!
+			# Direct child of YemenCruiser (top_level = false) -> shares ONE single interpolated transform with dashboard = 0.000mm drift!
+			var switched := camera.top_level
+			if switched:
+				camera.top_level = false
 			var base_eye: Vector3 = current_spec.get("eye_offset", Vector3(0.42, 1.66, 0.24))
 			var eye_local := base_eye + Vector3(0.0, seat_height_offset, seat_depth_offset)
-			var exact_eye := pos + ixf.basis * eye_local
-			var eye := exact_eye + shake_off * 0.30
-			var look_dir := fwd.rotated(up, _orbit_yaw).rotated(right, _orbit_pitch)
-			var look_target := eye + look_dir * 26.0 + right * (_look_into_turn * 1.15) - Vector3(0.0, 0.32, 0.0)
-			camera.global_position = eye
-			camera.look_at(look_target, up.lerp(Vector3.UP, 0.80).normalized())
+			camera.position = eye_local
+			# Look forward (+Z in local car space, left-right orbit + subtle look-into-turn)
+			var local_fwd := Vector3(0.0, 0.0, 1.0).rotated(Vector3.UP, _orbit_yaw).rotated(Vector3(-1.0, 0.0, 0.0), _orbit_pitch)
+			var local_target := eye_local + local_fwd * 26.0 + Vector3(-_look_into_turn * 1.15, -0.32, 0.0)
+			camera.look_at_from_position(eye_local, local_target, Vector3.UP)
 			camera.fov = lerpf(camera.fov, chosen_cockpit_fov, 1.0 - exp(-8.0 * dt))
-			# Measure true camera-to-cockpit interpolated drift in millimeters!
-			var cam_rendered_pos := camera.get_global_transform_interpolated().origin
-			cockpit_cam_drift_mm = cam_rendered_pos.distance_to(eye) * 1000.0
-			max_cockpit_cam_drift_mm = maxf(max_cockpit_cam_drift_mm, cockpit_cam_drift_mm)
+			if switched or not _cam_initialized:
+				camera.reset_physics_interpolation()
+				_cam_initialized = true
 
 		CameraMode.HOOD:
+			var switched := camera.top_level
+			if switched:
+				camera.top_level = false
 			var hood_local: Vector3 = current_spec.get("hood_offset", Vector3(0.0, 1.50, 1.05)) + Vector3(0.0, seat_height_offset * 0.5, 0.0)
-			var hood_pos := pos + ixf.basis * hood_local + shake_off * 0.40
-			var look_dir_h := fwd.rotated(up, _orbit_yaw * 0.65)
-			var look_target := hood_pos + look_dir_h * 24.0 + right * (_look_into_turn * 1.25) - Vector3(0.0, 0.48, 0.0)
-			camera.global_position = hood_pos
-			camera.look_at(look_target, Vector3.UP)
+			var local_fwd_h := Vector3(0.0, 0.0, 1.0).rotated(Vector3.UP, _orbit_yaw * 0.65)
+			var local_target_h := hood_local + local_fwd_h * 24.0 + Vector3(-_look_into_turn * 1.25, -0.48, 0.0)
+			camera.look_at_from_position(hood_local, local_target_h, Vector3.UP)
 			camera.fov = lerpf(camera.fov, 66.0 + clampf(speed_kmh * 0.08, 0.0, 8.5), 1.0 - exp(-5.0 * dt))
-			cockpit_cam_drift_mm = camera.get_global_transform_interpolated().origin.distance_to(hood_pos) * 1000.0
-			max_cockpit_cam_drift_mm = maxf(max_cockpit_cam_drift_mm, cockpit_cam_drift_mm)
+			if switched or not _cam_initialized:
+				camera.reset_physics_interpolation()
+				_cam_initialized = true
 
 		CameraMode.CHASE, CameraMode.SCENIC:
+			var switched := not camera.top_level
+			if switched:
+				camera.top_level = true
+				_cam_initialized = false
 			var is_scenic := (camera_mode == CameraMode.SCENIC)
 			var base_dist := 9.0 if is_scenic else (6.8 + clampf(speed_kmh * 0.015, 0.0, 1.5) - seat_depth_offset * 3.0)
 			var slope_lift := clampf(fwd.y * 4.0, -0.35, 1.8)
@@ -967,7 +992,8 @@ func _update_camera(delta: float) -> void:
 			var desired_pos := pos - rot_fwd * horiz_d + Vector3(0.0, maxf(1.50, base_height + pitch_h - 0.90), 0.0)
 			var desired_look := pos + fwd * 6.5 + Vector3(0.0, 1.32, 0.0) + right * (_look_into_turn * 1.35)
 
-			if not _cam_initialized:
+			var snap_cam := (not _cam_initialized)
+			if snap_cam:
 				_cam_pos = desired_pos
 				_cam_look = desired_look
 				_cam_initialized = true
@@ -980,9 +1006,5 @@ func _update_camera(delta: float) -> void:
 			var base_chase_fov := (72.0 if is_scenic else (chosen_cockpit_fov - 10.0))
 			var target_fov := base_chase_fov + clampf(speed_kmh * 0.075, 0.0, 9.5)
 			camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-5.0 * dt))
-			cockpit_cam_drift_mm = camera.get_global_transform_interpolated().origin.distance_to(camera.global_position) * 1000.0
-			max_cockpit_cam_drift_mm = maxf(max_cockpit_cam_drift_mm, cockpit_cam_drift_mm)
-
-	if _prev_cam_world_pos != Vector3.ZERO:
-		last_cam_step_m = camera.global_position.distance_to(_prev_cam_world_pos)
-	_prev_cam_world_pos = camera.global_position
+			if snap_cam:
+				camera.reset_physics_interpolation()

@@ -62,14 +62,13 @@ func setup(world: YemenWorld) -> void:
 		{"path": "res://assets/models/hd/vehicles/rube_70_hd.glb", "scale": Vector3(1.66, 1.66, 2.10), "min_y": -0.589, "hw": 0.95, "hl": 1.98, "taxi": false},
 	]
 
-	# 1. 6 moving Yemeni vehicles (3 Eastbound right lane, 3 Westbound oncoming lane)
+	# 1. 5 staggered moving Yemeni vehicles (3 Eastbound right lane, 2 Westbound oncoming lane -> lively & strictly <= 115 DC!)
 	var spawn_specs: Array[Dictionary] = [
-		{"d": 72.0,  "dir": 1.0,  "spd": 9.8,  "def": 0}, # Yellow Yemeni Taxi ahead!
-		{"d": 158.0, "dir": -1.0, "spd": 10.6, "def": 1}, # Hiace Dabab oncoming!
-		{"d": 230.0, "dir": 1.0,  "spd": 11.2, "def": 2}, # Hilux 4x4 ahead!
-		{"d": 305.0, "dir": -1.0, "spd": 9.4,  "def": 4}, # Shas 79 oncoming!
-		{"d": 382.0, "dir": 1.0,  "spd": 10.2, "def": 3}, # Salon GXR ahead!
-		{"d": 448.0, "dir": -1.0, "spd": 11.0, "def": 5}, # Rube 70 oncoming!
+		{"d": 64.0,  "dir": 1.0,  "spd": 9.8,  "def": 0}, # Yellow Yemeni Taxi ahead!
+		{"d": 152.0, "dir": -1.0, "spd": 10.6, "def": 1}, # Hiace Dabab oncoming!
+		{"d": 248.0, "dir": 1.0,  "spd": 11.2, "def": 2}, # Hilux 4x4 ahead!
+		{"d": 345.0, "dir": -1.0, "spd": 9.6,  "def": 4}, # Shas 79 oncoming!
+		{"d": 438.0, "dir": 1.0,  "spd": 10.4, "def": 3}, # Salon GXR ahead!
 	]
 	for sp in spawn_specs:
 		var cdef: Dictionary = car_defs[int(sp["def"])]
@@ -82,18 +81,16 @@ func setup(world: YemenWorld) -> void:
 		lc.hl = float(cdef["hl"])
 		lc.lane_off = 3.2
 		lc.node = _instantiate_car(cdef)
-		lc.node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		lc.node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
 		add_child(lc.node)
 		_cars.append(lc)
 
-	# 2. 6 parked Yemeni vehicles neatly tucked along the outer curbside bays (never blocking lanes!) + Marah fuel station
+	# 2. 4 parked Yemeni vehicles neatly tucked along the outer curbside bays & Marah Fuel Station forecourt
 	var parked_specs: Array[Dictionary] = [
-		{"d": 56.0,  "side": 1.0,  "lat": 6.8, "def": 2}, # Curbside right near Marah station
-		{"d": 118.0, "side": -1.0, "lat": 6.8, "def": 0}, # Curbside left by shops
-		{"d": 195.0, "side": 1.0,  "lat": 6.8, "def": 1}, # Dabab parked by right shops
-		{"d": 286.0, "side": 1.0,  "lat": 6.8, "def": 4}, # Shas parked along right curb
-		{"d": 368.0, "side": 1.0,  "lat": 6.8, "def": 3}, # Salon parked along right curb
 		{"fuel": true, "x": 45.5, "z": 39.2, "def": 0},   # Taxi refueling under Marah canopy!
+		{"d": 136.0, "side": -1.0, "lat": 6.8, "def": 1}, # Dabab parked by left shops
+		{"d": 265.0, "side": 1.0,  "lat": 6.8, "def": 2}, # Hilux parked along right curb
+		{"d": 388.0, "side": 1.0,  "lat": 6.8, "def": 4}, # Shas parked along right curb
 	]
 	for ps in parked_specs:
 		var cdef: Dictionary = car_defs[int(ps["def"])]
@@ -123,8 +120,8 @@ func setup(world: YemenWorld) -> void:
 	# 3. 20 Animated Walking Yemeni Pedestrians on BOTH sidewalks (ONLY 3 MultiMesh draw calls total!)
 	_setup_pedestrians(20)
 
-	# Snap initial car positions immediately so frame 0 screenshot already shows living traffic!
-	_update_cars(0.016)
+	# Snap initial car positions cleanly with reset_physics_interpolation() so frame 0 has zero ghost trails!
+	_update_cars(0.016, true)
 	_update_pedestrians(0.016)
 
 func _instantiate_car(cdef: Dictionary) -> Node3D:
@@ -215,15 +212,19 @@ func notify_horn(pos: Vector3) -> void:
 	_horn_pos = pos
 	_horn_timer = 2.4
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if _world == null or _world.road_points.size() < 4:
 		return
 	var dt := minf(delta, 0.05)
 	_horn_timer = maxf(0.0, _horn_timer - dt)
-	_update_cars(dt)
-	_update_pedestrians(dt)
+	_update_cars(dt, false)
 
-func _update_cars(dt: float) -> void:
+func _process(delta: float) -> void:
+	if _world == null or _world.road_points.size() < 4:
+		return
+	_update_pedestrians(minf(delta, 0.05))
+
+func _update_cars(dt: float, force_snap: bool) -> void:
 	var total := _world.total_distance_m
 	for i in range(_cars.size()):
 		var lc := _cars[i]
@@ -263,7 +264,9 @@ func _update_cars(dt: float) -> void:
 		lc.horn_nudge = move_toward(lc.horn_nudge, 0.75 if wants_nudge else 0.0, dt * 1.4)
 
 		lc.cur_spd = move_toward(lc.cur_spd, target_spd, dt * (12.0 if target_spd < lc.cur_spd else 4.5))
-		lc.dist_m = wrapf(lc.dist_m + lc.cur_spd * lc.dir * dt, 18.0, total - 22.0)
+		var raw_next := lc.dist_m + lc.cur_spd * lc.dir * dt
+		var wrapped := (raw_next < 18.0 or raw_next > total - 22.0)
+		lc.dist_m = wrapf(raw_next, 18.0, total - 22.0)
 
 		var samp := _sample_road(lc.dist_m)
 		var rp: Vector3 = samp[0]; var fwd: Vector3 = samp[1]
@@ -273,6 +276,8 @@ func _update_cars(dt: float) -> void:
 		lc.node.global_position = pos
 		if lc.fwd.length_squared() > 0.001:
 			lc.node.look_at(pos - lc.fwd, Vector3.UP)
+		if wrapped or force_snap:
+			lc.node.reset_physics_interpolation()
 
 func _update_pedestrians(dt: float) -> void:
 	var total := _world.total_distance_m

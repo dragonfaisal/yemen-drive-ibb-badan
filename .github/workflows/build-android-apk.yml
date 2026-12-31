@@ -158,7 +158,7 @@ jobs:
           assert m['max_draw_calls'] <= 120, f\"Draw calls over budget: {m['max_draw_calls']}\"
           assert m['max_rendered_primitives'] <= 350000, f\"Triangles over budget: {m['max_rendered_primitives']}\"
           assert m['max_building_penetration_m'] == 0.0, f\"Building penetration: {m['max_building_penetration_m']}\"
-          assert m['camera_interp_mode_off'] is True, 'Camera must have physics_interpolation_mode=OFF!'
+          assert m['cockpit_cam_native_child_locked'] is True, 'Cockpit camera must be native child-locked (top_level=false)!'
           assert m['max_cockpit_cam_drift_mm'] <= 0.5, f\"Cockpit jitter detected: {m['max_cockpit_cam_drift_mm']} mm\"
           print('PHASE 0 REV2 ZERO-JITTER & BUDGET GATES PASSED 100%!')
           "
