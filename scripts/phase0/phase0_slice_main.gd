@@ -8,7 +8,7 @@ extends Node3D
 var world: Phase0ChunkWorld
 var cruiser: YemenCruiser
 var hud: HudController
-var audio: YemenAudioEngine
+var audio: YemenAudio
 
 var _capture_mode: bool = false
 var _boot_ms: int = 0
@@ -33,7 +33,8 @@ func _ready() -> void:
 	hud = HudController.new()
 	hud.name = "HudController"
 	add_child(hud)
-	hud.minimap.set_route_data(world.road_points, world.landmarks)
+	hud.minimap.setup_route(world.road_points, world.landmarks)
+	hud.set_car_title(str(cruiser.current_spec["name"]))
 
 	# Show live perf HUD ON BY DEFAULT in Phase 0 so Faisal sees real FPS/P90/DC/RAM directly on Galaxy S22 Ultra!
 	if hud._perf_lbl:
@@ -41,39 +42,61 @@ func _ready() -> void:
 		hud._perf_lbl.offset_top = 56
 		hud._perf_lbl.offset_bottom = 78
 
-	# Wire all HUD controls cleanly
+	# Wire all HUD controls cleanly using exact verified HudController & YemenCruiser APIs
 	hud.camera_cycled.connect(func(): hud.set_camera_label(cruiser.cycle_camera()))
-	hud.reset_requested.connect(func(): cruiser.reset_to_nearest_road(world))
-	hud.repair_requested.connect(func(): cruiser.repair_vehicle(); hud.show_toast("تم إصلاح السيارة 100%"))
-	hud.cruise_toggled.connect(func(): hud.set_cruise_state(cruiser.toggle_cruise()))
-	hud.low_range_toggled.connect(func(): hud.set_low_range_state(cruiser.toggle_low_range()))
-	hud.headlights_toggled.connect(func(): hud.set_headlights_state(cruiser.toggle_headlights()))
-	hud.weather_cycled.connect(func(): hud.set_weather_label(world.cycle_weather()))
-	hud.time_cycled.connect(func(): hud.set_time_label(world.cycle_time_of_day()))
-	hud.steer_sens_cycled.connect(func(): hud.set_steer_sens_label(cruiser.cycle_steer_sensitivity()))
-	hud.fov_cycled.connect(func(): hud.set_fov_label(cruiser.cycle_fov()))
-	hud.cam_free_toggled.connect(func(): hud.set_cam_free_state(cruiser.toggle_cam_auto_recenter()))
-	hud.cam_recentered.connect(func(): cruiser.recenter_camera())
-	hud.seat_height_changed.connect(func(d: float): cruiser.adjust_seat(d, 0.0))
-	hud.seat_depth_changed.connect(func(d: float): cruiser.adjust_seat(0.0, d))
-	hud.orbit_dragged.connect(func(dx: float, dy: float): cruiser.add_orbit_drag(dx, dy))
-	hud.vehicle_selected.connect(func(idx: int): cruiser.select_vehicle(idx))
-	hud.fast_travel_requested.connect(func(lm_id: String):
-		var target_i := 3
-		if lm_id == "cp2_before_almajd": target_i = world.road_points.size() / 2
-		elif lm_id != "cp1_almuwassalat": target_i = maxi(0, world.road_points.size() - 4)
-		cruiser.place_on_road(world, target_i)
+	hud.reset_requested.connect(func():
+		cruiser.reset_to_nearest_road(world)
+		hud.set_cruise_active(false, 0.0)
 	)
-	hud.set_camera_label(cruiser.get_camera_label())
-	hud.set_steer_sens_label(cruiser.get_steer_sens_label())
-	hud.set_fov_label(cruiser.user_fov_deg)
+	hud.repair_requested.connect(func():
+		cruiser.repair_vehicle()
+		hud.show_toast("تم إصلاح السيارة 100%")
+	)
+	hud.cruise_toggled.connect(func():
+		var active := cruiser.toggle_cruise()
+		hud.set_cruise_active(active, cruiser.cruise_target_kmh)
+	)
+	hud.low_range_toggled.connect(func(): hud.set_low_range_active(cruiser.toggle_low_range()))
+	hud.headlights_toggled.connect(func(): hud.set_lights_state(cruiser.toggle_headlights()))
+	hud.weather_cycled.connect(func(): hud.set_weather_label(world.cycle_weather()))
+	hud.time_cycled.connect(func():
+		hud.set_time_label(world.cycle_time_of_day())
+		if world.time_mode == 3:
+			hud.set_lights_state(cruiser.set_headlights(true))
+	)
+	hud.steer_sens_cycled.connect(func(): hud.set_steer_sens_label(cruiser.cycle_steer_sensitivity()))
+	hud.fov_cycled.connect(func(): hud.set_fov_label(cruiser.cycle_camera_fov()))
+	hud.cam_free_toggled.connect(func(): hud.set_cam_free_state(cruiser.toggle_camera_free_lock()))
+	hud.cam_recentered.connect(func(): cruiser.reset_camera_angle())
+	hud.seat_height_changed.connect(func(d: float): cruiser.adjust_seat_height(d))
+	hud.seat_depth_changed.connect(func(d: float): cruiser.adjust_seat_depth(d))
+	hud.orbit_dragged.connect(func(dx: float, dy: float): cruiser.add_orbit_drag(dx, dy))
+	hud.vehicle_selected.connect(func(idx: int):
+		var sp := cruiser.select_vehicle(idx)
+		cruiser.repair_vehicle()
+		hud.set_car_title(str(sp["name"]))
+		if audio:
+			audio.set_vehicle_profile(float(sp["engine_pitch"]), float(sp["horn_freq"]))
+	)
+	hud.landmark_selected.connect(func(lm_id: String):
+		var target_i := 3
+		if lm_id == "p0_mid" or lm_id == "cp2_before_almajd": target_i = world.road_points.size() / 2
+		elif lm_id != "p0_start" and lm_id != "cp1_almuwassalat": target_i = maxi(0, world.road_points.size() - 4)
+		cruiser.place_on_road(world, target_i)
+		hud.set_cruise_active(false, 0.0)
+	)
+	hud.set_steer_sens_label(cruiser.get_steer_sensitivity_label())
+	hud.set_fov_label(cruiser.get_current_fov_deg())
+	hud.set_cam_free_state(cruiser.camera_auto_recenter)
 
 	if not _capture_mode:
-		audio = YemenAudioEngine.new()
-		audio.name = "YemenAudioEngine"
+		audio = YemenAudio.new()
+		audio.name = "YemenAudio"
 		add_child(audio)
+		audio.set_vehicle_profile(float(cruiser.current_spec["engine_pitch"]), float(cruiser.current_spec["horn_freq"]))
 		hud.sfx_toggled.connect(func(): hud.set_sfx_state(audio.toggle_sfx()))
-		cruiser.impact_occurred.connect(func(s: float): audio.trigger_impact(s))
+		hud.music_toggled.connect(func(): hud.set_music_state(audio.toggle_music()))
+		cruiser.impact_occurred.connect(func(s: float): audio.play_impact(s))
 
 	_boot_ms = Time.get_ticks_msec() - t0
 	print("[PHASE 0 GODOT] Ready in %d ms (chunk_load=%.2f ms)" % [_boot_ms, world.chunk_load_ms])
@@ -90,7 +113,8 @@ func _process(delta: float) -> void:
 	if not _capture_mode:
 		cruiser.set_controls(hud.throttle_output, hud.brake_output, hud.steer_output, hud.handbrake_output)
 		if audio:
-			audio.update_audio(dt, cruiser.engine_rpm_norm, cruiser.speed_kmh, cruiser.tire_slip_norm, cruiser.on_asphalt, hud.horn_output, 0.0)
+			audio.set_horn_active(hud.horn_output)
+			audio.update_vehicle_audio(cruiser.speed_kmh, cruiser.engine_rpm_norm, world.weather_mode, 0.0, cruiser.tire_slip_norm)
 
 	world.update_atmosphere(dt, cruiser.global_position, cruiser.linear_velocity)
 

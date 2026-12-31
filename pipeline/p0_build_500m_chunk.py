@@ -80,8 +80,10 @@ def build_clean_500m_centerline(dem_n13: np.ndarray) -> tuple[list[dict], float]
     # Convert to local float64 (x, z)
     pts_xz = [latlon_to_xz(c[1], c[0]) for c in raw_ll]
 
-    # Resample densely at 5.0m up to SLICE_LEN_M
-    sampled = [(pts_xz[0][0], pts_xz[0][1], 0.0)]
+    # Resample densely at 5.0m skipping the first 45m OSRM intersection snap-in hook so the 500m slice starts cleanly on Al-Muwassalat main boulevard
+    START_SKIP_M = 45.0
+    TARGET_END_M = START_SKIP_M + SLICE_LEN_M
+    raw_sampled = [(pts_xz[0][0], pts_xz[0][1], 0.0)]
     cum = 0.0
     carry = 0.0
     step = 5.0
@@ -92,33 +94,25 @@ def build_clean_500m_centerline(dem_n13: np.ndarray) -> tuple[list[dict], float]
         if seg < 0.05:
             continue
         pos = step - carry
-        while pos <= seg and cum + step <= SLICE_LEN_M + 0.01:
+        while pos <= seg and cum + step <= TARGET_END_M + 0.01:
             t = pos / seg
             nx = x0 + (x1 - x0) * t
             nz = z0 + (z1 - z0) * t
             cum += step
-            sampled.append((nx, nz, cum))
+            raw_sampled.append((nx, nz, cum))
             pos += step
         carry = seg - (pos - step)
-        if cum >= SLICE_LEN_M - 0.01:
+        if cum >= TARGET_END_M - 0.01:
             break
 
-    # Remove any sharp U-turn hook in first 25m (keep clean monotonic direction)
-    if len(sampled) > 8:
-        d05 = math.hypot(sampled[0][0] - sampled[5][0], sampled[0][1] - sampled[5][1])
-        if d05 < 12.0:
-            p5, p6 = sampled[5], sampled[6]
-            dx, dz = p6[0] - p5[0], p6[1] - p5[1]
-            l = max(1e-6, math.hypot(dx, dz))
-            ux, uz = dx / l, dz / l
-            for k in range(5):
-                back = (5 - k) * step
-                sampled[k] = (p5[0] - ux * back, p5[1] - uz * back, k * step)
+    sampled = [(x, z, d - START_SKIP_M) for (x, z, d) in raw_sampled if d >= START_SKIP_M - 0.01]
+    if len(sampled) < 20:
+        sampled = raw_sampled
 
-    # Smooth horizontal curve gently (2 passes Chaikin-like interior averaging keeping endpoints anchored)
+    # Smooth horizontal curve gently (8 passes interior averaging to ensure R_min > 25m -> zero inner-curb pinch!)
     xs = [p[0] for p in sampled]
     zs = [p[1] for p in sampled]
-    for _ in range(3):
+    for _ in range(8):
         nxs = list(xs)
         nzs = list(zs)
         for i in range(1, len(xs) - 1):
@@ -405,14 +399,14 @@ def main():
         hw0, hw1 = p0["hw"], p1["hw"]
         v0, v1 = p0["d"] / 12.0, p1["d"] / 12.0
 
-        # Road surface (+0.18m above carved terrain bed)
+        # Road surface (+0.18m above carved terrain bed) — CCW upward (+Y) normal: (ri0-l0)x(ri1-l0) = R x (R+T) = +Y
         l0 = (p0["x"] - r0x * hw0, p0["y"] + 0.18, p0["z"] - r0z * hw0)
         ri0 = (p0["x"] + r0x * hw0, p0["y"] + 0.18, p0["z"] + r0z * hw0)
         l1 = (p1["x"] - r1x * hw1, p1["y"] + 0.18, p1["z"] - r1z * hw1)
         ri1 = (p1["x"] + r1x * hw1, p1["y"] + 0.18, p1["z"] + r1z * hw1)
-        mb_road.add_quad(l0, l1, ri1, ri0, (0.0, v0), (0.0, v1), (1.0, v1), (1.0, v0))
+        mb_road.add_quad(l0, ri0, ri1, l1, (0.0, v0), (1.0, v0), (1.0, v1), (0.0, v1))
 
-        # Both raised curbed sidewalks (+0.34m) with curb vertical face
+        # Both raised curbed sidewalks (+0.34m) with curb vertical face facing the road
         sw_w = 2.4
         sv0, sv1 = p0["d"] / 5.0, p1["d"] / 5.0
         for sgn in (-1.0, 1.0):
@@ -423,77 +417,77 @@ def main():
             c0_b = (in0[0], p0["y"] + 0.15, in0[2])
             c1_b = (in1[0], p1["y"] + 0.15, in1[2])
             if sgn > 0:
-                mb_sw.add_quad(in0, in1, out1, out0, (1.0, sv0), (1.0, sv1), (0.0, sv1), (0.0, sv0))
+                # Right sidewalk top (+Y) and curb facing road (-R)
+                mb_sw.add_quad(in0, out0, out1, in1, (1.0, sv0), (0.0, sv0), (0.0, sv1), (1.0, sv1))
+                mb_sw.add_quad(c0_b, in0, in1, c1_b, (0.92, sv0), (1.0, sv0), (1.0, sv1), (0.92, sv1))
+            else:
+                # Left sidewalk top (+Y) and curb facing road (+R)
+                mb_sw.add_quad(out0, in0, in1, out1, (0.0, sv0), (1.0, sv0), (1.0, sv1), (0.0, sv1))
                 mb_sw.add_quad(c0_b, c1_b, in1, in0, (0.92, sv0), (0.92, sv1), (1.0, sv1), (1.0, sv0))
-            else:
-                mb_sw.add_quad(out0, out1, in1, in0, (0.0, sv0), (0.0, sv1), (1.0, sv1), (1.0, sv0))
-                mb_sw.add_quad(in0, in1, c1_b, c0_b, (1.0, sv0), (1.0, sv1), (0.92, sv1), (0.92, sv0))
 
-    # B) Carved Corridor Terrain Strip (+/- 160m across the 500m road, 100% flush under asphalt -> 0 poke & 0 void!)
-    lat_offsets = [-160.0, -95.0, -52.0, -26.0, -14.0, -9.2, 0.0, 9.2, 14.0, 26.0, 52.0, 95.0, 160.0]
-    t_grid = []  # [i][k] = (x, y, z, col)
-    for i in range(0, len(road), 2):
-        p = road[i]
-        rx, rz = -p["tz"], p["tx"]
+    def sample_corridor_y(wx: float, wz: float) -> tuple[float, float]:
+        # Match carved terrain height cleanly against all 500m road segments
+        best_d = 1e9
+        best_ry = road[0]["y"]
+        for i in range(len(road) - 1):
+            ax, az, ay = road[i]["x"], road[i]["z"], road[i]["y"]
+            bx, bz, by = road[i + 1]["x"], road[i + 1]["z"], road[i + 1]["y"]
+            dx, dz = bx - ax, bz - az
+            l2 = dx * dx + dz * dz
+            t = max(0.0, min(1.0, ((wx - ax) * dx + (wz - az) * dz) / max(1e-6, l2)))
+            dd = math.hypot(wx - (ax + t * dx), wz - (az + t * dz))
+            if dd < best_d:
+                best_d = dd
+                best_ry = ay + t * (by - ay)
+        lat, lon = xz_to_latlon(wx, wz)
+        dem_y = sample_copernicus_ll(dem_n13, lat, lon) - base_elev
+        if best_d <= 10.5:
+            return best_ry - 0.04, best_d
+        if best_d <= 28.0:
+            u = (best_d - 10.5) / 17.5
+            s = u * u * (3.0 - 2.0 * u)
+            wy = (best_ry - 0.04) * (1.0 - s) + dem_y * s
+            return wy, best_d
+        return dem_y, best_d
+
+    # B) Fold-free World-Aligned Cartesian Terrain Grid (+/- 150m margin around 500m slice -> 100% +Y normals, 0 poke, 0 void!)
+    min_rx = min(p["x"] for p in road) - 140.0
+    max_rx = max(p["x"] for p in road) + 140.0
+    min_rz = min(p["z"] for p in road) - 140.0
+    max_rz = max(p["z"] for p in road) + 140.0
+    cell_m = 10.0
+    nx_cells = max(12, int(math.ceil((max_rx - min_rx) / cell_m)))
+    nz_cells = max(12, int(math.ceil((max_rz - min_rz) / cell_m)))
+    t_grid = []  # [iz][ix] = (x, y, z, col)
+    for iz in range(nz_cells + 1):
+        wz = min_rz + iz * cell_m
         row = []
-        for off in lat_offsets:
-            wx = p["x"] + rx * off
-            wz = p["z"] + rz * off
-            lat, lon = xz_to_latlon(wx, wz)
-            dem_y = sample_copernicus_ll(dem_n13, lat, lon) - base_elev
-            ad = abs(off)
-            if ad <= 10.5:
-                wy = p["y"] - 0.02
-            elif ad <= 28.0:
-                u = (ad - 10.5) / 17.5
-                s = u * u * (3.0 - 2.0 * u)
-                wy = (p["y"] - 0.02) * (1.0 - s) + dem_y * s
-            else:
-                wy = dem_y
-            # Enforce strict ceiling near road
-            if ad <= 11.0 and wy > p["y"] - 0.01:
-                wy = p["y"] - 0.01
-            # Urban stone-gravel near road transitioning to rich Ibb highland green hills outside
+        for ix in range(nx_cells + 1):
+            wx = min_rx + ix * cell_m
+            wy, ad = sample_corridor_y(wx, wz)
             if ad <= 48.0:
-                col = (0.48, 0.45, 0.40)
+                col = (0.50, 0.47, 0.42)
             elif ad <= 98.0:
-                col = (0.34, 0.46, 0.24)
+                col = (0.35, 0.48, 0.25)
             else:
-                col = (0.24, 0.44, 0.18)
+                col = (0.25, 0.45, 0.19)
             row.append((wx, wy, wz, col))
         t_grid.append(row)
 
-    for ri in range(len(t_grid) - 1):
-        for ci in range(len(lat_offsets) - 1):
-            a = t_grid[ri][ci]
-            b = t_grid[ri + 1][ci]
-            c = t_grid[ri + 1][ci + 1]
-            d = t_grid[ri][ci + 1]
+    for iz in range(nz_cells):
+        for ix in range(nx_cells):
+            # In right-handed Y-up: a=(x,z), b=(x,z+dz), c=(x+dx,z+dz), d=(x+dx,z)
+            # (b-a) x (c-a) = (0,0,+dz) x (+dx,0,+dz) = (0, +dx*dz, 0) -> strictly +Y upward!
+            a = t_grid[iz][ix]
+            b = t_grid[iz + 1][ix]
+            c = t_grid[iz + 1][ix + 1]
+            d = t_grid[iz][ix + 1]
             mb_ter.add_quad(
                 a[:3], b[:3], c[:3], d[:3],
                 (a[0] * 0.04, a[2] * 0.04), (b[0] * 0.04, b[2] * 0.04),
                 (c[0] * 0.04, c[2] * 0.04), (d[0] * 0.04, d[2] * 0.04),
                 a[3], b[3], c[3], d[3],
             )
-
-    def sample_corridor_y(wx: float, wz: float) -> float:
-        # Match carved terrain height cleanly
-        best_d = 1e9
-        best_ry = 0.0
-        for rp in road:
-            dd = math.hypot(wx - rp["x"], wz - rp["z"])
-            if dd < best_d:
-                best_d = dd
-                best_ry = rp["y"]
-        lat, lon = xz_to_latlon(wx, wz)
-        dem_y = sample_copernicus_ll(dem_n13, lat, lon) - base_elev
-        if best_d <= 10.5:
-            return best_ry - 0.02
-        if best_d <= 28.0:
-            u = (best_d - 10.5) / 17.5
-            s = u * u * (3.0 - 2.0 * u)
-            return (best_ry - 0.02) * (1.0 - s) + dem_y * s
-        return dem_y
 
     # C) Real OSM Buildings within 500m slice (Layer C: real OSM footprints + calibrated GBA heights, ZERO road overlap!)
     # Use our audited OSM/GBA footprints from data/seg1_almuwassalat_almaydan.json strictly filtered to 0..500m!
@@ -540,7 +534,7 @@ def main():
             continue
 
         # Ground building solidly -4.0m below lowest corner (ZERO floating!)
-        ys_c = [sample_corridor_y(px, pz) for px, pz in poly]
+        ys_c = [sample_corridor_y(px, pz)[0] for px, pz in poly]
         f_bot = min(ys_c) - 4.0
         f_top = 0.5 * (min(ys_c) + max(ys_c)) + 0.20
         h = max(4.2, min(19.5, float(b.get("h", 9.6))))
@@ -548,7 +542,7 @@ def main():
         tint = tints[int(b["id"]) % len(tints)]
         roof_tint = (tint[0] * 0.72, tint[1] * 0.72, tint[2] * 0.72)
 
-        # Ensure consistent outward winding (CW in XZ for outward normal)
+        # Ensure consistent outward winding (area2 > 0 in XZ -> CW from +Y -> edge p1->p0->top gives outward normal!)
         area2 = sum(poly[k][0] * poly[(k + 1) % len(poly)][1] - poly[(k + 1) % len(poly)][0] * poly[k][1] for k in range(len(poly)))
         wpoly = list(poly) if area2 > 0 else list(reversed(poly))
 
@@ -560,9 +554,10 @@ def main():
                 continue
             u_span = max(0.5, round(elen / 9.5))
             v_top = max(0.0, 1.0 - min(1.5, h / 10.5))
+            # Outward-facing building wall (CCW viewed from outside)
             mb_bldg.add_quad(
-                (p0x, f_bot, p0z), (p1x, f_bot, p1z), (p1x, r_top, p1z), (p0x, r_top, p0z),
-                (u_span, 1.0), (0.0, 1.0), (0.0, v_top), (u_span, v_top),
+                (p1x, f_bot, p1z), (p0x, f_bot, p0z), (p0x, r_top, p0z), (p1x, r_top, p1z),
+                (0.0, 1.0), (u_span, 1.0), (u_span, v_top), (0.0, v_top),
                 tint, tint, tint, tint,
             )
 
@@ -589,6 +584,14 @@ def main():
             "minz": round(min(p[1] for p in wpoly), 2),
             "maxz": round(max(p[1] for p in wpoly), 2),
         })
+
+    # Gate 2: Automated Winding & Upward Normal Verification (prevents backface-culled void forever!)
+    road_ny = [mb_road.nor[k] for k in range(1, len(mb_road.nor), 3)]
+    ter_ny = [mb_ter.nor[k] for k in range(1, len(mb_ter.nor), 3)]
+    if min(road_ny) < 0.90:
+        raise RuntimeError(f"GATE FAILED: Road surface has non-upward normal (min ny={min(road_ny):.3f})!")
+    if min(ter_ny) < 0.05:
+        raise RuntimeError(f"GATE FAILED: Terrain corridor has non-upward normal (min ny={min(ter_ny):.3f})!")
 
     # 3. Load 4 compact compressed 512px JPEG textures for embedding inside chunk_000_scene.glb
     tex_files = [
@@ -626,7 +629,7 @@ def main():
                 "layer": "A" if is_a else "B",
                 "source": "Faisal+OSM" if is_a else "OSM/Overture",
                 "x": round(px, 2),
-                "y": round(sample_corridor_y(px, pz), 2),
+                "y": round(sample_corridor_y(px, pz)[0], 2),
                 "z": round(pz, 2),
                 "lat": round(lat_p, 7),
                 "lon": round(lon_p, 7),
