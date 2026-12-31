@@ -248,6 +248,7 @@ func _build_chunked_osm_buildings(world: YemenWorld, buildings: Array) -> void:
 		var col_st := SurfaceTool.new(); col_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var has_col := false
 		var tank_xfs: Array[Transform3D] = []
+		var stair_xfs: Array[Transform3D] = []
 		var sum_c := Vector3.ZERO
 		var cnt_c := 0
 
@@ -293,31 +294,40 @@ func _build_chunked_osm_buildings(world: YemenWorld, buildings: Array) -> void:
 			var f_bot: float = minf(true_min_y - 4.5, f_top - 3.6)
 			var h: float = float(b["h"])
 			var r_top := f_top + h
-			var p_top := r_top + 0.76
+			var p_top := r_top + 0.82
 			var bkind: String = str(b["k"])
-			var style_idx: int = int(b["s"]) % 5
+			var bid: int = int(b["id"])
 			var rd: float = float(b["rd"])
 			var ch_id: int = int(b.get("ch", 0))
-			var tint_idx: int = int(b.get("tint", int(b["id"]) % 6)) % 6
+			var tint_idx: int = (bid * 37 + int(absf(cx))) % 6
 			var ibb_tints: Array[Color] = [
-				Color(1.00, 0.96, 0.88), # Warm Ibb golden sandstone
-				Color(0.94, 0.94, 0.92), # Modern Yemeni cream-grey plaster
-				Color(0.92, 0.85, 0.74), # Honey ochre traditional stone
-				Color(0.80, 0.79, 0.77), # Cool basalt-grey highland stone
-				Color(0.95, 0.89, 0.80), # Warm sand plaster
-				Color(0.87, 0.84, 0.78), # Weathered Ibb stone
+				Color(1.00, 0.96, 0.89), # Warm Ibb golden sandstone
+				Color(0.96, 0.96, 0.95), # Crisp Yemeni whitewash/limestone
+				Color(0.90, 0.84, 0.76), # Earthy ochre dressed stone
+				Color(0.84, 0.86, 0.88), # Cool modern grey plaster
+				Color(0.95, 0.88, 0.82), # Warm peach-cream sandstone
+				Color(0.82, 0.80, 0.76), # Weathered highland basalt-grey
 			]
 			var b_tint: Color = ibb_tints[tint_idx]
 
+			# Authentic Ibb urban mix: golden stone shops, dark basalt habash shops, whitewashed apartments & modern glass towers!
 			var base_bucket := 2
-			if bkind == "rural":
-				base_bucket = 4
+			if bkind == "rural" or ch_id >= 7:
+				base_bucket = 4 if (bid % 3 != 0) else 2
 			elif bkind == "hospital":
 				base_bucket = 3
-			elif bkind == "shop" or (rd < 24.0 and ch_id <= 6):
-				base_bucket = 0 if (int(b["id"]) % 2 == 0) else 1
+			elif bkind == "shop" or (rd < 28.0 and ch_id <= 6):
+				var sm := bid % 7
+				if sm <= 1: base_bucket = 0      # Golden Ibb Stone + Qamariyas + Shutters
+				elif sm <= 3: base_bucket = 1    # Dark Volcanic Basalt (حجر حبش) + White Lime + Shutters
+				elif sm <= 5: base_bucket = 2    # Whitewashed Modern Apartments
+				else: base_bucket = 3            # Modern Blue-Glass Commercial Building
 			else:
-				base_bucket = 2 if (style_idx % 3 != 0) else 1
+				var rm := bid % 5
+				if rm == 0: base_bucket = 1
+				elif rm <= 2: base_bucket = 2
+				elif rm == 3: base_bucket = 0
+				else: base_bucket = 3
 
 			for i in range(n):
 				var p0 := poly2[i]; var p1 := poly2[(i + 1) % n]
@@ -369,9 +379,17 @@ func _build_chunked_osm_buildings(world: YemenWorld, buildings: Array) -> void:
 				st_hlod.set_uv(Vector2(b2.x * 0.05, b2.y * 0.05)); st_hlod.add_vertex(Vector3(b2.x, r_top, b2.y))
 				st_hlod.set_uv(Vector2(c.x * 0.05, c.y * 0.05)); st_hlod.add_vertex(Vector3(c.x, r_top, c.y))
 
-			if int(b["id"]) % 5 < 2:
+			# Realistic Yemeni rooftop life: black water tanks (خزانات ماء) + stairwell penthouses (غرف الدرج) breaking flat boxy roofs!
+			var span_x := maxx - minx
+			var span_z := maxz - minz
+			if bid % 3 != 0:
 				var tk_y := (r_top + 0.92) if tank_is_hd else (r_top + 0.72)
-				tank_xfs.append(Transform3D(Basis.IDENTITY, Vector3(cx, tk_y, cz)))
+				tank_xfs.append(Transform3D(Basis.IDENTITY, Vector3(cx + minf(1.8, span_x * 0.15), tk_y, cz - minf(1.8, span_z * 0.15))))
+			if span_x > 8.5 and span_z > 8.5 and bid % 2 == 0:
+				var sw_w := clampf(span_x * 0.28, 2.4, 4.4)
+				var sw_d := clampf(span_z * 0.28, 2.4, 4.4)
+				var sw_h := 2.45 if (bid % 4 == 0) else 2.85
+				stair_xfs.append(Transform3D(Basis.IDENTITY.scaled(Vector3(sw_w, sw_h, sw_d)), Vector3(cx - span_x * 0.12, r_top + sw_h * 0.5, cz + span_z * 0.12)))
 
 		st_found.generate_normals(); var fm := st_found.commit()
 		if fm.get_surface_count() > 0:
@@ -394,6 +412,11 @@ func _build_chunked_osm_buildings(world: YemenWorld, buildings: Array) -> void:
 			var tmm := MultiMesh.new(); tmm.transform_format = MultiMesh.TRANSFORM_3D; tmm.mesh = tank_m; tmm.instance_count = tank_xfs.size()
 			for ti in range(tank_xfs.size()): tmm.set_instance_transform(ti, tank_xfs[ti])
 			var tmmi := MultiMeshInstance3D.new(); tmmi.multimesh = tmm; tmmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lod0_root.add_child(tmmi)
+		if not stair_xfs.is_empty():
+			var sm_b := BoxMesh.new(); sm_b.size = Vector3(1.0, 1.0, 1.0); sm_b.material = parapet_mat
+			var smm := MultiMesh.new(); smm.transform_format = MultiMesh.TRANSFORM_3D; smm.mesh = sm_b; smm.instance_count = stair_xfs.size()
+			for si in range(stair_xfs.size()): smm.set_instance_transform(si, stair_xfs[si])
+			var smmi := MultiMeshInstance3D.new(); smmi.multimesh = smm; smmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lod0_root.add_child(smmi)
 
 		# Commit single-draw-call HLOD mid-range silhouette proxy
 		st_hlod.generate_normals(); var hm := st_hlod.commit()
@@ -494,7 +517,7 @@ func _build_continuous_sidewalks_and_lamps(world: YemenWorld) -> void:
 	var city_end := mini(count - 2, world.dual_end_index + 24)
 
 	for i in range(city_end):
-		if absi(i - world.junction_index) <= 6: continue
+		if absi(i - world.junction_index) <= 4: continue
 		var p0 := world.road_points[i]; var p1 := world.road_points[i + 1]
 		var r0 := world.road_tangents[i].cross(Vector3.UP).normalized()
 		var r1 := world.road_tangents[i + 1].cross(Vector3.UP).normalized()
@@ -554,7 +577,7 @@ func _build_hero_landmarks(world: YemenWorld) -> void:
 	if world.road_points.size() < 40: return
 	var n := world.road_points.size()
 	var i_start := _find_straight_index(world, 34)
-	var i_before_majd := clampi(world.junction_index - 8, 12, n - 12)
+	var i_before_majd := clampi(world.junction_index - 11, 12, n - 12)
 	var i_after_majd := _find_straight_index(world, world.junction_index + 42)
 
 	_build_overhead_gantry(world, i_start, "مثلث المواصلات • إب", "شارع مزدوج ← تقاطع المجد الرباعي ← طلعة بعدان")
@@ -844,8 +867,10 @@ func _build_real_named_pois(world: YemenWorld, raw_pois: Array) -> void:
 			var curb_pos := rp + right * (side_sign * (world.get_road_half_width(ri) + 3.2))
 			curb_pos.y = rp.y + 0.42
 			var b_chk := resolve_building_collision(curb_pos, 1.5)
-			if not bool(b_chk["hit"]):
+			if not bool(b_chk["hit"]) and not world.is_on_cross_or_side_road(curb_pos.x, curb_pos.z, 3.2):
 				sign_pos = curb_pos
+		if world.is_on_cross_or_side_road(sign_pos.x, sign_pos.z, 2.8):
+			continue
 
 		var s_node := Node3D.new()
 		s_node.position = sign_pos
@@ -965,6 +990,7 @@ func _build_yemeni_median_ads_and_market_stalls(world: YemenWorld) -> void:
 		var right := fwd.cross(Vector3.UP).normalized()
 		var side := 1.0 if ((i / 48) % 2 == 0) else -1.0
 		var base_p := rp + right * (side * (world.get_road_half_width(i) + 3.45)) + Vector3(0.0, 0.42, 0.0)
+		if world.is_on_cross_or_side_road(base_p.x, base_p.z, 4.5): continue
 		var b_chk := resolve_building_collision(base_p, 2.4)
 		if bool(b_chk["hit"]): continue
 		var yaw := atan2(fwd.x, fwd.z)
@@ -993,7 +1019,7 @@ func _build_yemeni_median_ads_and_market_stalls(world: YemenWorld) -> void:
 		_spawn_mm("YemeniMarketPoles", pm, stall_pole_xfs)
 
 func _build_yemeni_pedestrians(world: YemenWorld) -> void:
-	# 120 Smart, Randomized Yemeni Men (Thobe & Shemagh) & Women (Abaya) visible across ALL 8.91 km (vis_end = 0.0!)
+	# 118 Smart, Randomized Yemeni Men (Thobe & Shemagh) & Women (Abaya) strictly on sidewalks — ZERO people on road or cross-roads!
 	var rng := RandomNumberGenerator.new(); rng.randomize()
 	var man_mesh := YemenWorld.extract_glb_mesh("res://assets/models/hd/world/arab_man_thobe_hd.glb")
 	var woman_mesh := YemenWorld.extract_glb_mesh("res://assets/models/hd/world/arab_woman_abaya_hd.glb")
@@ -1008,10 +1034,10 @@ func _build_yemeni_pedestrians(world: YemenWorld) -> void:
 	var max_city := mini(world.road_points.size() - 6, world.dual_end_index + 16)
 	var candidate_indices: Array[int] = []
 	for i in range(8, max_city, 6):
-		if absi(i - world.junction_index) <= 6: continue
+		if absi(i - world.junction_index) <= 10: continue
 		candidate_indices.append(i)
 	# Also add lively clusters near Waterfall turnoff, Fuel Station, and Al-Maydan village!
-	for extra_i in [954, 958, 962, 1060, 1066, 1072, 2218, 2224, 2230, 2236]:
+	for extra_i in [946, 950, 954, 1052, 1058, 1064, 2208, 2214, 2220, 2226]:
 		if extra_i < world.road_points.size() - 4:
 			candidate_indices.append(extra_i)
 
@@ -1021,8 +1047,18 @@ func _build_yemeni_pedestrians(world: YemenWorld) -> void:
 		var rp := world.road_points[ci]; var fwd := world.road_tangents[ci]
 		var right := fwd.cross(Vector3.UP).normalized()
 		var side := 1.0 if (rng.randf() > 0.45) else -1.0
-		var lateral := world.get_road_half_width(ci) + rng.randf_range(1.15, 2.25)
+		var lateral := world.get_road_half_width(ci) + rng.randf_range(1.25, 2.15)
 		var base := rp + right * (side * lateral)
+		# Strictly verify sidewalk center AND entire walking envelope stay 100% off cross-roads & intersection!
+		if world.is_on_cross_or_side_road(base.x, base.z, 3.0):
+			continue
+		var is_stand := (rng.randf() < 0.30)
+		var w_rng := 0.0 if is_stand else rng.randf_range(3.5, 8.5)
+		var end_a := base + fwd * w_rng
+		var end_b := base - fwd * w_rng
+		if world.is_on_cross_or_side_road(end_a.x, end_a.z, 2.2) or world.is_on_cross_or_side_road(end_b.x, end_b.z, 2.2):
+			is_stand = true
+			w_rng = 0.0
 		base.y = (rp.y + 0.42) if ci <= world.dual_end_index + 16 else (world.sample_terrain_height(base.x, base.z) + 0.05)
 
 		var is_w := (rng.randf() < 0.34)
@@ -1034,9 +1070,9 @@ func _build_yemeni_pedestrians(world: YemenWorld) -> void:
 		ped.walk_dir = fwd * (1.0 if rng.randf() > 0.48 else -1.0)
 		ped.inward_dir = right * side
 		ped.phase = rng.randf_range(0.0, TAU)
-		ped.is_standing = (rng.randf() < 0.28)
-		ped.speed = 0.0 if ped.is_standing else rng.randf_range(0.80, 1.55)
-		ped.walk_range = 0.0 if ped.is_standing else rng.randf_range(4.5, 13.0)
+		ped.is_standing = is_stand
+		ped.speed = 0.0 if ped.is_standing else rng.randf_range(0.80, 1.45)
+		ped.walk_range = w_rng
 		ped.scale_f = sc
 		ped.y_offset = y_off
 
@@ -1053,11 +1089,12 @@ func _build_yemeni_pedestrians(world: YemenWorld) -> void:
 
 		if count % 13 == 4 and ci <= world.dual_end_index and kiosk_mesh != null:
 			var k_pos := rp + right * (side * (world.get_road_half_width(ci) + 3.4)) + Vector3(0, 0.42, 0)
-			var chk := resolve_building_collision(k_pos, 2.2)
-			if not bool(chk["hit"]):
-				var k_sc := 1.62
-				var k_yaw := atan2(-side * right.x, -side * right.z)
-				kiosk_xfs.append(Transform3D(Basis(Vector3.UP, k_yaw).scaled(Vector3(k_sc, k_sc, k_sc)), k_pos + Vector3(0.0, 0.916 * k_sc, 0.0)))
+			if not world.is_on_cross_or_side_road(k_pos.x, k_pos.z, 3.5):
+				var chk := resolve_building_collision(k_pos, 2.2)
+				if not bool(chk["hit"]):
+					var k_sc := 1.62
+					var k_yaw := atan2(-side * right.x, -side * right.z)
+					kiosk_xfs.append(Transform3D(Basis(Vector3.UP, k_yaw).scaled(Vector3(k_sc, k_sc, k_sc)), k_pos + Vector3(0.0, 0.916 * k_sc, 0.0)))
 
 	# Note: visibility_range_end = 0.0 ensures pedestrians NEVER vanish when player drives >260m from origin!
 	if man_mesh != null and not man_xfs.is_empty():

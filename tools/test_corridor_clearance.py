@@ -147,8 +147,16 @@ def main():
             if gap > 0.65:
                 urban_void_count += 1
 
+    # 4. Verify ZERO Self-Overlapping Road Knots (e.g., folded tiny OSM roundabouts!)
+    knot_count = 0
+    for i in range(len(road)):
+        for j in range(i + 5, min(len(road), i + 25)):
+            if math.hypot(road[i]["x"] - road[j]["x"], road[i]["z"] - road[j]["z"]) < 5.0:
+                knot_count += 1
+                break
+
     print(f"[QUALITY GATE] Checked {len(buildings)} OSM polygons across {len(segs)} spline segments (max step {max_step:.2f}m).")
-    print(f"[QUALITY GATE] Grade violations: {len(grade_violations)} | Building overlaps: {len(b_violations)} | Terrain poke: {poke_count} | Urban under-road voids: {urban_void_count} (max gap {max_urban_gap:.2f}m)")
+    print(f"[QUALITY GATE] Grade violations: {len(grade_violations)} | Building overlaps: {len(b_violations)} | Terrain poke: {poke_count} | Urban under-road voids: {urban_void_count} (max gap {max_urban_gap:.2f}m) | Self-overlap knots: {knot_count}")
 
     if grade_violations:
         print(f"[QUALITY GATE FAILED] Grade cap violations: {grade_violations[:5]}")
@@ -162,8 +170,11 @@ def main():
     if urban_void_count > 0:
         print(f"[QUALITY GATE FAILED] {urban_void_count} urban road points have >0.65m under-road fall-through void!")
         sys.exit(1)
+    if knot_count > 0:
+        print(f"[QUALITY GATE FAILED] {knot_count} self-overlapping road knots detected!")
+        sys.exit(1)
 
-    print("[QUALITY GATE] PASSED 100% — 0 grade violations, 0 building overlaps, 0 terrain pokes, 0 under-road voids!")
+    print("[QUALITY GATE] PASSED 100% — 0 grade violations, 0 building overlaps, 0 terrain pokes, 0 under-road voids, 0 road knots!")
 
 
 if __name__ == "__main__":

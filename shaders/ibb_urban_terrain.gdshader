@@ -34,31 +34,36 @@ void fragment() {
 
 	// Iconic Yemeni Jabal Ba'dan stone-walled green agricultural terraces (مدرجات إب الخضراء)
 	float terrace_step = fract(v_world_pos.y * 0.34);
-	float terrace_wall = smoothstep(0.82, 0.95, terrace_step) * smoothstep(0.56, 0.88, v_up) * (1.0 - v_urban);
-	float terrace_shade = mix(0.86, 1.06, smoothstep(0.0, 0.35, terrace_step));
+	float terrace_wall = smoothstep(0.80, 0.94, terrace_step) * smoothstep(0.54, 0.88, v_up) * (1.0 - v_urban);
+	float terrace_shade = mix(0.80, 1.08, smoothstep(0.0, 0.38, terrace_step));
 
 	// Basalt volcanic cliff cut-slopes with subtle geological strata bands
-	float cliff = smoothstep(0.84, 0.54, v_up);
-	float strata = 0.86 + 0.18 * sin(v_world_pos.y * 1.45 + sin(v_world_pos.x * 0.08 + v_world_pos.z * 0.08) * 1.6);
-	vec3 basalt_cliff = rock_c * vec3(0.56, 0.52, 0.46) * strata;
-	vec3 terrace_stone = rock_c * vec3(0.76, 0.72, 0.62);
+	float cliff = smoothstep(0.82, 0.52, v_up);
+	float strata = 0.82 + 0.22 * sin(v_world_pos.y * 1.45 + sin(v_world_pos.x * 0.08 + v_world_pos.z * 0.08) * 1.6);
+	vec3 basalt_cliff = rock_c * vec3(0.42, 0.40, 0.36) * strata;
+	vec3 terrace_stone = rock_c * vec3(0.58, 0.55, 0.48);
 
-	// Rich Ibb emerald farmland, deep highland forest & sunlit alpine meadows
-	float crop_rows = 0.92 + 0.12 * sin(v_world_pos.x * 0.38 + v_world_pos.z * 0.24);
-	vec3 farm_green = soil_c * vec3(0.36, 0.74, 0.24) * crop_rows * terrace_shade;
-	vec3 forest_green = soil_c * vec3(0.24, 0.56, 0.19) * macro;
-	vec3 mtn_meadow = soil_c * mix(vec3(0.54, 0.66, 0.32), vec3(0.38, 0.62, 0.26), elev_t) * macro * terrace_shade;
-	vec3 urban_earth = soil_c * vec3(0.84, 0.78, 0.68);
+	// Rich deep Ibb emerald farmland, highland oak/acacia forest & terraced green mountain slopes
+	float crop_rows = 0.88 + 0.16 * sin(v_world_pos.x * 0.38 + v_world_pos.z * 0.24);
+	vec3 farm_green = soil_c * vec3(0.24, 0.56, 0.16) * crop_rows * terrace_shade;
+	vec3 forest_green = soil_c * vec3(0.16, 0.42, 0.13) * macro;
+	vec3 mtn_meadow = soil_c * mix(vec3(0.32, 0.48, 0.20), vec3(0.22, 0.46, 0.17), elev_t) * macro * terrace_shade;
 
-	vec3 veg_col = mix(mtn_meadow, farm_green, smoothstep(0.12, 0.72, v_sat_green));
-	veg_col = mix(veg_col, forest_green, smoothstep(0.15, 0.75, v_sat_forest) * 0.65);
+	// Realistic weathered Yemeni urban ground (crushed basalt-stone courtyards & grey-tan street gravel, not bare mud!)
+	float parcel_grid = smoothstep(0.35, 0.65, sin(v_world_pos.x * 0.16) * cos(v_world_pos.z * 0.16) * 0.5 + 0.5);
+	vec3 urban_stone = rock_c * vec3(0.64, 0.62, 0.58);
+	vec3 urban_gravel = soil_c * vec3(0.62, 0.57, 0.49);
+	vec3 urban_earth = mix(urban_stone, urban_gravel, parcel_grid * 0.58);
+
+	vec3 veg_col = mix(mtn_meadow, farm_green, smoothstep(0.10, 0.68, v_sat_green));
+	veg_col = mix(veg_col, forest_green, smoothstep(0.14, 0.72, v_sat_forest) * 0.65);
 
 	// Blend stone terrace walls & volcanic mountain cliff faces naturally
-	vec3 mtn_col = mix(veg_col, terrace_stone, terrace_wall * 0.72);
+	vec3 mtn_col = mix(veg_col, terrace_stone, terrace_wall * 0.78);
 	mtn_col = mix(mtn_col, basalt_cliff, cliff);
 	vec3 col = mix(mtn_col, urban_earth, smoothstep(0.12, 0.75, v_urban));
 
-	ALBEDO = col * mix(1.0, 0.68, wetness);
-	ROUGHNESS = mix(0.92, 0.32, wetness);
+	ALBEDO = col * mix(1.0, 0.64, wetness);
+	ROUGHNESS = mix(0.94, 0.30, wetness);
 	METALLIC = 0.0;
 }

@@ -244,7 +244,7 @@ def build_waterfall_access_road(road: list, terrain: dict, buildings: list) -> d
     A ~100m descending side road branches WNW off the main road right at ri=964 (x=2098.3, y=214.2, z=-2393.2)
     down ~14m into the green gorge terrace at (2024.0, 200.2, -2452.0) where the waterfall cascades!
     """
-    branch_ri = 964
+    branch_ri = min(range(len(road)), key=lambda i: math.hypot(road[i]["x"] - 2098.3, road[i]["z"] - (-2393.2)))
     p_start = road[branch_ri]
     # 5 control points forming the exact WNW ~102m drivable descent road seen on Esri Z18
     ctrl = [
@@ -579,8 +579,160 @@ def seal_terrain_and_snap_all(d: dict) -> dict:
     }
 
 
+def unknot_almajd_and_start(d: dict) -> dict:
+    """
+    Idempotently removes two OSM geometry knots from the main boulevard:
+      1. Al-Muwassalat start hook (road[0..4] U-turn before road[5])
+      2. Al-Majd 360-degree tiny roundabout self-overlap knot (dist < 2.5m between non-adjacent indices!)
+    Re-anchors junctionIndex, dualEndIndex, waterfallIndex, almajdBranches, and POI ri/rd cleanly.
+    """
+    road = d["road"]
+    meta = d["meta"]
+    removed_knot_pts = 0
+
+    # 1. Straighten Al-Muwassalat start hook if road[0..4] folds back toward road[5]
+    if len(road) > 10:
+        d05 = math.hypot(road[0]["x"] - road[5]["x"], road[0]["z"] - road[5]["z"])
+        if d05 < 10.0:
+            p5 = road[5]
+            p6 = road[6]
+            dx = p6["x"] - p5["x"]
+            dz = p6["z"] - p5["z"]
+            l = max(0.001, math.hypot(dx, dz))
+            ux, uz = dx / l, dz / l
+            dy_step = p6["y"] - p5["y"]
+            for k in range(5):
+                back = (5 - k) * 4.0
+                road[k]["x"] = round(p5["x"] - ux * back, 2)
+                road[k]["z"] = round(p5["z"] - uz * back, 2)
+                road[k]["y"] = round(p5["y"] - dy_step * (5 - k), 3)
+
+    # 2. Detect & remove any self-overlapping roundabout knot near Al-Majd (i in 225..255)
+    knot_lo, knot_hi = -1, -1
+    best_dist = 3.0
+    for i in range(max(0, 225), min(len(road), 252)):
+        for j in range(i + 5, min(len(road), i + 18)):
+            dist = math.hypot(road[i]["x"] - road[j]["x"], road[i]["z"] - road[j]["z"])
+            if dist < best_dist:
+                best_dist = dist
+                knot_lo, knot_hi = i, j
+
+    if knot_lo >= 0 and knot_hi > knot_lo:
+        # Bridge cleanly from knot_lo - 1 straight to knot_hi + 1 with evenly spaced ~4m collinear points!
+        a_idx = max(0, knot_lo - 1)
+        b_idx = min(len(road) - 1, knot_hi + 1)
+        pa = road[a_idx]
+        pb = road[b_idx]
+        span = math.hypot(pb["x"] - pa["x"], pb["z"] - pa["z"])
+        n_steps = max(2, int(round(span / 4.0)))
+        bridge = []
+        for s in range(1, n_steps):
+            t = s / float(n_steps)
+            bridge.append({
+                "x": round(pa["x"] + (pb["x"] - pa["x"]) * t, 2),
+                "y": round(pa["y"] + (pb["y"] - pa["y"]) * t, 3),
+                "z": round(pa["z"] + (pb["z"] - pa["z"]) * t, 2),
+                "d": pa["d"],
+                "w": pa["w"],
+                "sg": pa["sg"],
+            })
+        old_mid = (b_idx - a_idx - 1)
+        removed_knot_pts = old_mid - len(bridge)
+        road = road[: a_idx + 1] + bridge + road[b_idx:]
+        d["road"] = road
+
+        # Shift index references past b_idx cleanly!
+        new_ji = a_idx + max(1, len(bridge) // 2)
+        meta["junctionIndex"] = new_ji
+        meta["dualEndIndex"] = int(meta.get("dualEndIndex", 609)) - removed_knot_pts
+        meta["waterfallIndex"] = int(meta.get("waterfallIndex", 971)) - removed_knot_pts
+
+    ji = int(meta["junctionIndex"])
+    # Enforce silky <= 2.2% grade through Al-Majd junction zone (sg==2) with smooth transition into sg==1 & sg==3!
+    e_lo = max(0, ji - 75)
+    e_hi = min(len(road) - 1, ji + 75)
+    for _pass in range(160):
+        for k in range(e_lo, e_hi):
+            ds = max(0.5, math.hypot(road[k + 1]["x"] - road[k]["x"], road[k + 1]["z"] - road[k]["z"]))
+            sg = int(road[k]["sg"])
+            cap = 0.023 if sg == 2 else (0.048 if sg == 1 else 0.086)
+            max_dy = ds * cap
+            dy = road[k + 1]["y"] - road[k]["y"]
+            if abs(dy) > max_dy:
+                excess = abs(dy) - max_dy
+                sgn = 1.0 if dy > 0.0 else -1.0
+                if k > e_lo:
+                    road[k]["y"] += sgn * excess * 0.5
+                if k + 1 < e_hi:
+                    road[k + 1]["y"] -= sgn * excess * 0.5
+    for k in range(e_lo, e_hi + 1):
+        road[k]["y"] = round(road[k]["y"], 3)
+
+    jpt = road[ji]
+    meta["junctionCenter"] = [round(jpt["x"], 2), round(jpt["y"], 3), round(jpt["z"], 2)]
+
+    # 3. Clean both Al-Majd cross-branches so they radiate cleanly OUTWARD from junctionCenter (no backward stub!)
+    branches = d.get("almajdBranches", {})
+    for bk in ("hospitalRight", "maytamNorth"):
+        arr = branches.get(bk, [])
+        if len(arr) < 4:
+            continue
+        # Outward unit direction toward far end of branch
+        far = arr[min(8, len(arr) - 1)]
+        ox = far["x"] - jpt["x"]
+        oz = far["z"] - jpt["z"]
+        ol = max(0.001, math.hypot(ox, oz))
+        ux, uz = ox / ol, oz / ol
+        # Keep only points strictly forward along (ux, uz) at distance >= 5.5m from junctionCenter, prepend exact junctionCenter!
+        cleaned = [{"x": round(jpt["x"], 2), "y": round(jpt["y"], 3), "z": round(jpt["z"], 2)}]
+        for pt in arr:
+            dx = pt["x"] - jpt["x"]
+            dz = pt["z"] - jpt["z"]
+            proj = dx * ux + dz * uz
+            if proj >= 5.5:
+                cleaned.append(pt)
+        # Smooth first 3 branch points' elevation cleanly from jpt.y so zero vertical step at junction!
+        for k in range(1, min(4, len(cleaned))):
+            t = k / 4.0
+            cleaned[k]["y"] = round(jpt["y"] * (1.0 - t) + cleaned[k]["y"] * t, 3)
+        branches[bk] = cleaned
+
+    # 4. Recompute POI nearest road index & distance cleanly on unknotted road
+    for p in d.get("pois", []):
+        best_i = 0
+        best_d = 1e9
+        for i, rp in enumerate(road):
+            dd = math.hypot(p["x"] - rp["x"], p["z"] - rp["z"])
+            if dd < best_d:
+                best_d = dd
+                best_i = i
+        p["ri"] = best_i
+        p["rd"] = round(best_d, 2)
+
+    # Recompute exact totalDistanceMeters
+    tot = 0.0
+    for i in range(1, len(road)):
+        tot += math.hypot(road[i]["x"] - road[i - 1]["x"], road[i]["z"] - road[i - 1]["z"])
+    meta["totalDistanceMeters"] = round(tot, 1)
+
+    return {
+        "removed_knot_pts": removed_knot_pts,
+        "junctionIndex": ji,
+        "dualEndIndex": int(meta["dualEndIndex"]),
+        "waterfallIndex": int(meta["waterfallIndex"]),
+        "road_len": len(road),
+    }
+
+
 def main():
     d = json.loads(DATA_PATH.read_text(encoding="utf-8"))
+
+    # 0. Remove Al-Majd 360-degree OSM roundabout knot & Al-Muwassalat start hook!
+    knot_stats = unknot_almajd_and_start(d)
+    print(
+        f"[UNKNOT ROAD] removed={knot_stats['removed_knot_pts']} knot pts | road_len={knot_stats['road_len']} | "
+        f"junctionIndex={knot_stats['junctionIndex']} | dualEndIndex={knot_stats['dualEndIndex']} | waterfallIndex={knot_stats['waterfallIndex']}"
+    )
 
     # 1. Calibrated GlobalBuildingAtlas LoD1 3D heights
     gba_stats = fuse_gba_heights(d["buildings"], d["road"])
@@ -615,19 +767,23 @@ def main():
         f"urban={sat_stats['urban_cells']}"
     )
 
-    # 6. Update checkpoints & metadata for Open World v14 (8.91 km)
+    # 6. Update checkpoints & metadata for Open World v15 (exact unknotted indices!)
+    ji = int(d["meta"]["junctionIndex"])
+    wf_i = int(d["waterfallAccess"]["branchRoadIndex"])
+    de_i = int(d["meta"]["dualEndIndex"])
+    n_r = len(d["road"])
     d["checkpoints"] = [
         {"id": "cp1_almuwassalat", "name": "1. مثلث المواصلات ومحطة مارح (0.0 كم)", "index": 18},
-        {"id": "cp2_before_almajd", "name": "2. تقاطع المجد الرباعي ومستشفى المجد (0.9 كم)", "index": 229},
-        {"id": "cp3_after_almajd", "name": "3. بداية طلعة بعدان المزدوجة (1.1 كم)", "index": 269},
-        {"id": "cp4_taj_ibb", "name": "4. جامع حُمران ومنتزه تاج إب (2.4 كم)", "index": 592},
-        {"id": "cp5_waterfall_naqil", "name": "5. مفترق شلال إب (نزلة 100م) وبقالة الشلال (3.9 كم)", "index": 958},
-        {"id": "cp6_ras_alnaqil", "name": "6. محطة جبل بعدان ورأس النقيل (5.0 كم)", "index": 1070},
-        {"id": "cp7_almaydan", "name": "7. الميدان — جبل بعدان (8.9 كم)", "index": 2231},
+        {"id": "cp2_before_almajd", "name": "2. تقاطع المجد الرباعي ومستشفى المجد (0.9 كم)", "index": max(20, ji - 16)},
+        {"id": "cp3_after_almajd", "name": "3. بداية طلعة بعدان المزدوجة (1.1 كم)", "index": min(n_r - 20, ji + 24)},
+        {"id": "cp4_taj_ibb", "name": "4. جامع حُمران ومنتزه تاج إب (2.4 كم)", "index": max(ji + 40, de_i - 17)},
+        {"id": "cp5_waterfall_naqil", "name": "5. مفترق شلال إب (نزلة 100م) وبقالة الشلال (3.9 كم)", "index": max(de_i + 20, wf_i - 6)},
+        {"id": "cp6_ras_alnaqil", "name": "6. محطة جبل بعدان ورأس النقيل (5.0 كم)", "index": min(n_r - 30, wf_i + 106)},
+        {"id": "cp7_almaydan", "name": "7. الميدان — جبل بعدان (8.9 كم)", "index": n_r - 18},
     ]
 
     meta = d["meta"]
-    meta["routeName"] = "محاكي إب المفتوح v14: مثلث المواصلات ← المجد ← تاج إب ← شلال إب ← النقيل ← الميدان (8.91 كم)"
+    meta["routeName"] = "محاكي إب المفتوح v15: مثلث المواصلات ← المجد ← تاج إب ← شلال إب ← النقيل ← الميدان (8.91 كم)"
     meta["source"] = (
         "OpenStreetMap (ODbL) + Overture Maps Places (CDLA-Permissive-2.0) + "
         "GlobalBuildingAtlas LoD1 (TUM) + Mapzen Terrarium DEM + Esri World Imagery"

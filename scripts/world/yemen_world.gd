@@ -230,14 +230,14 @@ func _setup_atmosphere() -> void:
 	env.glow_enabled = false
 	env.adjustment_enabled = false
 
-	# True Yemeni highland atmospheric aerial-perspective depth fog (gives Jabal Ba'dan epic scale!)
+	# Crisp Yemeni highland depth perspective (keeps Jabal Ba'dan lush emerald-green, zero washed-out beige haze!)
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	env.fog_light_color = _target_fog_color
-	env.fog_light_energy = 1.05
+	env.fog_light_energy = 0.82
 	env.fog_density = _target_fog_density
-	env.fog_aerial_perspective = 0.48
-	env.fog_sky_affect = 0.22
+	env.fog_aerial_perspective = 0.16
+	env.fog_sky_affect = 0.12
 
 	world_env.environment = env
 	add_child(world_env)
@@ -488,10 +488,10 @@ func _build_dual_and_mountain_highway() -> void:
 				has_wall = true
 
 		# Solid Yemeni Basalt Stone Retaining Wall / Shoulder Embankment anchored cleanly into bedrock (steep vertical walls on switchbacks!)
-		if absi(i - junction_index) > 3 and absi(i - waterfall_index) > 4:
+		if absi(i - junction_index) > 5 and absi(i - waterfall_index) > 4:
 			var is_mtn_seg := (i > dual_end_index - 10)
-			var ap_out0 := hw0 + (1.65 if is_mtn_seg else 4.0)
-			var ap_out1 := hw1 + (1.65 if is_mtn_seg else 4.0)
+			var ap_out0 := hw0 + (1.65 if is_mtn_seg else 2.8)
+			var ap_out1 := hw1 + (1.65 if is_mtn_seg else 2.8)
 			var al_p0 := p0 - r0 * ap_out0; var ar_p0 := p0 + r0 * ap_out0
 			var al_p1 := p1 - r1 * ap_out1; var ar_p1 := p1 + r1 * ap_out1
 			var max_drop := 15.0 if is_mtn_seg else 5.5
@@ -691,10 +691,10 @@ static func _find_first_mesh(node: Node) -> Mesh:
 	return null
 
 func _build_almajd_4way_intersection(branches: Dictionary) -> void:
-	# AIRTIGHT ZERO-GAP AL-MAJD 4-WAY INTERSECTION (v14):
-	# 1. Solid continuous paved 4-Way Asphalt Plaza anchored -4m deep into terrain (ZERO corner fall-through gaps!)
-	# 2. Both real OSM cross-branches (hospitalRight & maytamNorth) with full sidewalks, yellow-black curbs & basalt retaining aprons
-	# 3. Real branch-aligned crosswalk stripes projected cleanly onto EACH actual road slope (ZERO floating crosswalks / white blobs!)
+	# SEAMLESS SLOPE-MATCHED AL-MAJD 4-WAY INTERSECTION (v15 — ZERO Z-fighting, ZERO crossed white stripes, ZERO diagonal apron walls!):
+	# 1. Single slope-matched plain asphalt junction box sitting flush on the unknotted main boulevard plane (+0.012m)
+	# 2. Both real OSM cross-branches (hospitalRight & maytamNorth) start cleanly AT the junction edge (i >= 1) — never overlapping main road stripes!
+	# 3. Clean 4-arm crosswalks strictly OUTSIDE the junction box on each arm.
 	var b_st := SurfaceTool.new(); b_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var bm_st := SurfaceTool.new(); bm_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var bsw_st := SurfaceTool.new(); bsw_st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -702,43 +702,45 @@ func _build_almajd_4way_intersection(branches: Dictionary) -> void:
 	var cw_st := SurfaceTool.new(); cw_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var has_b := false; var has_bm := false; var has_bsw := false; var has_bap := false
 
-	# Solid 4-Way Intersection Asphalt Deck covering all 4 junction corners seamlessly (radius ~21m + deep skirt!)
-	var j_fwd := road_tangents[clampi(junction_index, 0, road_tangents.size() - 1)]
+	# Compute exact local boulevard slope plane at junction_index so intersection deck NEVER steps above or sinks below the road!
+	var j_idx := clampi(junction_index, 3, road_points.size() - 4)
+	var p_back := road_points[j_idx - 3]
+	var p_fwd := road_points[j_idx + 3]
+	var j_fwd_3d := p_fwd - p_back
+	var j_len_xz := maxf(1.0, Vector2(j_fwd_3d.x, j_fwd_3d.z).length())
+	var j_slope_y := j_fwd_3d.y / j_len_xz
+	var j_fwd := Vector3(j_fwd_3d.x, 0.0, j_fwd_3d.z).normalized()
 	var j_right := j_fwd.cross(Vector3.UP).normalized()
-	var jc_y := junction_center.y + 0.272
-	var j_rad := 17.8
-	var plaza_pts: Array[Vector3] = []
-	for k in range(8):
-		var ang := float(k) * TAU / 8.0 + PI / 8.0
-		var ox := cos(ang) * j_rad
-		var oz := sin(ang) * j_rad
-		var wp := junction_center + j_right * ox + j_fwd * oz
-		plaza_pts.append(Vector3(wp.x, jc_y, wp.z))
+	var j_hw := get_road_half_width(j_idx) + 0.55 # ~8.2m half-width
+	var j_hl := 9.8 # +/-9.8m along main boulevard
 
+	# 4x4 subdivided slope-matched plain asphalt junction deck (flush +0.012m above dual_st to cleanly mask center stripes inside box!)
 	var p_st := SurfaceTool.new(); p_st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var jc_top := Vector3(junction_center.x, jc_y, junction_center.z)
-	for k in range(8):
-		var a := plaza_pts[k]
-		var b := plaza_pts[(k + 1) % 8]
-		p_st.set_uv(Vector2(0.5, 0.5)); p_st.add_vertex(jc_top)
-		p_st.set_uv(Vector2((a.x - jc_top.x) / 14.0, (a.z - jc_top.z) / 14.0)); p_st.add_vertex(a)
-		p_st.set_uv(Vector2((b.x - jc_top.x) / 14.0, (b.z - jc_top.z) / 14.0)); p_st.add_vertex(b)
-		# Deep solid beveled apron skirt around the plaza perimeter into terrain bedrock (ZERO edge voids!)
-		var a_out := jc_top + (a - jc_top).normalized() * (j_rad + 5.0)
-		var b_out := jc_top + (b - jc_top).normalized() * (j_rad + 5.0)
-		var a_bot := Vector3(a_out.x, minf(jc_y - 0.15, sample_terrain_height(a_out.x, a_out.z) - 2.6), a_out.z)
-		var b_bot := Vector3(b_out.x, minf(jc_y - 0.15, sample_terrain_height(b_out.x, b_out.z) - 2.6), b_out.z)
-		bap_st.set_uv(Vector2(0, 0)); bap_st.add_vertex(a); bap_st.set_uv(Vector2(1, 0)); bap_st.add_vertex(b); bap_st.set_uv(Vector2(0, 1)); bap_st.add_vertex(a_bot)
-		bap_st.set_uv(Vector2(1, 0)); bap_st.add_vertex(b); bap_st.set_uv(Vector2(1, 1)); bap_st.add_vertex(b_bot); bap_st.set_uv(Vector2(0, 1)); bap_st.add_vertex(a_bot)
-		has_bap = true
+	var divs := 4
+	for iz in range(divs):
+		var tz0 := lerpf(-j_hl, j_hl, float(iz) / float(divs))
+		var tz1 := lerpf(-j_hl, j_hl, float(iz + 1) / float(divs))
+		for ix in range(divs):
+			var tx0 := lerpf(-j_hw, j_hw, float(ix) / float(divs))
+			var tx1 := lerpf(-j_hw, j_hw, float(ix + 1) / float(divs))
+			var v00 := junction_center + j_right * tx0 + j_fwd * tz0; v00.y = junction_center.y + tz0 * j_slope_y + 0.292
+			var v10 := junction_center + j_right * tx1 + j_fwd * tz0; v10.y = junction_center.y + tz0 * j_slope_y + 0.292
+			var v01 := junction_center + j_right * tx0 + j_fwd * tz1; v01.y = junction_center.y + tz1 * j_slope_y + 0.292
+			var v11 := junction_center + j_right * tx1 + j_fwd * tz1; v11.y = junction_center.y + tz1 * j_slope_y + 0.292
+			p_st.set_uv(Vector2(tx0 / 12.0, tz0 / 12.0)); p_st.add_vertex(v00)
+			p_st.set_uv(Vector2(tx0 / 12.0, tz1 / 12.0)); p_st.add_vertex(v01)
+			p_st.set_uv(Vector2(tx1 / 12.0, tz0 / 12.0)); p_st.add_vertex(v10)
+			p_st.set_uv(Vector2(tx1 / 12.0, tz0 / 12.0)); p_st.add_vertex(v10)
+			p_st.set_uv(Vector2(tx0 / 12.0, tz1 / 12.0)); p_st.add_vertex(v01)
+			p_st.set_uv(Vector2(tx1 / 12.0, tz1 / 12.0)); p_st.add_vertex(v11)
 
 	p_st.generate_normals()
 	var pm := p_st.commit()
 	var plaza_mat := StandardMaterial3D.new()
 	plaza_mat.albedo_texture = load("res://assets/textures/pbr_yemen/yemen_asphalt_diff.jpg")
 	plaza_mat.normal_enabled = true; plaza_mat.normal_texture = load("res://assets/textures/pbr_yemen/yemen_asphalt_nor.jpg")
-	plaza_mat.albedo_color = Color(0.76, 0.77, 0.80); plaza_mat.roughness = 0.86; plaza_mat.metallic = 0.02
-	plaza_mat.uv1_triplanar = true; plaza_mat.uv1_scale = Vector3(0.10, 0.10, 0.10)
+	plaza_mat.albedo_color = Color(0.68, 0.70, 0.73); plaza_mat.roughness = 0.88; plaza_mat.metallic = 0.02
+	plaza_mat.uv1_triplanar = true; plaza_mat.uv1_scale = Vector3(0.11, 0.11, 0.11)
 	pm.surface_set_material(0, plaza_mat)
 	var p_mi := MeshInstance3D.new(); p_mi.name = "AlMajdSolidIntersectionPlaza"; p_mi.mesh = pm
 	p_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -747,25 +749,38 @@ func _build_almajd_4way_intersection(branches: Dictionary) -> void:
 	# Build unified cross-traffic polyline (maytamNorth reversed -> junction -> hospitalRight) for smart cross-traffic AI!
 	almajd_cross_points.clear()
 	var may_arr: Array = branches.get("maytamNorth", [])
-	for k in range(may_arr.size() - 1, -1, -1):
+	for k in range(may_arr.size() - 1, 0, -1):
 		var mp: Dictionary = may_arr[k]
 		almajd_cross_points.append(Vector3(float(mp["x"]), float(mp["y"]), float(mp["z"])))
 	almajd_cross_points.append(junction_center)
 	var hosp_arr: Array = branches.get("hospitalRight", [])
-	for k in range(hosp_arr.size()):
+	for k in range(1, hosp_arr.size()):
 		var hp: Dictionary = hosp_arr[k]
 		almajd_cross_points.append(Vector3(float(hp["x"]), float(hp["y"]), float(hp["z"])))
 
 	var keys: Array[String] = ["hospitalRight", "maytamNorth"]
 	for bk in keys:
 		var pts: Array = branches.get(bk, [])
-		if pts.size() < 2:
+		if pts.size() < 3:
 			continue
-		var hw := 7.2
+		var hw := 7.0
 		var v_acc := 0.0
-		for i in range(pts.size() - 1):
-			var p0 := Vector3(float(pts[i]["x"]), float(pts[i]["y"]) + 0.268, float(pts[i]["z"]))
-			var p1 := Vector3(float(pts[i + 1]["x"]), float(pts[i + 1]["y"]) + 0.268, float(pts[i + 1]["z"]))
+		# Compute clean outward branch unit vector so we anchor vertex 0 EXACTLY at the edge of AlMajdSolidIntersectionPlaza!
+		var p_far := Vector3(float(pts[mini(3, pts.size() - 1)]["x"]), float(pts[mini(3, pts.size() - 1)]["y"]), float(pts[mini(3, pts.size() - 1)]["z"]))
+		var out_dir := Vector3(p_far.x - junction_center.x, 0.0, p_far.z - junction_center.z).normalized()
+		var edge_start := junction_center + out_dir * (j_hw - 0.15)
+		var edge_proj_fwd := (edge_start - junction_center).dot(j_fwd)
+		edge_start.y = junction_center.y + edge_proj_fwd * j_slope_y
+
+		var clean_pts: Array[Vector3] = [edge_start]
+		for k in range(1, pts.size()):
+			var qp := Vector3(float(pts[k]["x"]), float(pts[k]["y"]), float(pts[k]["z"]))
+			if Vector2(qp.x - junction_center.x, qp.z - junction_center.z).length() > j_hw + 1.5:
+				clean_pts.append(qp)
+
+		for i in range(clean_pts.size() - 1):
+			var p0 := clean_pts[i] + Vector3(0.0, 0.285, 0.0)
+			var p1 := clean_pts[i + 1] + Vector3(0.0, 0.285, 0.0)
 			var dir := Vector3(p1.x - p0.x, 0.0, p1.z - p0.z)
 			if dir.length_squared() < 0.04:
 				continue
@@ -782,49 +797,49 @@ func _build_almajd_4way_intersection(branches: Dictionary) -> void:
 			b_st.set_uv(Vector2(1, v0)); b_st.add_vertex(ri0); b_st.set_uv(Vector2(0, v1)); b_st.add_vertex(l1); b_st.set_uv(Vector2(1, v1)); b_st.add_vertex(ri1)
 			has_b = true
 
-			# Continuous Yellow-Black Curbed Sidewalks & Deep Basalt Retaining Aprons on BOTH sides of cross-branches!
-			if i >= 2:
+			# Continuous Yellow-Black Curbed Sidewalks & Steep Tight Basalt Retaining Walls starting cleanly OUTSIDE main sidewalk!
+			if i >= 1:
 				var sw_h := 0.14
 				var sw_v0 := v0 * 2.5; var sw_v1 := v1 * 2.5
-				var sli0 := l0 + Vector3(0, sw_h, 0); var slo0 := l0 - r * 2.4 + Vector3(0, sw_h, 0)
-				var sli1 := l1 + Vector3(0, sw_h, 0); var slo1 := l1 - r * 2.4 + Vector3(0, sw_h, 0)
+				var sli0 := l0 + Vector3(0, sw_h, 0); var slo0 := l0 - r * 2.3 + Vector3(0, sw_h, 0)
+				var sli1 := l1 + Vector3(0, sw_h, 0); var slo1 := l1 - r * 2.3 + Vector3(0, sw_h, 0)
 				bsw_st.set_uv(Vector2(0, sw_v0)); bsw_st.add_vertex(slo0); bsw_st.set_uv(Vector2(0, sw_v1)); bsw_st.add_vertex(slo1); bsw_st.set_uv(Vector2(1, sw_v0)); bsw_st.add_vertex(sli0)
 				bsw_st.set_uv(Vector2(1, sw_v0)); bsw_st.add_vertex(sli0); bsw_st.set_uv(Vector2(0, sw_v1)); bsw_st.add_vertex(slo1); bsw_st.set_uv(Vector2(1, sw_v1)); bsw_st.add_vertex(sli1)
 
-				var sri0 := ri0 + Vector3(0, sw_h, 0); var sro0 := ri0 + r * 2.4 + Vector3(0, sw_h, 0)
-				var sri1 := ri1 + Vector3(0, sw_h, 0); var sro1 := ri1 + r * 2.4 + Vector3(0, sw_h, 0)
+				var sri0 := ri0 + Vector3(0, sw_h, 0); var sro0 := ri0 + r * 2.3 + Vector3(0, sw_h, 0)
+				var sri1 := ri1 + Vector3(0, sw_h, 0); var sro1 := ri1 + r * 2.3 + Vector3(0, sw_h, 0)
 				bsw_st.set_uv(Vector2(1, sw_v0)); bsw_st.add_vertex(sri0); bsw_st.set_uv(Vector2(1, sw_v1)); bsw_st.add_vertex(sri1); bsw_st.set_uv(Vector2(0, sw_v0)); bsw_st.add_vertex(sro0)
 				bsw_st.set_uv(Vector2(0, sw_v0)); bsw_st.add_vertex(sro0); bsw_st.set_uv(Vector2(1, sw_v1)); bsw_st.add_vertex(sri1); bsw_st.set_uv(Vector2(0, sw_v1)); bsw_st.add_vertex(sro1)
 				has_bsw = true
 
-				var al_p0 := slo0 - r * 3.8; var al_p1 := slo1 - r * 3.8
-				var ar_p0 := sro0 + r * 3.8; var ar_p1 := sro1 + r * 3.8
-				var alb0 := Vector3(al_p0.x, minf(p0.y - 0.15, sample_terrain_height(al_p0.x, al_p0.z) - 2.8), al_p0.z)
-				var alb1 := Vector3(al_p1.x, minf(p1.y - 0.15, sample_terrain_height(al_p1.x, al_p1.z) - 2.8), al_p1.z)
-				var arb0 := Vector3(ar_p0.x, minf(p0.y - 0.15, sample_terrain_height(ar_p0.x, ar_p0.z) - 2.8), ar_p0.z)
-				var arb1 := Vector3(ar_p1.x, minf(p1.y - 0.15, sample_terrain_height(ar_p1.x, ar_p1.z) - 2.8), ar_p1.z)
+				var al_p0 := slo0 - r * 1.4; var al_p1 := slo1 - r * 1.4
+				var ar_p0 := sro0 + r * 1.4; var ar_p1 := sro1 + r * 1.4
+				var alb0 := Vector3(al_p0.x, minf(p0.y - 0.15, sample_terrain_height(al_p0.x, al_p0.z) - 2.2), al_p0.z)
+				var alb1 := Vector3(al_p1.x, minf(p1.y - 0.15, sample_terrain_height(al_p1.x, al_p1.z) - 2.2), al_p1.z)
+				var arb0 := Vector3(ar_p0.x, minf(p0.y - 0.15, sample_terrain_height(ar_p0.x, ar_p0.z) - 2.2), ar_p0.z)
+				var arb1 := Vector3(ar_p1.x, minf(p1.y - 0.15, sample_terrain_height(ar_p1.x, ar_p1.z) - 2.2), ar_p1.z)
 				bap_st.set_uv(Vector2(0, v0)); bap_st.add_vertex(alb0); bap_st.set_uv(Vector2(0, v1)); bap_st.add_vertex(alb1); bap_st.set_uv(Vector2(1, v0)); bap_st.add_vertex(slo0)
 				bap_st.set_uv(Vector2(1, v0)); bap_st.add_vertex(slo0); bap_st.set_uv(Vector2(0, v1)); bap_st.add_vertex(alb1); bap_st.set_uv(Vector2(1, v1)); bap_st.add_vertex(slo1)
 				bap_st.set_uv(Vector2(0, v0)); bap_st.add_vertex(sro0); bap_st.set_uv(Vector2(0, v1)); bap_st.add_vertex(sro1); bap_st.set_uv(Vector2(1, v0)); bap_st.add_vertex(arb0)
 				bap_st.set_uv(Vector2(1, v0)); bap_st.add_vertex(arb0); bap_st.set_uv(Vector2(0, v1)); bap_st.add_vertex(sro1); bap_st.set_uv(Vector2(1, v1)); bap_st.add_vertex(arb1)
 				has_bap = true
 
-			if i >= 4:
-				var mw := 0.95
+			if i >= 3:
+				var mw := 0.88
 				var ml0 := p0 - r * mw + Vector3(0, 0.24, 0); var mr0 := p0 + r * mw + Vector3(0, 0.24, 0)
 				var ml1 := p1 - r * mw + Vector3(0, 0.24, 0); var mr1 := p1 + r * mw + Vector3(0, 0.24, 0)
 				bm_st.set_uv(Vector2(0, v0 * 2.5)); bm_st.add_vertex(ml0); bm_st.set_uv(Vector2(0, v1 * 2.5)); bm_st.add_vertex(ml1); bm_st.set_uv(Vector2(1, v0 * 2.5)); bm_st.add_vertex(mr0)
 				bm_st.set_uv(Vector2(1, v0 * 2.5)); bm_st.add_vertex(mr0); bm_st.set_uv(Vector2(0, v1 * 2.5)); bm_st.add_vertex(ml1); bm_st.set_uv(Vector2(1, v1 * 2.5)); bm_st.add_vertex(mr1)
 				has_bm = true
 
-			# Place crisp slope-hugging crosswalk stripes on each cross-branch right at i==3!
-			if i == 3:
-				_add_projected_crosswalk(cw_st, p0, fwd_b, hw - 0.5)
+			# Crisp slope-hugging crosswalk stripes cleanly OUTSIDE the junction box on each cross-branch!
+			if i == 1:
+				_add_projected_crosswalk(cw_st, p0 + fwd_b * 1.6, fwd_b, hw - 0.5)
 
-	# Also place slope-hugging crosswalks cleanly on the main boulevard arms just before & after Al-Majd!
-	var main_cw_indices: Array[int] = [clampi(junction_index - 5, 2, road_points.size() - 3), clampi(junction_index + 5, 2, road_points.size() - 3)]
+	# Crisp slope-hugging crosswalks cleanly OUTSIDE the junction box on the main boulevard arms!
+	var main_cw_indices: Array[int] = [clampi(junction_index - 4, 2, road_points.size() - 3), clampi(junction_index + 4, 2, road_points.size() - 3)]
 	for ci in main_cw_indices:
-		var rp_cw := road_points[ci] + Vector3(0, 0.285, 0)
+		var rp_cw := road_points[ci] + Vector3(0, 0.295, 0)
 		_add_projected_crosswalk(cw_st, rp_cw, road_tangents[ci], get_road_half_width(ci) - 0.5)
 
 	if has_b:
@@ -1053,6 +1068,50 @@ func _build_ibb_waterfall_and_descent(wf_access: Dictionary) -> void:
 	wf_lbl.position = Vector3(0.0, 29.0, 2.0); wf_lbl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	wf_root.add_child(wf_lbl)
 
+func is_on_cross_or_side_road(wx: float, wz: float, extra_margin: float = 2.0) -> bool:
+	var djx := wx - junction_center.x
+	var djz := wz - junction_center.z
+	if djx * djx + djz * djz < (19.0 + extra_margin) * (19.0 + extra_margin):
+		return true
+	var r_cross := 9.2 + extra_margin
+	var r_cross2 := r_cross * r_cross
+	for cp in almajd_cross_points:
+		var dx := wx - cp.x
+		var dz := wz - cp.z
+		if dx * dx + dz * dz < r_cross2:
+			return true
+	var r_wf := 5.5 + extra_margin
+	var r_wf2 := r_wf * r_wf
+	for wp in waterfall_branch_points:
+		var dx := wx - wp.x
+		var dz := wz - wp.z
+		if dx * dx + dz * dz < r_wf2:
+			return true
+	return false
+
+static func _tint_tree_mesh(mesh: Mesh, leaf_col: Color, bark_col: Color) -> Mesh:
+	if mesh == null:
+		return null
+	var m := mesh.duplicate() as Mesh
+	for s in range(m.get_surface_count()):
+		var orig := m.surface_get_material(s)
+		var mat := StandardMaterial3D.new()
+		var is_bark := false
+		if orig != null:
+			var nm := orig.resource_name.to_lower()
+			if "wood" in nm or "bark" in nm or "trunk" in nm:
+				is_bark = true
+			elif orig is StandardMaterial3D:
+				var c := (orig as StandardMaterial3D).albedo_color
+				if c.r > c.g:
+					is_bark = true
+		mat.albedo_color = bark_col if is_bark else leaf_col
+		mat.roughness = 0.95
+		mat.metallic = 0.0
+		mat.metallic_specular = 0.04
+		m.surface_set_material(s, mat)
+	return m
+
 func _is_clear_of_roads(wx: float, wz: float, extra_margin: float) -> bool:
 	for j in range(0, road_points.size(), 3):
 		var rp := road_points[j]
@@ -1191,15 +1250,15 @@ func _build_outer_hillside_nature() -> void:
 			var sc := rng.randf_range(5.2, 8.0)
 			pine_xfs.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(sc, sc, sc)), Vector3(wx, gy - 0.78 * sc - 0.25, wz)))
 
-	var acacia_mesh := extract_glb_mesh("res://assets/models/trees/yemen_acacia.glb")
+	var acacia_mesh := _tint_tree_mesh(extract_glb_mesh("res://assets/models/trees/yemen_acacia.glb"), Color(0.18, 0.34, 0.12), Color(0.30, 0.22, 0.15))
 	if acacia_mesh != null and not acacia_xfs.is_empty():
 		_spawn_mm("YemenAcaciaTrees", acacia_mesh, acacia_xfs, 0.0)
 
-	var oak_mesh := extract_glb_mesh("res://assets/models/trees/ibb_oak.glb")
+	var oak_mesh := _tint_tree_mesh(extract_glb_mesh("res://assets/models/trees/ibb_oak.glb"), Color(0.14, 0.30, 0.11), Color(0.28, 0.20, 0.14))
 	if oak_mesh != null and not oak_xfs.is_empty():
 		_spawn_mm("IbbTerraceOaks", oak_mesh, oak_xfs, 0.0)
 
-	var pine_mesh := extract_glb_mesh("res://assets/models/trees/ibb_pine.glb")
+	var pine_mesh := _tint_tree_mesh(extract_glb_mesh("res://assets/models/trees/ibb_pine.glb"), Color(0.11, 0.25, 0.10), Color(0.26, 0.18, 0.13))
 	if pine_mesh != null and not pine_xfs.is_empty():
 		_spawn_mm("IbbHighlandEucalyptus", pine_mesh, pine_xfs, 0.0)
 
@@ -1323,17 +1382,17 @@ func cycle_time_of_day() -> String:
 func _recompute_atmosphere_targets() -> void:
 	match time_mode:
 		0: # صباح إب — Crisp clear highland morning light + fresh emerald ridges
-			_target_sun_energy = 1.24; _target_sun_color = Color(1.0, 0.95, 0.84); _target_sun_pitch = -34.0; _target_sun_yaw = -52.0
-			_target_ambient_energy = 0.46; _target_sky_energy = 0.94; _target_fog_color = Color(0.68, 0.80, 0.90)
-			_target_sky_top = Color(0.11, 0.40, 0.82); _target_sky_horizon = Color(0.66, 0.84, 0.96)
+			_target_sun_energy = 1.20; _target_sun_color = Color(1.0, 0.96, 0.88); _target_sun_pitch = -36.0; _target_sun_yaw = -52.0
+			_target_ambient_energy = 0.44; _target_sky_energy = 0.92; _target_fog_color = Color(0.54, 0.72, 0.86)
+			_target_sky_top = Color(0.10, 0.38, 0.82); _target_sky_horizon = Color(0.60, 0.80, 0.94)
 		1: # عصر ذهبي — Warm cinematic late-afternoon Yemen sun & long mountain shadows
-			_target_sun_energy = 1.32; _target_sun_color = Color(1.0, 0.80, 0.54); _target_sun_pitch = -20.0; _target_sun_yaw = -72.0
-			_target_ambient_energy = 0.40; _target_sky_energy = 0.86; _target_fog_color = Color(0.84, 0.74, 0.62)
-			_target_sky_top = Color(0.15, 0.34, 0.66); _target_sky_horizon = Color(0.92, 0.76, 0.56)
+			_target_sun_energy = 1.24; _target_sun_color = Color(1.0, 0.84, 0.62); _target_sun_pitch = -22.0; _target_sun_yaw = -72.0
+			_target_ambient_energy = 0.38; _target_sky_energy = 0.82; _target_fog_color = Color(0.68, 0.68, 0.66)
+			_target_sky_top = Color(0.14, 0.34, 0.68); _target_sky_horizon = Color(0.84, 0.72, 0.56)
 		2: # غروب — Dramatic crimson-amber Ibb mountain sunset
-			_target_sun_energy = 1.18; _target_sun_color = Color(1.0, 0.56, 0.28); _target_sun_pitch = -11.0; _target_sun_yaw = -84.0
-			_target_ambient_energy = 0.34; _target_sky_energy = 0.70; _target_fog_color = Color(0.86, 0.54, 0.38)
-			_target_sky_top = Color(0.16, 0.20, 0.46); _target_sky_horizon = Color(0.96, 0.52, 0.30)
+			_target_sun_energy = 1.16; _target_sun_color = Color(1.0, 0.58, 0.30); _target_sun_pitch = -12.0; _target_sun_yaw = -84.0
+			_target_ambient_energy = 0.32; _target_sky_energy = 0.66; _target_fog_color = Color(0.76, 0.50, 0.36)
+			_target_sky_top = Color(0.15, 0.19, 0.44); _target_sky_horizon = Color(0.92, 0.50, 0.30)
 		_: # ليل — Crisp cool moonlight + glowing streetlamps & headlights
 			_target_sun_energy = 0.24; _target_sun_color = Color(0.54, 0.68, 0.94); _target_sun_pitch = -58.0; _target_sun_yaw = -40.0
 			_target_ambient_energy = 0.16; _target_sky_energy = 0.18; _target_fog_color = Color(0.05, 0.08, 0.15)
@@ -1341,7 +1400,7 @@ func _recompute_atmosphere_targets() -> void:
 	match weather_mode:
 		0:
 			_target_wetness = 0.0
-			_target_fog_density = 0.00050 if time_mode == 0 else (0.00068 if time_mode == 1 else (0.00088 if time_mode == 2 else 0.00105))
+			_target_fog_density = 0.00018 if time_mode == 0 else (0.00024 if time_mode == 1 else (0.00038 if time_mode == 2 else 0.00075))
 			if rain_particles: rain_particles.emitting = false
 		1:
 			_target_wetness = 0.35; _target_fog_density = 0.0038; _target_sun_energy *= 0.62; _target_sky_energy *= 0.78

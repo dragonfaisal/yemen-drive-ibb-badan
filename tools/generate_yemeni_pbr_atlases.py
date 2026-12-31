@@ -244,42 +244,39 @@ def build_all():
     ])
     save_set("facade_ibb_shop_a", d, n, r)
 
-    # 2. FACADE B — Modern Ibb Concrete-Plaster & Basalt Commercial Block (realistic Al-Muwassalat / Al-Majd street look!)
-    d, n, r = tile_pbr("ibb_cream_stone", repeat=2)
-    d = tint_rgb(d, (0.94, 0.93, 0.89), sat=0.58, bright=1.02)
-    draw_belt_course(d, n, r, basalt_d, basalt_n, 0, 22, is_gypsum=False)
-    draw_belt_course(d, n, r, basalt_d, basalt_n, 338, 18, is_gypsum=False)
-    draw_belt_course(d, n, r, basalt_d, basalt_n, 664, 22, is_gypsum=False)
+    # 2. FACADE B — Iconic Ibb Dark Volcanic Basalt (حجر حبش إبّي) + White Lime Courses & Commercial Shopfronts!
+    d, n, r = tile_pbr("ibb_basalt", repeat=2)
+    d = tint_rgb(d, (0.64, 0.63, 0.61), sat=0.35, bright=0.88)
+    draw_belt_course(d, n, r, basalt_d, basalt_n, 0, 24, is_gypsum=True)
+    draw_belt_course(d, n, r, basalt_d, basalt_n, 336, 20, is_gypsum=True)
+    draw_belt_course(d, n, r, basalt_d, basalt_n, 664, 22, is_gypsum=True)
     dd, dn, dr = ImageDraw.Draw(d), ImageDraw.Draw(n), ImageDraw.Draw(r)
-    for fy in [74, 404]:
+    for fy in [72, 402]:
         for col in range(4):
             cx = 128 + col * 256
-            draw_modern_yemeni_window(dd, dn, dr, n, cx, fy, 134, 194)
+            draw_modern_yemeni_window(dd, dn, dr, n, cx, fy, 134, 196)
     draw_yemeni_arcade_shopfronts(d, n, r, [
-        {"fascia": (58, 66, 76), "shutter": (88, 98, 108), "glass": False},
-        {"fascia": (72, 66, 56), "shutter": (104, 110, 112), "glass": True},
-        {"fascia": (48, 68, 66), "shutter": (84, 96, 102), "glass": False},
+        {"fascia": (38, 62, 86), "shutter": (86, 96, 108), "glass": False},
+        {"fascia": (82, 46, 38), "shutter": (104, 110, 112), "glass": True},
+        {"fascia": (36, 74, 56), "shutter": (84, 96, 102), "glass": False},
     ])
     save_set("facade_ibb_shop_b", d, n, r)
 
-    # 3. FACADE C — Classic Multi-Story Ibb Residential Stone (mix of stone + realistic rectangular/arched windows)
-    d, n, r = tile_pbr("ibb_yellow_stone", repeat=2)
-    d = tint_rgb(d, (0.95, 0.90, 0.80), sat=0.78, bright=0.98)
+    # 3. FACADE C — Clean Modern Ibb Whitewashed / Cream-Grey Residential Apartments (crisp rectangular windows + balconies!)
+    d, n, r = tile_pbr("ibb_paving", repeat=2)
+    d = tint_rgb(d, (0.98, 0.97, 0.95), sat=0.14, bright=1.22)
     for by in [0, 332, 668]:
-        draw_belt_course(d, n, r, basalt_d, basalt_n, by, 22, is_gypsum=(by == 332))
+        draw_belt_course(d, n, r, basalt_d, basalt_n, by, 18, is_gypsum=False)
     dd, dn, dr = ImageDraw.Draw(d), ImageDraw.Draw(n), ImageDraw.Draw(r)
-    for fy in [60, 392, 724]:
+    for fy in [64, 396, 728]:
         for col in range(4):
             cx = 128 + col * 256
-            if (col + fy) % 3 == 0:
-                draw_qamariya_window(dd, dn, dr, n, cx, fy, 108, 220, "ibb")
-            else:
-                draw_modern_yemeni_window(dd, dn, dr, n, cx, fy + 16, 126, 196)
+            draw_modern_yemeni_window(dd, dn, dr, n, cx, fy + 10, 142, 192)
     save_set("facade_ibb_stone_res", d, n, r)
 
     # 4. FACADE D — Ba'dan Mountain Village Basalt & Limestone House (حجر جبلي بازلتي + نوافذ تقليدية بجبس أبيض)
     d, n, r = tile_pbr("ibb_basalt", repeat=2)
-    d = tint_rgb(d, (0.92, 0.87, 0.79), sat=0.76, bright=0.95)
+    d = tint_rgb(d, (0.80, 0.77, 0.72), sat=0.45, bright=0.88)
     draw_belt_course(d, n, r, basalt_d, basalt_n, 0, 24, is_gypsum=True)
     draw_belt_course(d, n, r, basalt_d, basalt_n, 496, 18, is_gypsum=True)
     dd, dn, dr = ImageDraw.Draw(d), ImageDraw.Draw(n), ImageDraw.Draw(r)
@@ -289,21 +286,21 @@ def build_all():
             draw_qamariya_window(dd, dn, dr, n, cx, fy, 106, 226, "rural")
     save_set("facade_ibb_rural", d, n, r)
 
-    # 5. FACADE E — Modern Hospital / Hotel Landmark Facade (مستشفى المجد / فندق تاج إب)
-    d, n, r = tile_pbr("ibb_cream_stone", repeat=2)
-    d = tint_rgb(d, (1.04, 1.03, 1.00), sat=0.58, bright=1.06)
+    # 5. FACADE E — Modern Ibb Commercial / Medical Glass & White Alucobond Tower (مستشفى المجد / مجمعات تجارية)
+    d, n, r = tile_pbr("ibb_paving", repeat=2)
+    d = tint_rgb(d, (0.94, 0.97, 1.00), sat=0.10, bright=1.26)
     dd, dn, dr = ImageDraw.Draw(d), ImageDraw.Draw(n), ImageDraw.Draw(r)
     for fy in [44, 376, 708]:
-        dd.rectangle([0, fy - 18, SZ, fy - 4], fill=(224, 228, 232))
+        dd.rectangle([0, fy - 18, SZ, fy - 4], fill=(214, 222, 230))
         dn.rectangle([0, fy - 18, SZ, fy - 4], fill=(128, 195, 225))
         for col in range(4):
-            wx0 = 32 + col * 256
-            wx1 = wx0 + 192
-            wy1 = fy + 242
-            dd.rectangle([wx0, fy, wx1, wy1], fill=(32, 64, 88), outline=(206, 214, 222), width=5)
-            dd.polygon([(wx0 + 6, fy + 6), (wx0 + 115, fy + 6), (wx0 + 6, fy + 150)], fill=(58, 106, 138))
-            dd.line([((wx0 + wx1) // 2, fy), ((wx0 + wx1) // 2, wy1)], fill=(192, 200, 210), width=4)
-            dr.rectangle([wx0 + 5, fy + 5, wx1 - 5, wy1 - 5], fill=24)
+            wx0 = 28 + col * 256
+            wx1 = wx0 + 200
+            wy1 = fy + 244
+            dd.rectangle([wx0, fy, wx1, wy1], fill=(24, 58, 86), outline=(210, 218, 226), width=5)
+            dd.polygon([(wx0 + 6, fy + 6), (wx0 + 125, fy + 6), (wx0 + 6, fy + 160)], fill=(54, 112, 152))
+            dd.line([((wx0 + wx1) // 2, fy), ((wx0 + wx1) // 2, wy1)], fill=(192, 202, 214), width=4)
+            dr.rectangle([wx0 + 5, fy + 5, wx1 - 5, wy1 - 5], fill=20)
             stamp_rect_normal(n, (wx0, fy, wx1, wy1), depth=36, flat_center=True)
     save_set("facade_hospital_modern", d, n, r)
 

@@ -78,13 +78,13 @@ func _ready() -> void:
 		_run_capture_shots()
 
 func _run_capture_shots() -> void:
-	print("[PROOF QA v13] Starting 6-shot Open-World 8.91km capture + Jolt, ABS, Damage & Solid Collision QA...")
+	print("[PROOF QA v15] Starting 6-shot Open-World 8.91km capture + Al-Majd Close-Up + Jolt, ABS, Damage & Solid Collision QA...")
 	var out_dir := ProjectSettings.globalize_path("res://build")
 	DirAccess.make_dir_recursive_absolute(out_dir)
 
 	var capture_plan: Array[Dictionary] = [
 		{"file": "shot_1_cp1_almuwassalat.png", "id": "cp1_almuwassalat", "cockpit": false, "time": 0},
-		{"file": "shot_2_cp2_almajd_4way.png", "id": "cp2_before_almajd", "cockpit": false, "time": 0},
+		{"file": "shot_2_cp2_almajd_4way.png", "id": "cp2_before_almajd", "cockpit": false, "time": 0, "exact_idx": maxi(10, world.junction_index - 5)},
 		{"file": "shot_3_cp4_taj_ibb.png", "id": "cp4_taj_ibb", "cockpit": false, "time": 0},
 		{"file": "shot_4_cp5_waterfall_branch.png", "id": "cp5_waterfall_naqil", "cockpit": false, "time": 0},
 		{"file": "shot_5_cp1_night_yemen.png", "id": "cp1_almuwassalat", "cockpit": false, "time": 3},
@@ -101,7 +101,8 @@ func _run_capture_shots() -> void:
 
 	for item in capture_plan:
 		var lm_id: String = str(item["id"])
-		var lm_idx: int = clampi(world.get_landmark_index(lm_id), 2, world.road_points.size() - 4)
+		var raw_idx: int = int(item["exact_idx"]) if item.has("exact_idx") else world.get_landmark_index(lm_id)
+		var lm_idx: int = clampi(raw_idx, 2, world.road_points.size() - 4)
 		var is_cockpit: bool = bool(item["cockpit"])
 		var want_time: int = int(item.get("time", 0))
 		if world.time_mode != want_time:
@@ -228,8 +229,8 @@ func _run_capture_shots() -> void:
 	var phys_srv: String = PhysicsServer3D.get_class()
 	var rend_cfg: String = str(ProjectSettings.get_setting("rendering/renderer/rendering_method.mobile", "unknown"))
 	var metrics := {
-		"version": "14.0.0-real-ibb-zero-glitch",
-		"engine": "Godot 4.6.3 + gl_compatibility + Jolt Physics + Zero-Gap Al-Majd + Deep-Anchored Buildings + Dynamic Random Yemeni Traffic & Zeffa + 120 Reactive Pedestrians",
+		"version": "15.0.0-real-ibb-overhaul",
+		"engine": "Godot 4.6.3 + gl_compatibility + Jolt Physics + Unknotted Slope-Matched Al-Majd + Lush Green Ibb + 5-Style Architecture + Signalized Traffic + 1-Tap Reset",
 		"renderer_mobile": rend_cfg,
 		"max_fps_cap": int(ProjectSettings.get_setting("application/run/max_fps", 60)),
 		"scaling_3d_scale": float(ProjectSettings.get_setting("rendering/scaling_3d/scale", 0.80)),

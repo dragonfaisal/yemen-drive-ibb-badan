@@ -232,23 +232,23 @@ func _build_ui() -> void:
 	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	left_stack.add_child(minimap)
 
-	# 1B. MADYAN-STYLE COMPACT DARK-GOLD TOP GPS + FUEL DISTANCE PILL (sleek, never blocks the sky!)
+	# 1B. CLEAN DARK-GOLD TOP GPS + FUEL DISTANCE PILL (pure Cairo Arabic — zero corrupted emoji fallback glyphs!)
 	var nav_pill := PanelContainer.new()
 	nav_pill.name = "TopNavFuelPill"
 	nav_pill.anchor_left = 0.5; nav_pill.anchor_right = 0.5
-	nav_pill.offset_left = -168; nav_pill.offset_right = 128
+	nav_pill.offset_left = -210; nav_pill.offset_right = 110
 	nav_pill.offset_top = 12; nav_pill.offset_bottom = 48
-	nav_pill.add_theme_stylebox_override("panel", _make_glass(Color(0.05, 0.08, 0.13, 0.76), 18, Color(0.96, 0.78, 0.24, 0.56), 2))
+	nav_pill.add_theme_stylebox_override("panel", _make_glass(Color(0.05, 0.08, 0.13, 0.80), 18, Color(0.96, 0.78, 0.24, 0.62), 2))
 	nav_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(nav_pill)
 
 	var nav_lbl := Label.new()
 	nav_lbl.name = "NavFuelLabel"
-	nav_lbl.text = "↱ 880 م تقاطع المجد   |   ⛽ 95 م"
+	nav_lbl.text = "تقاطع المجد: 880 م  •  الوقود: 95 م"
 	nav_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nav_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	nav_lbl.add_theme_font_size_override("font_size", 13)
-	nav_lbl.add_theme_color_override("font_color", Color(1.0, 0.95, 0.74))
+	nav_lbl.add_theme_font_size_override("font_size", 14)
+	nav_lbl.add_theme_color_override("font_color", Color(1.0, 0.96, 0.78))
 	nav_pill.add_child(nav_lbl)
 
 	# Subtle non-intrusive toast pill (appears below nav pill ONLY on fuel save or steer toggle!)
@@ -281,33 +281,39 @@ func _build_ui() -> void:
 	osm_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(osm_lbl)
 
-	# 2. CLEAN TOP-RIGHT ESSENTIAL PILL BAR (ONLY 5 crisp rounded glass buttons — ZERO overlap, ZERO clutter!)
+	# 2. CLEAN TOP-RIGHT ESSENTIAL PILL BAR (Includes 1-tap Reset Car button so player NEVER gets stuck!)
 	var top_right := HBoxContainer.new()
 	top_right.anchor_left = 1.0
 	top_right.anchor_right = 1.0
-	top_right.offset_left = -455
-	top_right.offset_right = -16
-	top_right.offset_top = 14
-	top_right.offset_bottom = 56
+	top_right.offset_left = -520
+	top_right.offset_right = -14
+	top_right.offset_top = 12
+	top_right.offset_bottom = 52
 	top_right.alignment = BoxContainer.ALIGNMENT_END
-	top_right.add_theme_constant_override("separation", 8)
+	top_right.add_theme_constant_override("separation", 6)
 	_hud_root.add_child(top_right)
+
+	var top_reset_btn := Button.new()
+	top_reset_btn.text = "إعادة"
+	_style_btn(top_reset_btn, Color(0.56, 0.24, 0.08, 0.88), 14, 18, Color(1.0, 0.72, 0.34, 0.55))
+	top_reset_btn.pressed.connect(func(): emit_signal("reset_requested"))
+	top_right.add_child(top_reset_btn)
 
 	_cam_btn = Button.new()
 	_cam_btn.text = "كاميرا"
-	_style_btn(_cam_btn, Color(0.08, 0.24, 0.40, 0.82), 15, 20, Color(0.48, 0.80, 1.0, 0.45))
+	_style_btn(_cam_btn, Color(0.08, 0.24, 0.40, 0.82), 14, 18, Color(0.48, 0.80, 1.0, 0.45))
 	_cam_btn.pressed.connect(func(): emit_signal("camera_cycled"))
 	top_right.add_child(_cam_btn)
 
 	_top_steer_btn = Button.new()
 	_top_steer_btn.text = "مقود"
-	_style_btn(_top_steer_btn, Color(0.08, 0.34, 0.24, 0.82), 15, 20, Color(0.38, 0.94, 0.64, 0.45))
+	_style_btn(_top_steer_btn, Color(0.08, 0.34, 0.24, 0.82), 14, 18, Color(0.38, 0.94, 0.64, 0.45))
 	_top_steer_btn.pressed.connect(_on_cycle_steer_mode)
 	top_right.add_child(_top_steer_btn)
 
 	var map_btn := Button.new()
 	map_btn.text = "المحطات"
-	_style_btn(map_btn, Color(0.06, 0.11, 0.17, 0.74), 15, 20)
+	_style_btn(map_btn, Color(0.06, 0.11, 0.17, 0.76), 14, 18)
 	map_btn.pressed.connect(func():
 		_garage_modal.visible = false
 		_drawer_panel.visible = false
@@ -317,7 +323,7 @@ func _build_ui() -> void:
 
 	var garage_btn := Button.new()
 	garage_btn.text = "الجراج"
-	_style_btn(garage_btn, Color(0.50, 0.28, 0.06, 0.82), 15, 20, Color(1.0, 0.78, 0.34, 0.45))
+	_style_btn(garage_btn, Color(0.50, 0.28, 0.06, 0.82), 14, 18, Color(1.0, 0.78, 0.34, 0.45))
 	garage_btn.pressed.connect(func():
 		_travel_modal.visible = false
 		_drawer_panel.visible = false
@@ -327,7 +333,7 @@ func _build_ui() -> void:
 
 	var menu_btn := Button.new()
 	menu_btn.text = "☰"
-	_style_btn(menu_btn, Color(0.06, 0.10, 0.16, 0.78), 18, 20)
+	_style_btn(menu_btn, Color(0.06, 0.10, 0.16, 0.80), 17, 18)
 	menu_btn.pressed.connect(func():
 		_garage_modal.visible = false
 		_travel_modal.visible = false
@@ -397,15 +403,16 @@ func _build_ui() -> void:
 func _build_settings_drawer() -> void:
 	_drawer_panel = PanelContainer.new()
 	_drawer_panel.anchor_left = 1.0; _drawer_panel.anchor_right = 1.0
-	_drawer_panel.offset_left = -286; _drawer_panel.offset_right = -16; _drawer_panel.offset_top = 66; _drawer_panel.offset_bottom = 480
+	_drawer_panel.offset_left = -316; _drawer_panel.offset_right = -14; _drawer_panel.offset_top = 60; _drawer_panel.offset_bottom = 415
 	_drawer_panel.visible = false
-	_drawer_panel.add_theme_stylebox_override("panel", _make_glass(Color(0.04, 0.07, 0.12, 0.94), 20, Color(1, 1, 1, 0.22), 2))
+	_drawer_panel.add_theme_stylebox_override("panel", _make_glass(Color(0.04, 0.07, 0.12, 0.95), 18, Color(1, 1, 1, 0.24), 2))
 	_hud_root.add_child(_drawer_panel)
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_drawer_panel.add_child(scroll)
 
 	var dv := VBoxContainer.new()
@@ -413,133 +420,121 @@ func _build_settings_drawer() -> void:
 	dv.add_theme_constant_override("separation", 6)
 	scroll.add_child(dv)
 
-	_steer_mode_btn = Button.new()
-	_steer_mode_btn.text = "التوجيه: مقود سحب دائري"
-	_style_btn(_steer_mode_btn, Color(0.10, 0.30, 0.22, 0.88), 14, 14)
-	_steer_mode_btn.pressed.connect(_on_cycle_steer_mode)
-	dv.add_child(_steer_mode_btn)
-
-	_steer_sens_btn = Button.new()
-	_steer_sens_btn.text = "حساسية التوجيه: متوازن"
-	_style_btn(_steer_sens_btn, Color(0.10, 0.16, 0.24, 0.85), 14, 14)
-	_steer_sens_btn.pressed.connect(func(): emit_signal("steer_sens_cycled"))
-	dv.add_child(_steer_sens_btn)
-
-	var atmo_row := HBoxContainer.new()
-	atmo_row.add_theme_constant_override("separation", 6)
-	dv.add_child(atmo_row)
-
-	_time_btn = Button.new(); _time_btn.text = "صباح إب"; _time_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_style_btn(_time_btn, Color(0.22, 0.18, 0.34, 0.88), 13, 14)
-	_time_btn.pressed.connect(func(): emit_signal("time_cycled"))
-	atmo_row.add_child(_time_btn)
-
-	_weather_btn = Button.new(); _weather_btn.text = "صافي"; _weather_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_style_btn(_weather_btn, Color(0.08, 0.22, 0.30, 0.88), 13, 14)
-	_weather_btn.pressed.connect(func(): emit_signal("weather_cycled"))
-	atmo_row.add_child(_weather_btn)
-
-	var cam_hdr := Label.new()
-	cam_hdr.text = "— ضبط كاميرا السائق —"
-	cam_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cam_hdr.add_theme_font_size_override("font_size", 12)
-	cam_hdr.add_theme_color_override("font_color", Color(0.98, 0.86, 0.42))
-	dv.add_child(cam_hdr)
-
-	var seat_row := HBoxContainer.new()
-	seat_row.add_theme_constant_override("separation", 4)
-	dv.add_child(seat_row)
-
-	var up_b := Button.new(); up_b.text = "▲"; up_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_style_btn(up_b, Color(0.10, 0.20, 0.28, 0.88), 13, 12)
-	up_b.pressed.connect(func(): emit_signal("seat_height_changed", 0.04))
-	seat_row.add_child(up_b)
-
-	var dn_b := Button.new(); dn_b.text = "▼"; dn_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_style_btn(dn_b, Color(0.10, 0.20, 0.28, 0.88), 13, 12)
-	dn_b.pressed.connect(func(): emit_signal("seat_height_changed", -0.04))
-	seat_row.add_child(dn_b)
-
-	var fwd_b := Button.new(); fwd_b.text = "أمام"; fwd_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_style_btn(fwd_b, Color(0.10, 0.20, 0.28, 0.88), 13, 12)
-	fwd_b.pressed.connect(func(): emit_signal("seat_depth_changed", 0.05))
-	seat_row.add_child(fwd_b)
-
-	var bck_b := Button.new(); bck_b.text = "خلف"; bck_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_style_btn(bck_b, Color(0.10, 0.20, 0.28, 0.88), 13, 12)
-	bck_b.pressed.connect(func(): emit_signal("seat_depth_changed", -0.05))
-	seat_row.add_child(bck_b)
-
-	var cam_row2 := HBoxContainer.new()
-	cam_row2.add_theme_constant_override("separation", 4)
-	dv.add_child(cam_row2)
-
-	_fov_btn = Button.new(); _fov_btn.text = "زاوية 74°"; _fov_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_style_btn(_fov_btn, Color(0.12, 0.22, 0.32, 0.88), 12, 12)
-	_fov_btn.pressed.connect(func(): emit_signal("fov_cycled"))
-	cam_row2.add_child(_fov_btn)
-
-	_cam_free_btn = Button.new(); _cam_free_btn.text = "عودة: تلقائي"; _cam_free_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_style_btn(_cam_free_btn, Color(0.12, 0.26, 0.22, 0.88), 12, 12)
-	_cam_free_btn.pressed.connect(func(): emit_signal("cam_free_toggled"))
-	cam_row2.add_child(_cam_free_btn)
-
-	var rec_b := Button.new(); rec_b.text = "توسيط"
-	_style_btn(rec_b, Color(0.24, 0.18, 0.12, 0.88), 12, 12)
-	rec_b.pressed.connect(func(): emit_signal("cam_recentered"))
-	cam_row2.add_child(rec_b)
-
-	_lights_btn = Button.new()
-	_lights_btn.text = "الأضواء: إيقاف"
-	_style_btn(_lights_btn, Color(0.10, 0.16, 0.24, 0.85), 14, 14)
-	_lights_btn.pressed.connect(func(): emit_signal("headlights_toggled"))
-	dv.add_child(_lights_btn)
-
-	_sfx_btn = Button.new()
-	_sfx_btn.text = "الأصوات: تشغيل"
-	_style_btn(_sfx_btn, Color(0.08, 0.26, 0.18, 0.85), 14, 14)
-	_sfx_btn.pressed.connect(func(): emit_signal("sfx_toggled"))
-	dv.add_child(_sfx_btn)
-
-	_haptics_btn = Button.new()
-	_haptics_btn.text = "اهتزاز اللمس: تشغيل"
-	_style_btn(_haptics_btn, Color(0.08, 0.26, 0.18, 0.85), 14, 14)
-	_haptics_btn.pressed.connect(func(): emit_signal("haptics_toggled"))
-	dv.add_child(_haptics_btn)
-
-	var rep_btn := Button.new()
-	rep_btn.text = "إصلاح السيارة (100%)"
-	_style_btn(rep_btn, Color(0.10, 0.34, 0.20, 0.90), 14, 14)
-	rep_btn.pressed.connect(func():
-		_drawer_panel.visible = false
-		emit_signal("repair_requested")
-	)
-	dv.add_child(rep_btn)
-
-	var reset_btn := Button.new()
-	reset_btn.text = "إعادة السيارة للطريق"
-	_style_btn(reset_btn, Color(0.36, 0.22, 0.08, 0.88), 14, 14)
+	# Row 1 (TOP PRIORITY!): 1-Tap Reset Car & Full Repair ALWAYS visible at the very top!
+	var quick_row := HBoxContainer.new(); quick_row.add_theme_constant_override("separation", 6); dv.add_child(quick_row)
+	var reset_btn := Button.new(); reset_btn.text = "إعادة للطريق"; reset_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	reset_btn.mouse_filter = Control.MOUSE_FILTER_PASS
+	_style_btn(reset_btn, Color(0.56, 0.24, 0.08, 0.94), 13, 12)
 	reset_btn.pressed.connect(func():
 		_drawer_panel.visible = false
 		emit_signal("reset_requested")
 	)
-	dv.add_child(reset_btn)
+	quick_row.add_child(reset_btn)
 
-	var perf_btn := Button.new()
-	perf_btn.text = "مراقب الأداء (FPS): إيقاف"
-	_style_btn(perf_btn, Color(0.12, 0.18, 0.24, 0.88), 13, 14)
+	var rep_btn := Button.new(); rep_btn.text = "إصلاح 100%"; rep_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rep_btn.mouse_filter = Control.MOUSE_FILTER_PASS
+	_style_btn(rep_btn, Color(0.10, 0.36, 0.20, 0.94), 13, 12)
+	rep_btn.pressed.connect(func():
+		_drawer_panel.visible = false
+		emit_signal("repair_requested")
+	)
+	quick_row.add_child(rep_btn)
+
+	# Row 2: Steering Mode + Sensitivity
+	var steer_row := HBoxContainer.new(); steer_row.add_theme_constant_override("separation", 6); dv.add_child(steer_row)
+	_steer_mode_btn = Button.new(); _steer_mode_btn.text = "مقود سحب"; _steer_mode_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_steer_mode_btn.mouse_filter = Control.MOUSE_FILTER_PASS
+	_style_btn(_steer_mode_btn, Color(0.10, 0.30, 0.22, 0.88), 12, 12)
+	_steer_mode_btn.pressed.connect(_on_cycle_steer_mode)
+	steer_row.add_child(_steer_mode_btn)
+
+	_steer_sens_btn = Button.new(); _steer_sens_btn.text = "حساسية: متوازن"; _steer_sens_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_steer_sens_btn.mouse_filter = Control.MOUSE_FILTER_PASS
+	_style_btn(_steer_sens_btn, Color(0.10, 0.16, 0.24, 0.88), 12, 12)
+	_steer_sens_btn.pressed.connect(func(): emit_signal("steer_sens_cycled"))
+	steer_row.add_child(_steer_sens_btn)
+
+	# Row 3: Time of Day + Weather
+	var atmo_row := HBoxContainer.new(); atmo_row.add_theme_constant_override("separation", 6); dv.add_child(atmo_row)
+	_time_btn = Button.new(); _time_btn.text = "صباح إب"; _time_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_time_btn.mouse_filter = Control.MOUSE_FILTER_PASS
+	_style_btn(_time_btn, Color(0.22, 0.18, 0.34, 0.88), 13, 12)
+	_time_btn.pressed.connect(func(): emit_signal("time_cycled"))
+	atmo_row.add_child(_time_btn)
+
+	_weather_btn = Button.new(); _weather_btn.text = "صافي"; _weather_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_weather_btn.mouse_filter = Control.MOUSE_FILTER_PASS
+	_style_btn(_weather_btn, Color(0.08, 0.22, 0.30, 0.88), 13, 12)
+	_weather_btn.pressed.connect(func(): emit_signal("weather_cycled"))
+	atmo_row.add_child(_weather_btn)
+
+	# Row 4: Headlights + SFX
+	var av_row := HBoxContainer.new(); av_row.add_theme_constant_override("separation", 6); dv.add_child(av_row)
+	_lights_btn = Button.new(); _lights_btn.text = "الأضواء: إيقاف"; _lights_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lights_btn.mouse_filter = Control.MOUSE_FILTER_PASS
+	_style_btn(_lights_btn, Color(0.10, 0.16, 0.24, 0.88), 12, 12)
+	_lights_btn.pressed.connect(func(): emit_signal("headlights_toggled"))
+	av_row.add_child(_lights_btn)
+
+	_sfx_btn = Button.new(); _sfx_btn.text = "الأصوات: تشغيل"; _sfx_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sfx_btn.mouse_filter = Control.MOUSE_FILTER_PASS
+	_style_btn(_sfx_btn, Color(0.08, 0.26, 0.18, 0.88), 12, 12)
+	_sfx_btn.pressed.connect(func(): emit_signal("sfx_toggled"))
+	av_row.add_child(_sfx_btn)
+
+	# Row 5: Seat Camera Adjustment
+	var seat_row := HBoxContainer.new(); seat_row.add_theme_constant_override("separation", 4); dv.add_child(seat_row)
+	var up_b := Button.new(); up_b.text = "مقعد ▲"; up_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; up_b.mouse_filter = Control.MOUSE_FILTER_PASS
+	_style_btn(up_b, Color(0.10, 0.20, 0.28, 0.88), 12, 10)
+	up_b.pressed.connect(func(): emit_signal("seat_height_changed", 0.04)); seat_row.add_child(up_b)
+	var dn_b := Button.new(); dn_b.text = "مقعد ▼"; dn_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; dn_b.mouse_filter = Control.MOUSE_FILTER_PASS
+	_style_btn(dn_b, Color(0.10, 0.20, 0.28, 0.88), 12, 10)
+	dn_b.pressed.connect(func(): emit_signal("seat_height_changed", -0.04)); seat_row.add_child(dn_b)
+	var fwd_b := Button.new(); fwd_b.text = "أمام"; fwd_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; fwd_b.mouse_filter = Control.MOUSE_FILTER_PASS
+	_style_btn(fwd_b, Color(0.10, 0.20, 0.28, 0.88), 12, 10)
+	fwd_b.pressed.connect(func(): emit_signal("seat_depth_changed", 0.05)); seat_row.add_child(fwd_b)
+	var bck_b := Button.new(); bck_b.text = "خلف"; bck_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; bck_b.mouse_filter = Control.MOUSE_FILTER_PASS
+	_style_btn(bck_b, Color(0.10, 0.20, 0.28, 0.88), 12, 10)
+	bck_b.pressed.connect(func(): emit_signal("seat_depth_changed", -0.05)); seat_row.add_child(bck_b)
+
+	# Row 6: FOV + Camera Recenter
+	var cam_row2 := HBoxContainer.new(); cam_row2.add_theme_constant_override("separation", 4); dv.add_child(cam_row2)
+	_fov_btn = Button.new(); _fov_btn.text = "زاوية 74°"; _fov_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _fov_btn.mouse_filter = Control.MOUSE_FILTER_PASS
+	_style_btn(_fov_btn, Color(0.12, 0.22, 0.32, 0.88), 12, 10)
+	_fov_btn.pressed.connect(func(): emit_signal("fov_cycled")); cam_row2.add_child(_fov_btn)
+
+	_cam_free_btn = Button.new(); _cam_free_btn.text = "عودة: تلقائي"; _cam_free_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _cam_free_btn.mouse_filter = Control.MOUSE_FILTER_PASS
+	_style_btn(_cam_free_btn, Color(0.12, 0.26, 0.22, 0.88), 12, 10)
+	_cam_free_btn.pressed.connect(func(): emit_signal("cam_free_toggled")); cam_row2.add_child(_cam_free_btn)
+
+	var rec_b := Button.new(); rec_b.text = "توسيط"; rec_b.mouse_filter = Control.MOUSE_FILTER_PASS
+	_style_btn(rec_b, Color(0.24, 0.18, 0.12, 0.88), 12, 10)
+	rec_b.pressed.connect(func(): emit_signal("cam_recentered")); cam_row2.add_child(rec_b)
+
+	# Row 7: Haptics + FPS Monitor
+	var util_row := HBoxContainer.new(); util_row.add_theme_constant_override("separation", 6); dv.add_child(util_row)
+	_haptics_btn = Button.new(); _haptics_btn.text = "الاهتزاز: تشغيل"; _haptics_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _haptics_btn.mouse_filter = Control.MOUSE_FILTER_PASS
+	_style_btn(_haptics_btn, Color(0.08, 0.26, 0.18, 0.88), 12, 12)
+	_haptics_btn.pressed.connect(func(): emit_signal("haptics_toggled")); util_row.add_child(_haptics_btn)
+
+	var perf_btn := Button.new(); perf_btn.text = "FPS: إيقاف"; perf_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL; perf_btn.mouse_filter = Control.MOUSE_FILTER_PASS
+	_style_btn(perf_btn, Color(0.12, 0.18, 0.24, 0.88), 12, 12)
 	perf_btn.pressed.connect(func():
 		if _perf_lbl:
 			_perf_lbl.visible = not _perf_lbl.visible
-			perf_btn.text = "مراقب الأداء (FPS): تشغيل" if _perf_lbl.visible else "مراقب الأداء (FPS): إيقاف"
+			perf_btn.text = "FPS: تشغيل" if _perf_lbl.visible else "FPS: إيقاف"
 	)
-	dv.add_child(perf_btn)
+	util_row.add_child(perf_btn)
 
-	var zen_btn := Button.new()
-	zen_btn.text = "وضع التصوير (إخفاء الواجهة)"
-	_style_btn(zen_btn, Color(0.14, 0.14, 0.22, 0.88), 13, 14)
-	zen_btn.pressed.connect(_toggle_zen_mode)
-	dv.add_child(zen_btn)
+	# Row 8: Zen Photo Mode + Close Drawer
+	var end_row := HBoxContainer.new(); end_row.add_theme_constant_override("separation", 6); dv.add_child(end_row)
+	var zen_btn := Button.new(); zen_btn.text = "وضع التصوير"; zen_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL; zen_btn.mouse_filter = Control.MOUSE_FILTER_PASS
+	_style_btn(zen_btn, Color(0.14, 0.14, 0.24, 0.88), 12, 12)
+	zen_btn.pressed.connect(_toggle_zen_mode); end_row.add_child(zen_btn)
+
+	var close_d := Button.new(); close_d.text = "إغلاق"; close_d.size_flags_horizontal = Control.SIZE_EXPAND_FILL; close_d.mouse_filter = Control.MOUSE_FILTER_PASS
+	_style_btn(close_d, Color(0.42, 0.14, 0.14, 0.88), 12, 12)
+	close_d.pressed.connect(func(): _drawer_panel.visible = false); end_row.add_child(close_d)
 
 	# Hidden by default for a clean scenic sky — 1-tap toggle inside ☰ menu!
 	_perf_lbl = Label.new()
@@ -788,7 +783,7 @@ func update_navigation(next_name: String, next_dist_m: float, fuel_dist_m: float
 	var short_n := next_name
 	if short_n.length() > 18:
 		short_n = short_n.substr(0, 18)
-	nl.text = "↱ %s %s   |   ⛽ %s" % [nd_txt, short_n, fd_txt]
+	nl.text = "%s: %s  •  الوقود: %s" % [short_n, nd_txt, fd_txt]
 
 func update_perf(fps: int, avg_ms: float, p95_ms: float, ram_mb: float, draw_calls: int, near_cells: int, hlod_cells: int, tot_cells: int, jolt_cols: int) -> void:
 	if _perf_lbl and _perf_lbl.visible:

@@ -50,13 +50,13 @@ func setup(world: YemenWorld) -> void:
 	if world.road_points.size() < 4:
 		return
 
+	# 5 Clean, Authentic Yemeni Vehicles (NO lifted monster-truck toy mesh!) with exact measured mesh bounds!
 	_car_defs = [
-		{"path": "res://assets/models/hd/vehicles/corolla_hd.glb", "scale": Vector3(2.18, 2.28, 2.36), "min_y": -0.313, "hw": 0.96, "hl": 2.26, "taxi": true},
-		{"path": "res://assets/models/hd/vehicles/hiace_bus_hd.glb", "scale": Vector3(2.36, 2.44, 2.48), "min_y": -0.453, "hw": 1.08, "hl": 2.42, "taxi": false},
-		{"path": "res://assets/models/hd/vehicles/hilux_4x4_hd.glb", "scale": Vector3(2.08, 2.08, 2.52), "min_y": -0.469, "hw": 1.02, "hl": 2.45, "taxi": false},
-		{"path": "res://assets/models/hd/vehicles/salon_gxr_hd.glb", "scale": Vector3(2.34, 2.48, 2.54), "min_y": -0.375, "hw": 1.08, "hl": 2.48, "taxi": false},
-		{"path": "res://assets/models/hd/vehicles/rube_70_hd.glb", "scale": Vector3(1.70, 1.70, 2.14), "min_y": -0.590, "hw": 0.98, "hl": 2.12, "taxi": false},
-		{"path": "res://assets/models/hd/vehicles/shas_79_hd.glb", "scale": Vector3(2.10, 2.10, 2.50), "min_y": -0.450, "hw": 1.04, "hl": 2.48, "taxi": false},
+		{"path": "res://assets/models/hd/vehicles/corolla_hd.glb", "scale": Vector3(2.18, 2.28, 2.36), "min_y": -0.312, "hw": 0.92, "hl": 2.18, "tail_z": -2.12, "tail_x": 0.56, "tail_y": 0.72, "taxi": true},
+		{"path": "res://assets/models/hd/vehicles/hiace_bus_hd.glb", "scale": Vector3(2.36, 2.44, 2.48), "min_y": -0.452, "hw": 1.04, "hl": 2.34, "tail_z": -2.26, "tail_x": 0.64, "tail_y": 0.86, "taxi": false},
+		{"path": "res://assets/models/hd/vehicles/shas_79_hd.glb", "scale": Vector3(2.10, 2.10, 2.50), "min_y": -0.359, "hw": 1.00, "hl": 2.36, "tail_z": -2.28, "tail_x": 0.62, "tail_y": 0.76, "taxi": false},
+		{"path": "res://assets/models/hd/vehicles/salon_gxr_hd.glb", "scale": Vector3(2.34, 2.48, 2.54), "min_y": -0.373, "hw": 1.04, "hl": 2.38, "tail_z": -2.30, "tail_x": 0.66, "tail_y": 0.88, "taxi": false},
+		{"path": "res://assets/models/hd/vehicles/rube_70_hd.glb", "scale": Vector3(1.66, 1.66, 2.10), "min_y": -0.589, "hw": 0.95, "hl": 1.98, "tail_z": -1.86, "tail_x": 0.56, "tail_y": 0.78, "taxi": false},
 	]
 
 	# Precompute Al-Majd cross-branch cumulative distance for 4-way cross-traffic
@@ -70,25 +70,25 @@ func setup(world: YemenWorld) -> void:
 			_cross_cum[k] = acc
 		_cross_total = maxf(1.0, acc)
 
-	# 1. Spawn 14 dynamic main-road vehicles clustered around player's active corridor bubble (keeps draw calls & tris lean!)
+	# 1. Spawn 14 dynamic main-road vehicles clustered around player's active corridor bubble
 	var main_count := 14
 	for i in range(main_count):
 		var tc := TrafficCar.new()
 		var is_zeffa_car := (i == 2 or i == 3)
+		# Wedding Convoy: Salon GXR lead (idx 3) + Shas 79 open-bed pickup (idx 2) with seated riders cleanly INSIDE the bed!
 		var def_idx := (3 if i == 2 else 2) if is_zeffa_car else _rng.randi_range(0, _car_defs.size() - 1)
 		var cdef: Dictionary = _car_defs[def_idx]
 		tc.is_zeffa = is_zeffa_car
 		tc.direction = 1.0 if is_zeffa_car else (1.0 if (i % 2 == 0) else -1.0)
 		tc.base_speed_mps = 10.6 if is_zeffa_car else _rng.randf_range(8.6, 15.6)
 		tc.cur_speed_mps = tc.base_speed_mps
-		tc.lane_jitter = _rng.randf_range(-0.30, 0.30)
+		tc.lane_jitter = _rng.randf_range(-0.24, 0.24)
 		tc.half_w = float(cdef["hw"])
 		tc.half_l = float(cdef["hl"])
-		# Stagger cleanly ahead (starting past ri=48 so initial launch lane is open & Zeffa convoy shines ahead!)
 		if is_zeffa_car:
-			tc.dist_m = 218.0 if i == 2 else 202.0
+			tc.dist_m = 224.0 if i == 2 else 206.0
 		else:
-			tc.dist_m = clampf(190.0 + float(i) * 32.0 + _rng.randf_range(-8.0, 10.0), 40.0, world.total_distance_m - 60.0)
+			tc.dist_m = clampf(192.0 + float(i) * 34.0 + _rng.randf_range(-6.0, 8.0), 40.0, world.total_distance_m - 60.0)
 		tc.node = _build_traffic_glb(cdef, tc, is_zeffa_car and i == 3)
 		add_child(tc.node)
 		_cars.append(tc)
@@ -100,16 +100,17 @@ func setup(world: YemenWorld) -> void:
 			var cdef: Dictionary = _car_defs[_rng.randi_range(0, _car_defs.size() - 1)]
 			ctc.is_cross = true
 			ctc.direction = 1.0 if ci % 2 == 0 else -1.0
-			ctc.base_speed_mps = _rng.randf_range(7.4, 11.4)
+			ctc.base_speed_mps = _rng.randf_range(7.2, 10.6)
 			ctc.cur_speed_mps = ctc.base_speed_mps
 			ctc.half_w = float(cdef["hw"])
 			ctc.half_l = float(cdef["hl"])
-			ctc.dist_m = _rng.randf_range(20.0, _cross_total - 20.0)
+			# Stagger cleanly away from junction center so zero initial spawn pileup!
+			ctc.dist_m = clampf(18.0 + float(ci) * (_cross_total * 0.32), 16.0, _cross_total - 16.0)
 			ctc.node = _build_traffic_glb(cdef, ctc, false)
 			add_child(ctc.node)
 			_cars.append(ctc)
 
-	# 3. Spawn 14 randomized parked Yemeni vehicles cleanly on outer shoulder bays (never blocking driving lanes!)
+	# 3. Spawn 14 randomized parked Yemeni vehicles cleanly on outer shoulder bays (never blocking driving lanes or cross-roads!)
 	_spawn_parked_yemeni_cars()
 
 func _spawn_parked_yemeni_cars() -> void:
@@ -118,13 +119,13 @@ func _spawn_parked_yemeni_cars() -> void:
 	var placed := 0
 	for i in range(58, max_i, 34):
 		if placed >= 14: break
-		if absi(i - _world.junction_index) <= 16: continue
+		if absi(i - _world.junction_index) <= 18: continue
 		if _rng.randf() < 0.20: continue
 		var rp := _world.road_points[i]; var fwd := _world.road_tangents[i]
 		var right := fwd.cross(Vector3.UP).normalized()
 		var side := 1.0 if _rng.randf() > 0.5 else -1.0
-		# Park cleanly on outer curb/shoulder edge clear of moving lanes & buildings!
-		var p_pos := rp + right * (side * (_world.get_road_half_width(i) + 0.35)) + Vector3(0.0, 0.34, 0.0)
+		var p_pos := rp + right * (side * (_world.get_road_half_width(i) + 0.35)) + Vector3(0.0, 0.32, 0.0)
+		if _world.is_on_cross_or_side_road(p_pos.x, p_pos.z, 4.5): continue
 		var b_chk := _world.resolve_building_collision(p_pos, 2.2)
 		if bool(b_chk["hit"]): continue
 		var cdef: Dictionary = _car_defs[_rng.randi_range(0, _car_defs.size() - 1)]
@@ -165,7 +166,7 @@ func resolve_traffic_collision(pos: Vector3, radius: float) -> Dictionary:
 			hit_any = true
 			hit_normal = res["normal"]
 			hit_vel = tc.forward_dir * tc.cur_speed_mps
-			tc.cur_speed_mps = minf(tc.cur_speed_mps, 1.2)
+			tc.cur_speed_mps = minf(tc.cur_speed_mps, 0.8)
 
 	for pc in _parked:
 		var res := _resolve_obb(out_pos, radius, pc.pos, pc.fwd, pc.half_w, pc.half_l)
@@ -222,6 +223,12 @@ func _process(delta: float) -> void:
 	var total := _world.total_distance_m
 	var jc := _world.junction_center
 
+	# 2-Phase Al-Majd 4-Way Intersection Signal (prevents cross-road cars from EVER colliding with main-road cars!)
+	# 0..11s: Main GREEN | 11..14s: All-Clear | 14..21s: Cross GREEN | 21..24s: All-Clear
+	var sig_phase := fmod(_blink_t, 24.0)
+	var main_green := (sig_phase < 11.0)
+	var cross_green := (sig_phase >= 14.0 and sig_phase < 21.0)
+
 	for idx_c in range(_cars.size()):
 		var tc: TrafficCar = _cars[idx_c]
 		if tc.node == null:
@@ -237,26 +244,34 @@ func _process(delta: float) -> void:
 				if not tc.is_zeffa:
 					tc.direction = (-1.0 if (_rng.randf() < 0.52) else 1.0) if spawn_ahead else 1.0
 					tc.base_speed_mps = _rng.randf_range(8.2, 16.0)
-					tc.lane_jitter = _rng.randf_range(-0.35, 0.35)
+					tc.lane_jitter = _rng.randf_range(-0.26, 0.26)
 				tc.cur_speed_mps = tc.base_speed_mps
 				tc.horn_nudge = 0.0
 
 		var cpos := tc.node.global_position
 		var cright := tc.forward_dir.cross(Vector3.UP).normalized()
 		var target_spd := tc.base_speed_mps
-		# Slow realistically on steep mountain climbs (>2.4 km)
 		if not tc.is_cross and tc.dist_m > 2400.0:
 			target_spd = minf(target_spd, 11.2)
 
-		# 2. Smart Player Awareness (smoothly brake if player is ahead in same lane!)
+		# 1B. Al-Majd 4-Way Stop-Line Signal Enforcement (stop cleanly OUTSIDE crosswalks on red phase!)
+		var to_jc := Vector3(jc.x - cpos.x, 0.0, jc.z - cpos.z)
+		var ahead_jc := to_jc.dot(tc.forward_dir)
+		var dist_jc := to_jc.length()
+		if ahead_jc > 11.0 and ahead_jc < 23.0 and dist_jc < 25.0:
+			var has_green := cross_green if tc.is_cross else main_green
+			if not has_green:
+				target_spd = 0.0
+
+		# 2. Smart Player Awareness (smoothly brake if player is ahead in same lane OR inside intersection!)
 		var to_p := _player_pos - cpos
 		to_p.y = 0.0
 		var dist_p := to_p.length()
-		if dist_p < 19.0 and dist_p > 0.1:
+		if dist_p < 21.0 and dist_p > 0.1:
 			var ahead := to_p.dot(tc.forward_dir)
 			var side := absf(to_p.dot(cright))
-			if ahead > 1.8 and side < 2.75:
-				target_spd = 0.0 if dist_p < 8.5 else minf(target_spd, tc.base_speed_mps * 0.25)
+			if ahead > 1.2 and side < 3.4:
+				target_spd = 0.0 if dist_p < 10.5 else minf(target_spd, tc.base_speed_mps * 0.22)
 
 		# 3. Horn Reaction (honking right behind a slow car nudges it slightly right & boosts speed slightly!)
 		var wants_nudge := false
@@ -269,7 +284,7 @@ func _process(delta: float) -> void:
 				target_spd = minf(16.5, target_spd + 2.4)
 		tc.horn_nudge = move_toward(tc.horn_nudge, 0.85 if wants_nudge else 0.0, dt * 1.4)
 
-		# 4. Smart Multi-Agent Car-to-Car Following Distance (ZERO cars clipping through each other!)
+		# 4. Smart Multi-Agent Car-to-Car Following Distance & Hard Cross-Traffic Stop (ZERO cars clipping through each other!)
 		for j in range(_cars.size()):
 			if j == idx_c: continue
 			var other: TrafficCar = _cars[j]
@@ -277,28 +292,28 @@ func _process(delta: float) -> void:
 			var rel_o := other.node.global_position - cpos
 			rel_o.y = 0.0
 			var do2 := rel_o.length_squared()
-			if do2 > 576.0 or do2 < 0.01: continue # 24m lookahead
+			if do2 > 625.0 or do2 < 0.01: continue # 25m lookahead
 			var ahead_o := rel_o.dot(tc.forward_dir)
-			if ahead_o <= 1.2: continue
+			if ahead_o <= 0.5: continue
 			var side_o := absf(rel_o.dot(cright))
-			if side_o < 2.55:
-				var d_o := sqrt(do2)
-				if d_o < 9.5:
+			var d_o := sqrt(do2)
+			if tc.is_cross != other.is_cross:
+				# Cross-traffic vs Main-road hard safety stop!
+				if ahead_o < 18.0 and side_o < 7.5 and d_o < 18.0:
 					target_spd = 0.0
-				elif d_o < 18.0:
-					target_spd = minf(target_spd, maxf(0.0, other.cur_speed_mps * 0.85))
-			# Al-Majd 4-Way Intersection Cross-Traffic Yielding!
-			elif tc.is_cross != other.is_cross and cpos.distance_squared_to(jc) < 625.0 and other.node.global_position.distance_squared_to(jc) < 324.0:
-				if ahead_o > 4.0 and ahead_o < 21.0:
-					target_spd = minf(target_spd, 0.5)
+			elif side_o < 2.75:
+				if d_o < 10.5:
+					target_spd = 0.0
+				elif d_o < 19.0:
+					target_spd = minf(target_spd, maxf(0.0, other.cur_speed_mps * 0.82))
 
-		var is_braking := (target_spd < tc.cur_speed_mps - 1.4)
-		tc.cur_speed_mps = move_toward(tc.cur_speed_mps, target_spd, dt * (11.5 if is_braking else 5.2))
+		var is_braking := (target_spd < tc.cur_speed_mps - 1.2)
+		tc.cur_speed_mps = move_toward(tc.cur_speed_mps, target_spd, dt * (13.5 if is_braking else 5.2))
 
 		if tc.tail_mat != null:
-			tc.tail_mat.emission_energy_multiplier = 4.2 if is_braking else (2.2 if is_night else 0.9)
+			tc.tail_mat.emission_energy_multiplier = 3.8 if is_braking else (2.0 if is_night else 0.75)
 		if tc.hazard_mat != null:
-			tc.hazard_mat.emission_energy_multiplier = 4.6 if (tc.is_zeffa and hazard_on) else 0.0
+			tc.hazard_mat.emission_energy_multiplier = 4.2 if (tc.is_zeffa and hazard_on) else 0.0
 		if tc.head_glow != null:
 			tc.head_glow.visible = is_night or (_world.time_mode >= 1)
 
@@ -308,7 +323,7 @@ func _process(delta: float) -> void:
 			var pos: Vector3 = csamp[0]
 			var fwd: Vector3 = csamp[1]
 			var right := fwd.cross(Vector3.UP).normalized()
-			var lane_pos := pos + right * (3.1 * tc.direction) + Vector3(0, 0.27, 0)
+			var lane_pos := pos + right * (3.1 * tc.direction) + Vector3(0, 0.29, 0)
 			tc.node.global_position = lane_pos
 			var look_dir := (fwd * tc.direction).normalized()
 			tc.forward_dir = look_dir
@@ -322,7 +337,7 @@ func _process(delta: float) -> void:
 			var r_idx: int = int(sample[2])
 			var right := fwd.cross(Vector3.UP).normalized()
 			var dyn_off := (_world.get_right_lane_offset(r_idx) + tc.lane_jitter + tc.horn_nudge) * tc.direction
-			var lane_pos := pos + right * dyn_off + Vector3(0, 0.28, 0)
+			var lane_pos := pos + right * dyn_off + Vector3(0, 0.29, 0)
 			tc.node.global_position = lane_pos
 			var look_dir := (fwd * tc.direction).normalized()
 			tc.forward_dir = look_dir
@@ -377,73 +392,81 @@ func _build_traffic_glb(def: Dictionary, tc: TrafficCar, add_zeffa_riders: bool 
 		_disable_shadows(inst, 155.0 if is_parked else 205.0)
 		root.add_child(inst)
 
-	# Authentic Yemeni Yellow Taxi Roof Lamp on random Corollas!
+	# Authentic Yemeni Yellow Taxi Roof Lamp cleanly seated on Corolla roof!
 	if bool(def.get("taxi", false)) and _rng.randf() < 0.58:
 		var tx_mat := StandardMaterial3D.new()
 		tx_mat.albedo_color = Color(0.98, 0.80, 0.10)
-		tx_mat.emission_enabled = true; tx_mat.emission = Color(1.0, 0.82, 0.14); tx_mat.emission_energy_multiplier = 1.6
+		tx_mat.emission_enabled = true; tx_mat.emission = Color(1.0, 0.82, 0.14); tx_mat.emission_energy_multiplier = 1.5
 		var tx_mi := MeshInstance3D.new()
-		var tx_b := BoxMesh.new(); tx_b.size = Vector3(0.46, 0.14, 0.22); tx_b.material = tx_mat
-		tx_mi.mesh = tx_b; tx_mi.position = Vector3(0.0, 1.56, 0.05)
+		var tx_b := BoxMesh.new(); tx_b.size = Vector3(0.42, 0.13, 0.20); tx_b.material = tx_mat
+		tx_mi.mesh = tx_b; tx_mi.position = Vector3(0.0, 1.44, 0.04)
 		tx_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(tx_mi)
 
 	if not is_parked:
-		# Glowing Red Taillights (brighten dynamically on braking!)
+		# Flush Body-Inset Red Taillights (strictly embedded INSIDE exact GLB rear panel — ZERO floating red boxes!)
 		var tmat := StandardMaterial3D.new()
-		tmat.albedo_color = Color(0.92, 0.08, 0.06)
-		tmat.emission_enabled = true; tmat.emission = Color(1.0, 0.10, 0.08); tmat.emission_energy_multiplier = 1.1
+		tmat.albedo_color = Color(0.90, 0.08, 0.06)
+		tmat.emission_enabled = true; tmat.emission = Color(1.0, 0.10, 0.08); tmat.emission_energy_multiplier = 0.85
 		tc.tail_mat = tmat
-		var hl: float = float(def["hl"])
-		var hw: float = float(def["hw"])
-		for sx in [-hw * 0.68, hw * 0.68]:
+		var tz: float = float(def["tail_z"]) + 0.10
+		var tx: float = float(def["tail_x"])
+		var ty: float = float(def["tail_y"])
+		for sx in [-tx, tx]:
 			var tl := MeshInstance3D.new()
-			var tbm := BoxMesh.new(); tbm.size = Vector3(0.28, 0.12, 0.06); tbm.material = tmat
-			tl.mesh = tbm; tl.position = Vector3(sx, 0.78, -hl + 0.02)
+			var tbm := BoxMesh.new(); tbm.size = Vector3(0.22, 0.10, 0.05); tbm.material = tmat
+			tl.mesh = tbm; tl.position = Vector3(sx, ty, tz)
 			tl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(tl)
 
 		# Subtle warm headlight glow quad on ground ahead of AI car (amazing at sunset & night!)
+		var hl: float = float(def["hl"])
 		var hg := MeshInstance3D.new()
-		var hq := PlaneMesh.new(); hq.size = Vector2(2.6, 5.2)
+		var hq := PlaneMesh.new(); hq.size = Vector2(2.4, 4.8)
 		var hmat := StandardMaterial3D.new()
 		hmat.albedo_texture = YemenWorld.get_glow_texture()
-		hmat.albedo_color = Color(1.0, 0.94, 0.78, 0.26)
+		hmat.albedo_color = Color(1.0, 0.94, 0.78, 0.24)
 		hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		hmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		hq.material = hmat
-		hg.mesh = hq; hg.position = Vector3(0.0, 0.08, hl + 2.8)
+		hg.mesh = hq; hg.position = Vector3(0.0, 0.08, hl + 2.6)
 		hg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		hg.visible = false
 		tc.head_glow = hg
 		root.add_child(hg)
 
-		# Festive Yemeni Wedding Convoy (موكب الزفة اليمنية!): blinking hazard lights + festive ribbons + standing Yemeni men in Hilux bed!
+		# Festive Yemeni Wedding Convoy (موكب الزفة اليمنية!): flush blinking hazards + hood ribbon + riders cleanly INSIDE Shas 79 cargo bed!
 		if tc.is_zeffa:
 			var hz_mat := StandardMaterial3D.new()
 			hz_mat.albedo_color = Color(1.0, 0.68, 0.08)
-			hz_mat.emission_enabled = true; hz_mat.emission = Color(1.0, 0.72, 0.10); hz_mat.emission_energy_multiplier = 4.0
+			hz_mat.emission_enabled = true; hz_mat.emission = Color(1.0, 0.72, 0.10); hz_mat.emission_energy_multiplier = 3.8
 			tc.hazard_mat = hz_mat
-			for sx in [-hw * 0.78, hw * 0.78]:
+			for sx in [-tx * 0.92, tx * 0.92]:
 				var hb := MeshInstance3D.new()
-				var hbm := BoxMesh.new(); hbm.size = Vector3(0.18, 0.14, 0.10); hbm.material = hz_mat
-				hb.mesh = hbm; hb.position = Vector3(sx, 0.92, -hl)
+				var hbm := BoxMesh.new(); hbm.size = Vector3(0.14, 0.10, 0.06); hbm.material = hz_mat
+				hb.mesh = hbm; hb.position = Vector3(sx, ty + 0.12, tz)
 				hb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				root.add_child(hb)
-			# Red wedding ribbon across hood/roof
-			var rib_mat := StandardMaterial3D.new(); rib_mat.albedo_color = Color(0.88, 0.12, 0.14); rib_mat.roughness = 0.45
-			var rib := MeshInstance3D.new(); var rbm := BoxMesh.new(); rbm.size = Vector3(hw * 1.4, 0.08, 0.24); rbm.material = rib_mat
-			rib.mesh = rbm; rib.position = Vector3(0.0, 1.32, hl * 0.55)
+			# Festive red wedding ribbon seated flat on hood
+			var rib_mat := StandardMaterial3D.new(); rib_mat.albedo_color = Color(0.86, 0.10, 0.12); rib_mat.roughness = 0.48
+			var rib := MeshInstance3D.new(); var rbm := BoxMesh.new(); rbm.size = Vector3(1.18, 0.05, 0.22); rbm.material = rib_mat
+			rib.mesh = rbm; rib.position = Vector3(0.0, 1.16, hl * 0.52)
 			rib.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(rib)
 			if add_zeffa_riders:
 				var man_packed = load("res://assets/models/hd/world/arab_man_thobe_hd.glb")
 				if man_packed is PackedScene:
-					for rx in [-0.46, 0.0, 0.46]:
+					# Seated cleanly INSIDE the Shas 79 open pickup bed (x in [-0.26, +0.26], z in [-1.50, -0.78], ZERO floating or clipping!)
+					var rider_slots: Array[Vector3] = [
+						Vector3(-0.24, 1.24, -0.92),
+						Vector3(0.24, 1.24, -0.92),
+						Vector3(0.0, 1.24, -1.42),
+					]
+					for rpos in rider_slots:
 						var m_inst: Node3D = man_packed.instantiate()
-						m_inst.scale = Vector3(0.76, 0.76, 0.76)
-						m_inst.position = Vector3(rx, 1.38, -0.95 - absf(rx) * 0.35)
+						m_inst.scale = Vector3(0.62, 0.62, 0.62)
+						m_inst.position = rpos
 						_disable_shadows(m_inst)
 						root.add_child(m_inst)
 
