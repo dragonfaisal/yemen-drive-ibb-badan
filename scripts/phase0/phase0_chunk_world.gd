@@ -106,42 +106,41 @@ func build_world() -> void:
 		if is_fuel:
 			fuel_checkpoints.append({"name": pname, "pos": pos})
 			# Mount crisp Arabic canopy fascia sign directly onto the 3D Marah Fuel Station canopy facing the road!
-			_mount_canopy_sign(sign_font, pname, Vector3(px, py + 5.72, pz - 5.42), Vector3(0.0, 0.0, 0.0), Color(0.05, 0.34, 0.16), Color(1.0, 0.96, 0.78), 11.0, 1.05)
+			_mount_canopy_sign(sign_font, pname, Vector3(px, py + 5.72, pz - 5.42), Vector3(0.0, 0.0, 0.0), Color(0.05, 0.34, 0.16), Color(1.0, 0.96, 0.78), 11.0, 1.05, true)
 		else:
-			# Mount compact grounded commercial signboard cleanly facing the boulevard (4.2m storefront height)
 			var ri := find_nearest_road_index(pos)
 			var rp := road_points[ri]
 			var to_road := Vector3(rp.x - px, 0.0, rp.z - pz)
 			if to_road.length() > 38.0:
-				continue # Don't float signs for distant back-alley POIs off the street!
+				continue
 			var yaw := atan2(to_road.x, to_road.z)
-			var bg := Color(0.08, 0.22, 0.44) if ("ستي" in pname) else (Color(0.48, 0.14, 0.12) if ("خيمة" in pname) else Color(0.10, 0.30, 0.22))
-			_mount_canopy_sign(sign_font, pname, Vector3(px, py + 4.4, pz), Vector3(0.0, yaw, 0.0), bg, Color(0.98, 0.98, 0.96), 5.6, 0.95)
+			_mount_canopy_sign(sign_font, pname, Vector3(px, py + 4.4, pz), Vector3(0.0, yaw, 0.0), Color(0.08, 0.22, 0.44), Color(1.0, 0.96, 0.80), 5.6, 0.95, false)
 
 	# 500m End Checkpoint Signboard above the orange-white barrier
 	if not road_points.is_empty():
 		var ep := road_points[road_points.size() - 1]
 		var ef := road_tangents[road_tangents.size() - 1]
 		var yaw_end := atan2(-ef.x, -ef.z)
-		_mount_canopy_sign(sign_font, "نهاية شريحة القياس 500م — المرحلة 0", ep + Vector3(0.0, 2.35, 0.0), Vector3(0.0, yaw_end, 0.0), Color(0.68, 0.22, 0.06), Color(1.0, 0.97, 0.88), 9.0, 0.95)
+		_mount_canopy_sign(sign_font, "نهاية شريحة القياس 500م — المرحلة 0", ep + Vector3(0.0, 2.35, 0.0), Vector3(0.0, yaw_end, 0.0), Color(0.68, 0.22, 0.06), Color(1.0, 0.97, 0.88), 9.0, 0.95, true)
 
 	chunk_load_ms = float(Time.get_ticks_usec() - t0) / 1000.0
 	print("[PHASE 0 GODOT REV2] Loaded chunk_000 in %.2f ms (static_dc=%d, tris=%d, bldgs=%d)" % [chunk_load_ms, chunk_static_dc, chunk_static_tris, _bldg_polys.size()])
 
-func _mount_canopy_sign(font: Font, text_ar: String, pos: Vector3, rot_rad: Vector3, bg_col: Color, txt_col: Color, w: float, h: float) -> void:
+func _mount_canopy_sign(font: Font, text_ar: String, pos: Vector3, rot_rad: Vector3, bg_col: Color, txt_col: Color, w: float, h: float, with_board: bool = true) -> void:
 	var holder := Node3D.new()
 	holder.position = pos
 	holder.rotation = rot_rad
 	add_child(holder)
 
-	var board := MeshInstance3D.new()
-	var bm := BoxMesh.new(); bm.size = Vector3(w, h, 0.14)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = bg_col; mat.roughness = 0.55
-	bm.material = mat
-	board.mesh = bm
-	board.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	holder.add_child(board)
+	if with_board:
+		var board := MeshInstance3D.new()
+		var bm := BoxMesh.new(); bm.size = Vector3(w, h, 0.14)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = bg_col; mat.roughness = 0.55
+		bm.material = mat
+		board.mesh = bm
+		board.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(board)
 
 	var lbl := Label3D.new()
 	lbl.text = text_ar

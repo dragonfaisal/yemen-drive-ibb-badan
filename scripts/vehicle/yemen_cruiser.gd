@@ -946,11 +946,10 @@ func _update_camera_physics(dt: float) -> void:
 				camera.top_level = false
 			var base_eye: Vector3 = current_spec.get("eye_offset", Vector3(0.42, 1.66, 0.24))
 			var eye_local := base_eye + Vector3(0.0, seat_height_offset, seat_depth_offset)
-			camera.position = eye_local
-			# Look forward (+Z in local car space, left-right orbit + subtle look-into-turn)
+			# Local space: car faces +Z, right is -X; Basis.looking_at points local -Z toward target!
 			var local_fwd := Vector3(0.0, 0.0, 1.0).rotated(Vector3.UP, _orbit_yaw).rotated(Vector3(-1.0, 0.0, 0.0), _orbit_pitch)
-			var local_target := eye_local + local_fwd * 26.0 + Vector3(-_look_into_turn * 1.15, -0.32, 0.0)
-			camera.look_at_from_position(eye_local, local_target, Vector3.UP)
+			var look_vec := (local_fwd * 26.0 + Vector3(-_look_into_turn * 1.15, -0.32, 0.0)).normalized()
+			camera.transform = Transform3D(Basis.looking_at(look_vec, Vector3.UP), eye_local)
 			camera.fov = lerpf(camera.fov, chosen_cockpit_fov, 1.0 - exp(-8.0 * dt))
 			if switched or not _cam_initialized:
 				camera.reset_physics_interpolation()
@@ -962,8 +961,8 @@ func _update_camera_physics(dt: float) -> void:
 				camera.top_level = false
 			var hood_local: Vector3 = current_spec.get("hood_offset", Vector3(0.0, 1.50, 1.05)) + Vector3(0.0, seat_height_offset * 0.5, 0.0)
 			var local_fwd_h := Vector3(0.0, 0.0, 1.0).rotated(Vector3.UP, _orbit_yaw * 0.65)
-			var local_target_h := hood_local + local_fwd_h * 24.0 + Vector3(-_look_into_turn * 1.25, -0.48, 0.0)
-			camera.look_at_from_position(hood_local, local_target_h, Vector3.UP)
+			var look_vec_h := (local_fwd_h * 24.0 + Vector3(-_look_into_turn * 1.25, -0.48, 0.0)).normalized()
+			camera.transform = Transform3D(Basis.looking_at(look_vec_h, Vector3.UP), hood_local)
 			camera.fov = lerpf(camera.fov, 66.0 + clampf(speed_kmh * 0.08, 0.0, 8.5), 1.0 - exp(-5.0 * dt))
 			if switched or not _cam_initialized:
 				camera.reset_physics_interpolation()

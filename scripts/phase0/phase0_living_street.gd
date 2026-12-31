@@ -62,13 +62,12 @@ func setup(world: YemenWorld) -> void:
 		{"path": "res://assets/models/hd/vehicles/rube_70_hd.glb", "scale": Vector3(1.66, 1.66, 2.10), "min_y": -0.589, "hw": 0.95, "hl": 1.98, "taxi": false},
 	]
 
-	# 1. 5 staggered moving Yemeni vehicles (3 Eastbound right lane, 2 Westbound oncoming lane -> lively & strictly <= 115 DC!)
+	# 1. 4 staggered moving Yemeni vehicles (2 Eastbound right lane, 2 Westbound oncoming -> lively & strictly <= 115 DC!)
 	var spawn_specs: Array[Dictionary] = [
-		{"d": 64.0,  "dir": 1.0,  "spd": 9.8,  "def": 0}, # Yellow Yemeni Taxi ahead!
-		{"d": 152.0, "dir": -1.0, "spd": 10.6, "def": 1}, # Hiace Dabab oncoming!
-		{"d": 248.0, "dir": 1.0,  "spd": 11.2, "def": 2}, # Hilux 4x4 ahead!
-		{"d": 345.0, "dir": -1.0, "spd": 9.6,  "def": 4}, # Shas 79 oncoming!
-		{"d": 438.0, "dir": 1.0,  "spd": 10.4, "def": 3}, # Salon GXR ahead!
+		{"d": 68.0,  "dir": 1.0,  "spd": 9.8,  "def": 0}, # Yellow Yemeni Taxi ahead!
+		{"d": 175.0, "dir": -1.0, "spd": 10.6, "def": 1}, # Hiace Dabab oncoming!
+		{"d": 288.0, "dir": 1.0,  "spd": 11.0, "def": 2}, # Hilux 4x4 ahead!
+		{"d": 405.0, "dir": -1.0, "spd": 9.6,  "def": 4}, # Shas 79 oncoming!
 	]
 	for sp in spawn_specs:
 		var cdef: Dictionary = car_defs[int(sp["def"])]
@@ -85,12 +84,11 @@ func setup(world: YemenWorld) -> void:
 		add_child(lc.node)
 		_cars.append(lc)
 
-	# 2. 4 parked Yemeni vehicles neatly tucked along the outer curbside bays & Marah Fuel Station forecourt
+	# 2. 3 parked Yemeni vehicles neatly tucked along outer curbside bays & Marah Fuel Station forecourt
 	var parked_specs: Array[Dictionary] = [
 		{"fuel": true, "x": 45.5, "z": 39.2, "def": 0},   # Taxi refueling under Marah canopy!
-		{"d": 136.0, "side": -1.0, "lat": 6.8, "def": 1}, # Dabab parked by left shops
-		{"d": 265.0, "side": 1.0,  "lat": 6.8, "def": 2}, # Hilux parked along right curb
-		{"d": 388.0, "side": 1.0,  "lat": 6.8, "def": 4}, # Shas parked along right curb
+		{"d": 190.0, "side": 1.0, "lat": 6.8, "def": 1},  # Dabab parked by right shops
+		{"d": 355.0, "side": 1.0, "lat": 6.8, "def": 3},  # Salon GXR parked along right curb
 	]
 	for ps in parked_specs:
 		var cdef: Dictionary = car_defs[int(ps["def"])]
