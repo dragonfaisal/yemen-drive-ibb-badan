@@ -147,7 +147,9 @@ func _instantiate_car(cdef: Dictionary) -> Node3D:
 
 func _disable_shadows(n: Node) -> void:
 	if n is GeometryInstance3D:
-		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var gi := n as GeometryInstance3D
+		gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gi.visibility_range_end = 195.0
 	for ch in n.get_children():
 		_disable_shadows(ch)
 
