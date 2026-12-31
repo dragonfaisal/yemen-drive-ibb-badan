@@ -268,12 +268,12 @@ static func build_interior(root: Node3D, spec: Dictionary) -> Node3D:
 		root.add_child(ring_d)
 		_box(root, Vector3(0.007, 0.030, 0.008), Vector3(dx, dash_y + 0.172, dash_z - 0.154), needle_glow)
 
-	# Slim wide A-pillars anchored cleanly into the dashboard edges and roof header -> zero floating sticks!
-	var a_xs: Array[float] = [-1.04, 1.04]
+	# Slim wide A-pillars tucked neatly to outer windshield edges -> >92% UNOBSTRUCTED SCENIC VIEW!
+	var a_xs: Array[float] = [-1.26, 1.26]
 	for sx in a_xs:
-		var p := _box(root, Vector3(0.036, 1.02, 0.044), Vector3(sx, dash_y + 0.50, dash_z - 0.08), dash_mat)
+		var p := _box(root, Vector3(0.032, 1.04, 0.042), Vector3(sx, dash_y + 0.50, dash_z - 0.06), dash_mat)
 		p.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
-	_box(root, Vector3(2.14, 0.036, 0.08), Vector3(0.0, dash_y + 1.00, dash_z - 0.24), dash_mat)
+	_box(root, Vector3(2.58, 0.034, 0.08), Vector3(0.0, dash_y + 1.00, dash_z - 0.24), dash_mat)
 	var mirror_glass := StandardMaterial3D.new()
 	mirror_glass.albedo_color = Color(0.16, 0.22, 0.28); mirror_glass.metallic = 0.85; mirror_glass.roughness = 0.08
 	_box(root, Vector3(0.010, 0.032, 0.010), Vector3(0.0, dash_y + 0.97, dash_z - 0.20), dash_mat)

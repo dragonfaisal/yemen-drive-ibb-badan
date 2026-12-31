@@ -105,8 +105,9 @@ func build_world() -> void:
 		var is_fuel := (str(p.get("kind", "")) == "fuel" or "مارح" in pname)
 		if is_fuel:
 			fuel_checkpoints.append({"name": pname, "pos": pos})
-			# Mount crisp Arabic canopy fascia sign directly onto the 3D Marah Fuel Station canopy facing the road!
-			_mount_canopy_sign(sign_font, pname, Vector3(px, py + 5.72, pz - 5.42), Vector3(0.0, 0.0, 0.0), Color(0.05, 0.34, 0.16), Color(1.0, 0.96, 0.78), 11.0, 1.05, true)
+			# Mount crisp Arabic canopy fascia signs on BOTH the road-facing (-Z) and approach-facing (-X) canopy sides!
+			_mount_canopy_sign(sign_font, pname, Vector3(px, py + 5.72, pz - 5.46), Vector3(0.0, PI, 0.0), Color(0.05, 0.34, 0.16), Color(1.0, 0.96, 0.78), 11.0, 1.05, false)
+			_mount_canopy_sign(sign_font, pname, Vector3(px - 8.38, py + 5.72, pz), Vector3(0.0, -PI * 0.5, 0.0), Color(0.05, 0.34, 0.16), Color(1.0, 0.96, 0.78), 8.8, 1.05, false)
 		else:
 			var ri := find_nearest_road_index(pos)
 			var rp := road_points[ri]

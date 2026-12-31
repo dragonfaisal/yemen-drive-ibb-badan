@@ -714,12 +714,12 @@ def main():
             p0x, p0z, p1x, p1z, elen = best_face_edge
             ex, ez = (p1x - p0x) / elen, (p1z - p0z) / elen
             onx, onz = ez, -ex
-            awn_len = min(elen * 0.86, 11.5)
+            awn_len = min(elen * 0.78, 9.5)
             awn_col = awning_cols[bid % len(awning_cols)]
             yaw_a = math.atan2(ez, ex)
             mb_details.add_box(
-                0.5 * (p0x + p1x) + onx * 1.15, f_top + 3.45, 0.5 * (p0z + p1z) + onz * 1.15,
-                awn_len, 0.22, 2.1, awn_col, -yaw_a
+                0.5 * (p0x + p1x) + onx * 0.65, f_top + 3.40, 0.5 * (p0z + p1z) + onz * 0.65,
+                awn_len, 0.38, 1.35, awn_col, -yaw_a
             )
 
         lat_c, lon_c = xz_to_latlon(cx, cz)
@@ -754,12 +754,11 @@ def main():
             mb_details.add_box(fuel_x + dx, f_base + 1.42, fuel_z + dz, 0.72, 0.38, 0.60, (0.95, 0.95, 0.92))
     mb_details.add_box(fuel_x, f_base + 1.85, fuel_z + 7.2, 8.2, 3.7, 3.6, (0.90, 0.89, 0.84))
 
-    # F) Living Yemeni Street Furniture: Steel Streetlamps (every 40m), Stone Farmland Wall, Lush Ibb Trees, & 500m Barrier!
+    # F) Living Yemeni Street Furniture: Steel Streetlamps, Stone Farmland Wall, 500m Barrier & Verified Organic Tree Spots!
     pole_col = (0.36, 0.38, 0.41)
     lamp_col = (1.0, 0.95, 0.78)
-    trunk_col = (0.34, 0.24, 0.15)
-    leaf_cols = [(0.16, 0.44, 0.14), (0.22, 0.50, 0.16), (0.13, 0.38, 0.13)]
     wall_col = (0.56, 0.53, 0.47)
+    tree_spots: list[list[float]] = []
 
     for i in range(4, len(road) - 2, 8):
         rp = road[i]
@@ -778,19 +777,16 @@ def main():
             ti = min(len(road) - 3, i + 4)
             trp = road[ti]
             trx, trz = -trp["tz"], trp["tx"]
-            tx_p = trp["x"] + trx * sgn * (ROAD_HALF_W + SW_W + 1.4)
-            tz_p = trp["z"] + trz * sgn * (ROAD_HALF_W + SW_W + 1.4)
-            if math.hypot(tx_p - fuel_x, tz_p - fuel_z) < 13.0:
+            tx_p = trp["x"] + trx * sgn * (ROAD_HALF_W + SW_W + 1.6)
+            tz_p = trp["z"] + trz * sgn * (ROAD_HALF_W + SW_W + 1.6)
+            if math.hypot(tx_p - fuel_x, tz_p - fuel_z) < 14.0:
                 continue
-            in_bldg = any(b["minx"] - 1.2 <= tx_p <= b["maxx"] + 1.2 and b["minz"] - 1.2 <= tz_p <= b["maxz"] + 1.2 for b in kept_buildings)
+            in_bldg = any(b["minx"] - 1.5 <= tx_p <= b["maxx"] + 1.5 and b["minz"] - 1.5 <= tz_p <= b["maxz"] + 1.5 for b in kept_buildings)
             if in_bldg:
                 continue
             ty_p, _, _ = sample_corridor_y(tx_p, tz_p)
-            lc = leaf_cols[(i + (1 if sgn > 0 else 0)) % len(leaf_cols)]
-            h_sc = 0.85 + ((i * 7 + (3 if sgn > 0 else 1)) % 5) * 0.12
-            mb_details.add_box(tx_p, ty_p + 1.5 * h_sc, tz_p, 0.36, 3.0 * h_sc, 0.36, trunk_col)
-            mb_details.add_box(tx_p, ty_p + 3.6 * h_sc, tz_p, 3.4 * h_sc, 2.2 * h_sc, 3.4 * h_sc, lc, 0.4)
-            mb_details.add_box(tx_p, ty_p + 4.9 * h_sc, tz_p, 2.3 * h_sc, 1.5 * h_sc, 2.3 * h_sc, (lc[0] * 1.15, lc[1] * 1.15, lc[2] * 1.10), 0.9)
+            h_sc = round(0.85 + ((i * 7 + (3 if sgn > 0 else 1)) % 5) * 0.12, 2)
+            tree_spots.append([round(tx_p, 2), round(ty_p, 2), round(tz_p, 2), h_sc])
 
     for i in range(32, len(road) - 1, 4):
         rp = road[i]
@@ -801,13 +797,11 @@ def main():
         wy_w = rp["y"] + 0.34
         mb_details.add_box(wx_w, wy_w + 0.55, wz_w, 20.2, 1.1, 0.48, wall_col, -yaw_r)
         if i % 8 == 0:
-            for lat_f in (26.0, 54.0):
+            for lat_f in (26.0, 56.0):
                 fx_t = rp["x"] - rx * lat_f
                 fz_t = rp["z"] - rz * lat_f
                 fy_t, _, _ = sample_corridor_y(fx_t, fz_t)
-                lc = leaf_cols[(i + int(lat_f)) % len(leaf_cols)]
-                mb_details.add_box(fx_t, fy_t + 1.8, fz_t, 0.42, 3.6, 0.42, trunk_col)
-                mb_details.add_box(fx_t, fy_t + 4.4, fz_t, 4.4, 2.8, 4.4, lc, 0.3)
+                tree_spots.append([round(fx_t, 2), round(fy_t, 2), round(fz_t, 2), round(1.05 + (i % 3) * 0.15, 2)])
 
     end_p = road[-1]
     erx, erz = -end_p["tz"], end_p["tx"]
@@ -939,6 +933,7 @@ def main():
         "lane_splines": {"forward": lane_fwd, "reverse": lane_rev},
         "buildings": kept_buildings,
         "pois": slice_pois,
+        "tree_spots": tree_spots,
     }
 
     man_path = CHUNK_DIR / "chunk_000_manifest.json"

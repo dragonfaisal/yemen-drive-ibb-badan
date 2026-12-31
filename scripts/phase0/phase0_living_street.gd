@@ -98,7 +98,7 @@ func setup(world: YemenWorld) -> void:
 		var look_d := Vector3(1, 0, 0)
 		if bool(ps.get("fuel", false)):
 			var fx := float(ps["x"]); var fz := float(ps["z"])
-			var fy := _world.sample_terrain_height(fx, fz) + 0.14
+			var fy := _world.sample_terrain_height(fx, fz) + 0.36
 			p_pos = Vector3(fx, fy, fz)
 			look_d = Vector3(1, 0, 0)
 		else:
@@ -106,7 +106,7 @@ func setup(world: YemenWorld) -> void:
 			var rp: Vector3 = samp[0]; var fwd: Vector3 = samp[1]
 			var right := fwd.cross(Vector3.UP).normalized()
 			var sgn := float(ps["side"])
-			p_pos = rp + right * (sgn * float(ps["lat"])) + Vector3(0.0, 0.18, 0.0)
+			p_pos = rp + right * (sgn * float(ps["lat"])) + Vector3(0.0, 0.22, 0.0)
 			look_d = (fwd * sgn).normalized()
 		pnode.position = p_pos
 		pnode.look_at(p_pos - look_d, Vector3.UP)
@@ -118,9 +118,54 @@ func setup(world: YemenWorld) -> void:
 	# 3. 20 Animated Walking Yemeni Pedestrians on BOTH sidewalks (ONLY 3 MultiMesh draw calls total!)
 	_setup_pedestrians(20)
 
+	# 4. Organic Multi-Lobe Olive-Green Ibb Trees (ONLY 2 MultiMesh draw calls total — ZERO Minecraft cubes!)
+	_setup_organic_ibb_trees()
+
 	# Snap initial car positions cleanly with reset_physics_interpolation() so frame 0 has zero ghost trails!
 	_update_cars(0.016, true)
 	_update_pedestrians(0.016)
+
+func _setup_organic_ibb_trees() -> void:
+	var man_raw := FileAccess.get_file_as_string("res://world/chunks/chunk_000/chunk_000_manifest.json")
+	var manifest: Dictionary = JSON.parse_string(man_raw)
+	var spots: Array = manifest.get("tree_spots", [])
+	if spots.is_empty():
+		return
+	var n := spots.size()
+
+	var trunk_m := CylinderMesh.new()
+	trunk_m.top_radius = 0.14; trunk_m.bottom_radius = 0.24; trunk_m.height = 3.2; trunk_m.radial_segments = 7
+	var trunk_mat := StandardMaterial3D.new()
+	trunk_mat.albedo_color = Color(0.32, 0.23, 0.15); trunk_mat.roughness = 0.94
+	trunk_m.material = trunk_mat
+
+	# Smooth organic rounded canopy lobes (3 overlapping squashed ellipsoids per tree -> natural Ibb acacia/ficus silhouette!)
+	var leaf_m := SphereMesh.new()
+	leaf_m.radius = 1.65; leaf_m.height = 2.15; leaf_m.radial_segments = 10; leaf_m.rings = 6
+	var leaf_mat := StandardMaterial3D.new()
+	leaf_mat.vertex_color_use_as_albedo = true; leaf_mat.roughness = 0.92
+	leaf_m.material = leaf_mat
+
+	var trunk_mm := _make_ped_mm("IbbTreeTrunks", trunk_m, n, false)
+	var leaf_mm := _make_ped_mm("IbbTreeCrowns", leaf_m, n * 3, true)
+
+	var greens: Array[Color] = [
+		Color(0.20, 0.36, 0.15), # Deep highland olive-green
+		Color(0.25, 0.42, 0.17), # Sunlit Ibb ficus green
+		Color(0.17, 0.32, 0.14), # Shaded cedar-acacia green
+	]
+	for i in range(n):
+		var s_arr: Array = spots[i]
+		var tx := float(s_arr[0]); var ty := float(s_arr[1]); var tz := float(s_arr[2]); var sc := float(s_arr[3])
+		trunk_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(sc, sc, sc)), Vector3(tx, ty + 1.5 * sc, tz)))
+		var gcol := greens[i % greens.size()]
+		# 3 organic overlapping foliage puffs per tree (wide lower crown + asymmetric side + sunlit top)
+		leaf_mm.set_instance_transform(i * 3 + 0, Transform3D(Basis.IDENTITY.scaled(Vector3(1.18 * sc, 0.85 * sc, 1.12 * sc)), Vector3(tx, ty + 3.45 * sc, tz)))
+		leaf_mm.set_instance_color(i * 3 + 0, gcol)
+		leaf_mm.set_instance_transform(i * 3 + 1, Transform3D(Basis.IDENTITY.scaled(Vector3(0.88 * sc, 0.72 * sc, 0.92 * sc)), Vector3(tx + 0.85 * sc, ty + 3.85 * sc, tz - 0.55 * sc)))
+		leaf_mm.set_instance_color(i * 3 + 1, gcol.lightened(0.08))
+		leaf_mm.set_instance_transform(i * 3 + 2, Transform3D(Basis.IDENTITY.scaled(Vector3(0.82 * sc, 0.74 * sc, 0.86 * sc)), Vector3(tx - 0.70 * sc, ty + 4.25 * sc, tz + 0.45 * sc)))
+		leaf_mm.set_instance_color(i * 3 + 2, gcol.lightened(0.14))
 
 func _instantiate_car(cdef: Dictionary) -> Node3D:
 	var root := Node3D.new()
@@ -142,6 +187,7 @@ func _instantiate_car(cdef: Dictionary) -> Node3D:
 		bm.material = mat
 		tm.mesh = bm; tm.position = Vector3(0.0, 1.56, 0.10)
 		tm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tm.visibility_range_end = 165.0
 		root.add_child(tm)
 	return root
 
@@ -149,7 +195,7 @@ func _disable_shadows(n: Node) -> void:
 	if n is GeometryInstance3D:
 		var gi := n as GeometryInstance3D
 		gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		gi.visibility_range_end = 195.0
+		gi.visibility_range_end = 165.0
 	for ch in n.get_children():
 		_disable_shadows(ch)
 
