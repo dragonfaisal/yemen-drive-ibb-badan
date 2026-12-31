@@ -569,6 +569,24 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 							state.angular_velocity.y += clampf(fwd.cross(tn).y * lever_t * imp_t * 0.25, -2.0, 2.0)
 							if imp_t > 1.5:
 								_trigger_impact(imp_t / 12.5)
+
+	# AIRTIGHT ZERO-FALLTHROUGH FLOOR GUARD (v14): Mathematically prevents car from EVER dropping under road/crosswalk/terrain!
+	var min_floor_y := _world.sample_terrain_height(xf.origin.x, xf.origin.z) + 0.14
+	if not _world.road_points.is_empty():
+		var nr_idx := _world.find_nearest_road_index(xf.origin)
+		var nrp := _world.road_points[nr_idx]
+		var d_nr := Vector2(xf.origin.x - nrp.x, xf.origin.z - nrp.z).length()
+		if d_nr <= _world.get_road_half_width(nr_idx) + 3.0:
+			min_floor_y = maxf(min_floor_y, nrp.y + 0.24)
+		var d_jc := Vector2(xf.origin.x - _world.junction_center.x, xf.origin.z - _world.junction_center.z).length()
+		if d_jc <= 21.0:
+			min_floor_y = maxf(min_floor_y, _world.junction_center.y + 0.24)
+	if xf.origin.y < min_floor_y:
+		xf.origin.y = min_floor_y
+		if state.linear_velocity.y < 0.0:
+			state.linear_velocity.y = 0.0
+		pushed = true
+
 	if pushed:
 		state.transform = xf
 

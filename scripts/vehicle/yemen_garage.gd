@@ -261,17 +261,17 @@ static func build_interior(root: Node3D, spec: Dictionary) -> Node3D:
 		root.add_child(ring_d)
 		_box(root, Vector3(0.007, 0.030, 0.008), Vector3(dx, dash_y + 0.172, dash_z - 0.154), needle_glow)
 
-	# Ultra-slim wide A-pillars pushed to outer edges + sleek roof header -> >85% UNOBSTRUCTED SCENIC VIEW!
-	var a_xs: Array[float] = [-1.05, 1.05]
+	# Ultra-slim wide A-pillars tucked neatly to outer viewport edges -> >90% UNOBSTRUCTED SCENIC VIEW!
+	var a_xs: Array[float] = [-1.24, 1.24]
 	for sx in a_xs:
-		var p := _box(root, Vector3(0.026, 0.90, 0.036), Vector3(sx, dash_y + 0.56, dash_z - 0.14), dash_mat)
-		p.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
-	_box(root, Vector3(2.16, 0.034, 0.07), Vector3(0.0, dash_y + 0.99, dash_z - 0.22), dash_mat)
+		var p := _box(root, Vector3(0.022, 0.92, 0.032), Vector3(sx, dash_y + 0.58, dash_z - 0.16), dash_mat)
+		p.rotation_degrees = Vector3(-20.0, 0.0, 0.0)
+	_box(root, Vector3(2.54, 0.028, 0.06), Vector3(0.0, dash_y + 1.03, dash_z - 0.24), dash_mat)
 	var mirror_glass := StandardMaterial3D.new()
 	mirror_glass.albedo_color = Color(0.16, 0.22, 0.28); mirror_glass.metallic = 0.85; mirror_glass.roughness = 0.08
-	_box(root, Vector3(0.012, 0.035, 0.012), Vector3(0.0, dash_y + 0.96, dash_z - 0.18), dash_mat)
-	_box(root, Vector3(0.145, 0.028, 0.014), Vector3(0.0, dash_y + 0.935, dash_z - 0.18), dash_mat)
-	_box(root, Vector3(0.135, 0.022, 0.004), Vector3(0.0, dash_y + 0.935, dash_z - 0.188), mirror_glass)
+	_box(root, Vector3(0.010, 0.032, 0.010), Vector3(0.0, dash_y + 1.00, dash_z - 0.20), dash_mat)
+	_box(root, Vector3(0.145, 0.028, 0.014), Vector3(0.0, dash_y + 0.975, dash_z - 0.20), dash_mat)
+	_box(root, Vector3(0.135, 0.022, 0.004), Vector3(0.0, dash_y + 0.975, dash_z - 0.208), mirror_glass)
 
 	# REAL SCULPTED 3D LEATHER & SILVER STEERING WHEEL (steering_wheel_hd.glb — ~19k tris!)
 	var pivot := Node3D.new()

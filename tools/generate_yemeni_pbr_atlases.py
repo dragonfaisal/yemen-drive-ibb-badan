@@ -18,9 +18,15 @@ FONT_PATH = str(ROOT / "assets" / "fonts" / "Cairo.ttf")
 SZ = 1024
 
 def load_pbr(prefix: str, size: int = SZ):
-    diff = Image.open(PBR / f"{prefix}_diff.jpg").convert("RGB").resize((size, size), Image.Resampling.LANCZOS)
-    nor = Image.open(PBR / f"{prefix}_nor.jpg").convert("RGB").resize((size, size), Image.Resampling.LANCZOS)
-    rough = Image.open(PBR / f"{prefix}_rough.jpg").convert("L").resize((size, size), Image.Resampling.LANCZOS)
+    diff_p = PBR / f"{prefix}_diff.jpg"
+    if not diff_p.exists() and prefix == "ibb_cream_stone":
+        prefix = "ibb_yellow_stone"
+        diff_p = PBR / f"{prefix}_diff.jpg"
+    diff = Image.open(diff_p).convert("RGB").resize((size, size), Image.Resampling.LANCZOS)
+    nor_p = PBR / f"{prefix}_nor.jpg"
+    nor = Image.open(nor_p).convert("RGB").resize((size, size), Image.Resampling.LANCZOS) if nor_p.exists() else Image.new("RGB", (size, size), (128, 128, 255))
+    rough_p = PBR / f"{prefix}_rough.jpg"
+    rough = Image.open(rough_p).convert("L").resize((size, size), Image.Resampling.LANCZOS) if rough_p.exists() else Image.new("L", (size, size), 215)
     return diff, nor, rough
 
 def tile_pbr(prefix: str, repeat: int = 2, size: int = SZ):
@@ -78,44 +84,60 @@ def draw_qamariya_window(dd: ImageDraw.ImageDraw, dn: ImageDraw.ImageDraw, dr: I
     dn.rectangle([x0 - pad, y_bot + 4, x1 + pad, y_bot + 14], fill=(128, 195, 225))
     dr.rectangle([x0 - pad, y_top - pad, x1 + pad, y_bot + 10], fill=215)
 
-    # Stained-glass Qamariya fanlight (semicircular arch)
-    dd.pieslice([x0, y_top, x1, y_top + w], 180, 360, fill=(28, 42, 62))
-    # Colorful stained-glass petals inside the fanlight (authentic Yemeni red/amber/emerald/cobalt)
-    colors = [(186, 48, 38), (222, 168, 44), (36, 132, 92), (48, 98, 168), (218, 134, 42)]
+    # Stained-glass Qamariya fanlight (subtle authentic Yemeni glass, never cartoon neon!)
+    dd.pieslice([x0, y_top, x1, y_top + w], 180, 360, fill=(32, 38, 46))
+    colors = [(118, 48, 42), (146, 118, 56), (42, 86, 72), (48, 72, 104), (138, 96, 52)]
     for k, col in enumerate(colors):
         a0 = 188 + k * 33
         a1 = a0 + 27
-        dd.pieslice([x0 + 6, y_top + 6, x1 - 6, y_top + w - 6], a0, a1, fill=col, outline=(240, 234, 220), width=2)
-    # Inner golden-white gypsum filigree ring
+        dd.pieslice([x0 + 6, y_top + 6, x1 - 6, y_top + w - 6], a0, a1, fill=col, outline=(228, 222, 208), width=2)
     r_in = w // 4
-    dd.pieslice([cx - r_in, y_arch_bot - r_in, cx + r_in, y_arch_bot + r_in], 180, 360, fill=(236, 228, 212), outline=(45, 38, 32), width=2)
-    dr.pieslice([x0, y_top, x1, y_top + w], 180, 360, fill=55)
+    dd.pieslice([cx - r_in, y_arch_bot - r_in, cx + r_in, y_arch_bot + r_in], 180, 360, fill=(228, 220, 204), outline=(48, 42, 36), width=2)
+    dr.pieslice([x0, y_top, x1, y_top + w], 180, 360, fill=58)
 
     # Recessed dark timber window frame & glass below the Qamariya
-    dd.rectangle([x0, y_arch_bot, x1, y_bot], fill=(42, 29, 20))
-    # Twin glass panes with subtle warm reflection gradient
+    dd.rectangle([x0, y_arch_bot, x1, y_bot], fill=(42, 32, 24))
     gx0, gx1 = x0 + 8, x1 - 8
     gy0, gy1 = y_arch_bot + 8, y_bot - 8
-    dd.rectangle([gx0, gy0, gx1, gy1], fill=(24, 34, 44))
-    # Subtle sky reflection diagonal streak on glass
-    dd.polygon([(gx0, gy0), (gx0 + (gx1 - gx0) // 2, gy0), (gx0, gy0 + (gy1 - gy0) // 2)], fill=(48, 66, 82))
-    # Timber mullions (center vertical + horizontal crossbar)
-    dd.rectangle([cx - 3, y_arch_bot, cx + 3, y_bot], fill=(56, 38, 25))
+    dd.rectangle([gx0, gy0, gx1, gy1], fill=(26, 34, 42))
+    dd.polygon([(gx0, gy0), (gx0 + (gx1 - gx0) // 2, gy0), (gx0, gy0 + (gy1 - gy0) // 2)], fill=(44, 58, 70))
+    dd.rectangle([cx - 3, y_arch_bot, cx + 3, y_bot], fill=(56, 40, 28))
     mid_y = (gy0 + gy1) // 2
-    dd.rectangle([x0, mid_y - 3, x1, mid_y + 3], fill=(56, 38, 25))
-    # Glossy glass roughness vs matte wood
+    dd.rectangle([x0, mid_y - 3, x1, mid_y + 3], fill=(56, 40, 28))
     dr.rectangle([gx0, gy0, gx1, gy1], fill=34)
     stamp_rect_normal(nor_img, (x0, y_arch_bot, x1, y_bot), depth=52, flat_center=True)
+
+def draw_modern_yemeni_window(dd: ImageDraw.ImageDraw, dn: ImageDraw.ImageDraw, dr: ImageDraw.ImageDraw,
+                              nor_img: ImageDraw.ImageDraw, cx: int, y_top: int, w: int, h: int):
+    """Authentic modern Ibb city rectangular aluminum-framed window with stone lintel & sill."""
+    x0 = cx - w // 2
+    x1 = cx + w // 2
+    y_bot = y_top + h
+    # Concrete/stone lintel & recessed sill
+    dd.rectangle([x0 - 10, y_top - 12, x1 + 10, y_top], fill=(196, 190, 178))
+    dd.rectangle([x0 - 8, y_bot, x1 + 8, y_bot + 12], fill=(182, 176, 164))
+    dd.rectangle([x0 - 8, y_bot + 12, x1 + 8, y_bot + 20], fill=(78, 72, 64))
+    # Dark anodized aluminum frame + tinted reflective glass
+    dd.rectangle([x0, y_top, x1, y_bot], fill=(54, 58, 62))
+    gx0, gx1 = x0 + 7, x1 - 7
+    gy0, gy1 = y_top + 7, y_bot - 7
+    dd.rectangle([gx0, gy0, gx1, gy1], fill=(28, 42, 52))
+    dd.polygon([(gx0, gy0), (gx0 + (gx1 - gx0) // 2, gy0), (gx0, gy0 + (gy1 - gy0) // 2)], fill=(48, 68, 82))
+    # Sliding twin sash divider + horizontal security bars
+    dd.rectangle([cx - 3, y_top, cx + 3, y_bot], fill=(64, 68, 72))
+    for bar_y in range(gy0 + 36, gy1 - 12, 36):
+        dd.line([(gx0, bar_y), (gx1, bar_y)], fill=(42, 46, 50), width=2)
+    dr.rectangle([gx0, gy0, gx1, gy1], fill=28)
+    stamp_rect_normal(nor_img, (x0, y_top, x1, y_bot), depth=44, flat_center=True)
 
 def draw_belt_course(diff, nor, rough, basalt_d, basalt_n, y0, h, is_gypsum=False):
     dd = ImageDraw.Draw(diff)
     dn = ImageDraw.Draw(nor)
     dr = ImageDraw.Draw(rough)
     if is_gypsum:
-        dd.rectangle([0, y0, SZ, y0 + h], fill=(236, 230, 216))
-        # Traditional Yemeni sawtooth gypsum frieze (حزام جص يمني)
+        dd.rectangle([0, y0, SZ, y0 + h], fill=(228, 222, 208))
         for x in range(0, SZ, 24):
-            dd.polygon([(x, y0 + h), (x + 12, y0 + 4), (x + 24, y0 + h)], fill=(214, 206, 188))
+            dd.polygon([(x, y0 + h), (x + 12, y0 + 4), (x + 24, y0 + h)], fill=(204, 196, 178))
         dn.rectangle([0, y0, SZ, y0 + 5], fill=(128, 190, 225))
         dn.rectangle([0, y0 + h - 5, SZ, y0 + h], fill=(128, 70, 225))
         dr.rectangle([0, y0, SZ, y0 + h], fill=210)
@@ -128,170 +150,159 @@ def draw_belt_course(diff, nor, rough, basalt_d, basalt_n, y0, h, is_gypsum=Fals
         dn.rectangle([0, y0 + h - 4, SZ, y0 + h], fill=(128, 80, 225))
         dr.rectangle([0, y0, SZ, y0 + h], fill=225)
 
-def draw_yemeni_shopfront_row(diff, nor, rough, shops):
-    """Draw 3 realistic ground-floor Yemeni commercial shops (y = 700..1024) with connected Arabic signs."""
+def draw_yemeni_arcade_shopfronts(diff, nor, rough, bays):
+    """
+    Draw realistic ground-floor Ibb commercial stone/concrete arcade bays (y = 690..1024):
+    Weathered corrugated steel roll-up shutters (أبواب شتر), recessed glass entrances, concrete lintels,
+    and muted fascia trim — ZERO fake repetitive cartoon signs so REAL OSM/Overture 3D signs shine!
+    """
     dd = ImageDraw.Draw(diff)
     dn = ImageDraw.Draw(nor)
     dr = ImageDraw.Draw(rough)
-    font_title = ImageFont.truetype(FONT_PATH, 34)
-    font_sub = ImageFont.truetype(FONT_PATH, 19)
 
-    y_band = 688
-    # Heavy stone lintel above shops
-    dd.rectangle([0, y_band - 14, SZ, y_band], fill=(64, 58, 52))
-    dn.rectangle([0, y_band - 14, SZ, y_band], fill=(128, 70, 220))
+    y_band = 686
+    # Heavy dressed basalt/concrete overhang lintel
+    dd.rectangle([0, y_band - 16, SZ, y_band], fill=(72, 68, 62))
+    dn.rectangle([0, y_band - 16, SZ, y_band], fill=(128, 72, 220))
+    # Subtle continuous dark fascia strip (no repeated fake Arabic text!)
+    dd.rectangle([0, y_band, SZ, y_band + 48], fill=(64, 62, 58))
+    dd.rectangle([0, y_band + 48, SZ, y_band + 56], fill=(42, 40, 38))
+    dr.rectangle([0, y_band, SZ, y_band + 48], fill=165)
 
-    col_w = SZ // len(shops)
-    for idx, sh in enumerate(shops):
-        x0 = idx * col_w + 14
-        x1 = (idx + 1) * col_w - 14
+    col_w = SZ // len(bays)
+    for idx, bay in enumerate(bays):
+        x0 = idx * col_w + 18
+        x1 = (idx + 1) * col_w - 18
         cx = (x0 + x1) // 2
 
-        # 1. Commercial Arabic Signboard (لافتة المحل التجارية)
-        sy0, sy1 = y_band + 6, y_band + 82
-        bg_col = sh["bg"]
-        border_col = sh["border"]
-        dd.rectangle([x0, sy0, x1, sy1], fill=bg_col, outline=border_col, width=4)
-        # Subtle gloss highlight across signboard
-        dd.rectangle([x0 + 4, sy0 + 4, x1 - 4, sy0 + 22], fill=tuple(min(255, c + 24) for c in bg_col))
-        dr.rectangle([x0, sy0, x1, sy1], fill=68)
-        stamp_rect_normal(nor, (x0, sy0, x1, sy1), depth=32, flat_center=True)
+        # Muted stone/metal signboard fascia panel (clean architectural texture without fake text clutter)
+        fy0, fy1 = y_band + 6, y_band + 44
+        f_col = bay["fascia"]
+        dd.rectangle([x0, fy0, x1, fy1], fill=f_col, outline=(196, 190, 178), width=2)
+        dr.rectangle([x0, fy0, x1, fy1], fill=110)
+        stamp_rect_normal(nor, (x0, fy0, x1, fy1), depth=22, flat_center=True)
 
-        # Crisp HarfBuzz RTL Arabic Shop Title + Subtitle
-        dd.text((cx, sy0 + 2), sh["title"], font=font_title, fill=(252, 250, 240), anchor="ma", direction="rtl")
-        dd.text((cx, sy0 + 44), sh["sub"], font=font_sub, fill=(246, 228, 158), anchor="ma", direction="rtl")
+        # Shop opening: either realistic glass storefront with upper shutter box OR full corrugated metal shutter
+        dy0, dy1 = y_band + 62, SZ - 8
+        # Stone threshold curb at bottom
+        dd.rectangle([x0 - 6, dy1 - 10, x1 + 6, SZ], fill=(96, 92, 86))
 
-        # 2. Striped Awning (مظلة قماشية/حديدية مخططة)
-        ay0, ay1 = sy1 + 4, sy1 + 36
-        stripe_w = 24
-        for sx in range(x0, x1, stripe_w):
-            sc = sh["awning"] if ((sx - x0) // stripe_w) % 2 == 0 else (240, 236, 226)
-            dd.rectangle([sx, ay0, min(x1, sx + stripe_w), ay1], fill=sc)
-        dd.rectangle([x0, ay1, x1, ay1 + 10], fill=(32, 28, 24)) # awning cast shadow
-        dn.rectangle([x0, ay0, x1, ay1], fill=(128, 178, 225))
-        dr.rectangle([x0, ay0, x1, ay1], fill=185)
-
-        # 3. Corrugated Roll-up Metal Shutter or Open Illuminated Shop Interior
-        dy0, dy1 = ay1 + 10, SZ - 8
-        if sh.get("open", False):
-            # Open Yemeni grocery / pharmacy display with warm interior glow + upper half-rolled shutter
-            shutter_bot = dy0 + 52
-            dd.rectangle([x0 + 10, dy0, x1 - 10, shutter_bot], fill=(128, 134, 140))
-            for ry in range(dy0, shutter_bot, 7):
-                dd.line([(x0 + 10, ry), (x1 - 10, ry)], fill=(86, 92, 98), width=2)
-                dn.line([(x0 + 10, ry), (x1 - 10, ry)], fill=(128, 86, 230), width=2)
-            # Warm illuminated shop glass & shelves inside
-            dd.rectangle([x0 + 10, shutter_bot, x1 - 10, dy1], fill=(56, 46, 34))
-            # Glowing fluorescent light bar inside ceiling
-            dd.rectangle([x0 + 28, shutter_bot + 8, x1 - 28, shutter_bot + 18], fill=(246, 238, 206))
-            # Shelves with colored goods
-            rng = random.Random(100 + idx)
-            for shelf_y in range(shutter_bot + 42, dy1 - 18, 34):
-                dd.rectangle([x0 + 18, shelf_y, x1 - 18, shelf_y + 5], fill=(92, 74, 52))
-                for bx in range(x0 + 22, x1 - 26, 18):
-                    gc = rng.choice([(195, 62, 48), (220, 175, 58), (52, 138, 84), (210, 212, 216), (48, 102, 168)])
-                    dd.rectangle([bx, shelf_y - 18, bx + 13, shelf_y - 1], fill=gc)
-            dr.rectangle([x0 + 10, shutter_bot, x1 - 10, dy1], fill=48)
+        if bay.get("glass", False):
+            # Upper rolled shutter box
+            sh_bot = dy0 + 54
+            sc = bay.get("shutter", (102, 108, 114))
+            dd.rectangle([x0 + 6, dy0, x1 - 6, sh_bot], fill=sc)
+            for ry in range(dy0, sh_bot, 7):
+                dd.line([(x0 + 6, ry), (x1 - 6, ry)], fill=tuple(max(0, c - 30) for c in sc), width=2)
+                dn.line([(x0 + 6, ry), (x1 - 6, ry)], fill=(128, 86, 230), width=2)
+            # Recessed tinted glass commercial aluminum storefront
+            dd.rectangle([x0 + 6, sh_bot, x1 - 6, dy1 - 10], fill=(42, 46, 50))
+            dd.rectangle([x0 + 14, sh_bot + 8, x1 - 14, dy1 - 18], fill=(34, 38, 40))
+            # Subtle warm interior shop ceiling light reflection
+            dd.rectangle([x0 + 36, sh_bot + 14, x1 - 36, sh_bot + 26], fill=(168, 158, 134))
+            # Glass door aluminum vertical mullions
+            dd.rectangle([cx - 3, sh_bot, cx + 3, dy1 - 10], fill=(116, 122, 128))
+            dd.rectangle([x0 + 14, (sh_bot + dy1) // 2, x1 - 14, (sh_bot + dy1) // 2 + 5], fill=(92, 98, 104))
+            dr.rectangle([x0 + 14, sh_bot + 8, x1 - 14, dy1 - 18], fill=38)
         else:
-            # Classic Yemen blue/grey/green corrugated steel shutter (باب شتر حديد)
-            sc = sh.get("shutter", (96, 112, 126))
-            dd.rectangle([x0 + 10, dy0, x1 - 10, dy1], fill=sc)
-            for ry in range(dy0, dy1, 8):
-                dd.line([(x0 + 10, ry), (x1 - 10, ry)], fill=tuple(max(0, c - 34) for c in sc), width=2)
-                dd.line([(x0 + 10, ry + 3), (x1 - 10, ry + 3)], fill=tuple(min(255, c + 18) for c in sc), width=1)
-                dn.line([(x0 + 10, ry), (x1 - 10, ry)], fill=(128, 84, 230), width=2)
-                dn.line([(x0 + 10, ry + 4), (x1 - 10, ry + 4)], fill=(128, 172, 230), width=2)
-            # Bottom lock plate
-            dd.rectangle([cx - 18, dy1 - 24, cx + 18, dy1 - 8], fill=(42, 46, 52))
-            dr.rectangle([x0 + 10, dy0, x1 - 10, dy1], fill=135)
-        stamp_rect_normal(nor, (x0 + 8, dy0, x1 - 8, dy1), depth=44, flat_center=False)
+            # Classic weathered Yemeni corrugated metal roll-up shutter (باب شتر حديد)
+            sc = bay.get("shutter", (94, 104, 112))
+            dd.rectangle([x0 + 6, dy0, x1 - 6, dy1 - 10], fill=sc)
+            for ry in range(dy0, dy1 - 10, 8):
+                dd.line([(x0 + 6, ry), (x1 - 6, ry)], fill=tuple(max(0, c - 32) for c in sc), width=2)
+                dd.line([(x0 + 6, ry + 3), (x1 - 6, ry + 3)], fill=tuple(min(255, c + 14) for c in sc), width=1)
+                dn.line([(x0 + 6, ry), (x1 - 6, ry)], fill=(128, 84, 230), width=2)
+                dn.line([(x0 + 6, ry + 4), (x1 - 6, ry + 4)], fill=(128, 172, 230), width=2)
+            dd.rectangle([cx - 20, dy1 - 32, cx + 20, dy1 - 14], fill=(48, 52, 56))
+            dr.rectangle([x0 + 6, dy0, x1 - 6, dy1 - 10], fill=138)
+        stamp_rect_normal(nor, (x0 + 4, dy0, x1 - 4, dy1 - 8), depth=42, flat_center=False)
 
 def save_set(name: str, diff: Image.Image, nor: Image.Image, rough: Image.Image):
-    diff.save(OUT / f"{name}_diff.jpg", quality=88, subsampling=0)
-    nor.save(OUT / f"{name}_nor.jpg", quality=86)
-    rough.save(OUT / f"{name}_rough.jpg", quality=82)
-    print(f"Saved PBR atlas set: {name} (1024x1024 diff/nor/rough)")
+    diff.resize((512, 512), Image.Resampling.LANCZOS).save(OUT / f"{name}_diff.jpg", quality=86, subsampling=0)
+    nor.resize((512, 512), Image.Resampling.LANCZOS).save(OUT / f"{name}_nor.jpg", quality=84)
+    print(f"Saved PBR atlas set: {name} (512x512 diff/nor)")
 
 def build_all():
     basalt_d, basalt_n, basalt_r = tile_pbr("ibb_basalt", repeat=2)
     basalt_d = tint_rgb(basalt_d, (0.58, 0.56, 0.54), sat=0.72)
 
-    # 1. FACADE A — Ibb Yellow Stone Boulevard Commercial Building (حجر إب الأصفر + قمريات + محلات عربية)
+    # 1. FACADE A — Traditional Ibb Yellow Dressed Stone + Ground-Floor Yemeni Commercial Shutters (ZERO cartoon signs!)
     d, n, r = tile_pbr("ibb_yellow_stone", repeat=2)
-    d = tint_rgb(d, (1.06, 0.98, 0.84), sat=0.92, bright=1.02)
-    draw_belt_course(d, n, r, basalt_d, basalt_n, 0, 26, is_gypsum=True)
+    d = tint_rgb(d, (1.02, 0.96, 0.85), sat=0.84, bright=1.00)
+    draw_belt_course(d, n, r, basalt_d, basalt_n, 0, 24, is_gypsum=True)
     draw_belt_course(d, n, r, basalt_d, basalt_n, 336, 22, is_gypsum=False)
-    draw_belt_course(d, n, r, basalt_d, basalt_n, 666, 22, is_gypsum=True)
+    draw_belt_course(d, n, r, basalt_d, basalt_n, 666, 20, is_gypsum=True)
     dd, dn, dr = ImageDraw.Draw(d), ImageDraw.Draw(n), ImageDraw.Draw(r)
     for fy in [64, 392]:
         for col in range(4):
             cx = 128 + col * 256
-            draw_qamariya_window(dd, dn, dr, n, cx, fy, 118, 225, "ibb")
-    draw_yemeni_shopfront_row(d, n, r, [
-        {"title": "بقالة الخير", "sub": "مواد غذائية • إب", "bg": (16, 86, 52), "border": (235, 198, 72), "awning": (22, 108, 66), "open": True},
-        {"title": "صيدلية الشفاء", "sub": "خدمات 24 ساعة", "bg": (18, 72, 132), "border": (236, 242, 248), "awning": (26, 94, 158), "open": True},
-        {"title": "مطعم ومطبخ إب", "sub": "سلتة • فحسة • مندي", "bg": (132, 32, 26), "border": (240, 194, 68), "awning": (152, 38, 30), "shutter": (92, 108, 122), "open": False},
+            draw_qamariya_window(dd, dn, dr, n, cx, fy, 114, 222, "ibb")
+    draw_yemeni_arcade_shopfronts(d, n, r, [
+        {"fascia": (48, 72, 62), "shutter": (96, 108, 114), "glass": True},
+        {"fascia": (52, 64, 82), "shutter": (86, 102, 116), "glass": False},
+        {"fascia": (78, 56, 48), "shutter": (106, 104, 98), "glass": True},
     ])
     save_set("facade_ibb_shop_a", d, n, r)
 
-    # 2. FACADE B — Ibb Warm Cream Dressed Sandstone + Basalt Ablaq + Commercial Row B
+    # 2. FACADE B — Modern Ibb Concrete-Plaster & Basalt Commercial Block (realistic Al-Muwassalat / Al-Majd street look!)
     d, n, r = tile_pbr("ibb_cream_stone", repeat=2)
-    d = tint_rgb(d, (1.04, 0.99, 0.91), sat=0.88, bright=1.02)
-    draw_belt_course(d, n, r, basalt_d, basalt_n, 0, 28, is_gypsum=False)
-    draw_belt_course(d, n, r, basalt_d, basalt_n, 338, 24, is_gypsum=True)
-    draw_belt_course(d, n, r, basalt_d, basalt_n, 664, 24, is_gypsum=False)
+    d = tint_rgb(d, (0.94, 0.93, 0.89), sat=0.58, bright=1.02)
+    draw_belt_course(d, n, r, basalt_d, basalt_n, 0, 22, is_gypsum=False)
+    draw_belt_course(d, n, r, basalt_d, basalt_n, 338, 18, is_gypsum=False)
+    draw_belt_course(d, n, r, basalt_d, basalt_n, 664, 22, is_gypsum=False)
     dd, dn, dr = ImageDraw.Draw(d), ImageDraw.Draw(n), ImageDraw.Draw(r)
-    for fy in [64, 392]:
+    for fy in [74, 404]:
         for col in range(4):
             cx = 128 + col * 256
-            draw_qamariya_window(dd, dn, dr, n, cx, fy, 114, 220, "ibb")
-    draw_yemeni_shopfront_row(d, n, r, [
-        {"title": "تموينات المجد", "sub": "سوبرماركت شامل", "bg": (144, 66, 18), "border": (244, 212, 92), "awning": (166, 78, 22), "open": True},
-        {"title": "بنشر وتغيير زيت", "sub": "إطارات وخدمات طريق", "bg": (34, 44, 58), "border": (236, 178, 44), "awning": (48, 62, 80), "shutter": (76, 98, 118), "open": False},
-        {"title": "مخبز بعدان الآلي", "sub": "خبز ساخن يومياً", "bg": (118, 42, 24), "border": (242, 216, 126), "awning": (146, 56, 32), "open": True},
+            draw_modern_yemeni_window(dd, dn, dr, n, cx, fy, 134, 194)
+    draw_yemeni_arcade_shopfronts(d, n, r, [
+        {"fascia": (58, 66, 76), "shutter": (88, 98, 108), "glass": False},
+        {"fascia": (72, 66, 56), "shutter": (104, 110, 112), "glass": True},
+        {"fascia": (48, 68, 66), "shutter": (84, 96, 102), "glass": False},
     ])
     save_set("facade_ibb_shop_b", d, n, r)
 
-    # 3. FACADE C — Classic Multi-Story Ibb Residential Stone (حجر إب + أبلق بازلتي + قمريات 3 أدوار)
+    # 3. FACADE C — Classic Multi-Story Ibb Residential Stone (mix of stone + realistic rectangular/arched windows)
     d, n, r = tile_pbr("ibb_yellow_stone", repeat=2)
-    d = tint_rgb(d, (0.98, 0.92, 0.80), sat=0.86, bright=0.98)
+    d = tint_rgb(d, (0.95, 0.90, 0.80), sat=0.78, bright=0.98)
     for by in [0, 332, 668]:
-        draw_belt_course(d, n, r, basalt_d, basalt_n, by, 24, is_gypsum=(by == 332))
+        draw_belt_course(d, n, r, basalt_d, basalt_n, by, 22, is_gypsum=(by == 332))
     dd, dn, dr = ImageDraw.Draw(d), ImageDraw.Draw(n), ImageDraw.Draw(r)
-    for fy in [54, 386, 718]:
+    for fy in [60, 392, 724]:
         for col in range(4):
             cx = 128 + col * 256
-            draw_qamariya_window(dd, dn, dr, n, cx, fy, 112, 228, "ibb")
+            if (col + fy) % 3 == 0:
+                draw_qamariya_window(dd, dn, dr, n, cx, fy, 108, 220, "ibb")
+            else:
+                draw_modern_yemeni_window(dd, dn, dr, n, cx, fy + 16, 126, 196)
     save_set("facade_ibb_stone_res", d, n, r)
 
-    # 4. FACADE D — Ba'dan Mountain Village Stone House (حجر جبلي بازلتي + نوافذ تقليدية بجبس أبيض)
+    # 4. FACADE D — Ba'dan Mountain Village Basalt & Limestone House (حجر جبلي بازلتي + نوافذ تقليدية بجبس أبيض)
     d, n, r = tile_pbr("ibb_basalt", repeat=2)
-    d = tint_rgb(d, (0.94, 0.88, 0.78), sat=0.82, bright=0.96)
-    draw_belt_course(d, n, r, basalt_d, basalt_n, 0, 26, is_gypsum=True)
-    draw_belt_course(d, n, r, basalt_d, basalt_n, 496, 20, is_gypsum=True)
+    d = tint_rgb(d, (0.92, 0.87, 0.79), sat=0.76, bright=0.95)
+    draw_belt_course(d, n, r, basalt_d, basalt_n, 0, 24, is_gypsum=True)
+    draw_belt_course(d, n, r, basalt_d, basalt_n, 496, 18, is_gypsum=True)
     dd, dn, dr = ImageDraw.Draw(d), ImageDraw.Draw(n), ImageDraw.Draw(r)
     for fy in [96, 584]:
         for col in range(3):
             cx = 172 + col * 340
-            draw_qamariya_window(dd, dn, dr, n, cx, fy, 110, 232, "rural")
+            draw_qamariya_window(dd, dn, dr, n, cx, fy, 106, 226, "rural")
     save_set("facade_ibb_rural", d, n, r)
 
     # 5. FACADE E — Modern Hospital / Hotel Landmark Facade (مستشفى المجد / فندق تاج إب)
     d, n, r = tile_pbr("ibb_cream_stone", repeat=2)
-    d = tint_rgb(d, (1.06, 1.05, 1.02), sat=0.65, bright=1.08)
+    d = tint_rgb(d, (1.04, 1.03, 1.00), sat=0.58, bright=1.06)
     dd, dn, dr = ImageDraw.Draw(d), ImageDraw.Draw(n), ImageDraw.Draw(r)
     for fy in [44, 376, 708]:
-        # Architectural horizontal sun-louver cornice
-        dd.rectangle([0, fy - 18, SZ, fy - 4], fill=(228, 232, 236))
+        dd.rectangle([0, fy - 18, SZ, fy - 4], fill=(224, 228, 232))
         dn.rectangle([0, fy - 18, SZ, fy - 4], fill=(128, 195, 225))
         for col in range(4):
             wx0 = 32 + col * 256
             wx1 = wx0 + 192
             wy1 = fy + 242
-            # Reflective teal-blue architectural curtain window
-            dd.rectangle([wx0, fy, wx1, wy1], fill=(32, 68, 96), outline=(210, 218, 226), width=5)
-            dd.polygon([(wx0 + 6, fy + 6), (wx0 + 115, fy + 6), (wx0 + 6, fy + 150)], fill=(62, 114, 148))
-            dd.line([((wx0 + wx1) // 2, fy), ((wx0 + wx1) // 2, wy1)], fill=(195, 204, 214), width=4)
+            dd.rectangle([wx0, fy, wx1, wy1], fill=(32, 64, 88), outline=(206, 214, 222), width=5)
+            dd.polygon([(wx0 + 6, fy + 6), (wx0 + 115, fy + 6), (wx0 + 6, fy + 150)], fill=(58, 106, 138))
+            dd.line([((wx0 + wx1) // 2, fy), ((wx0 + wx1) // 2, wy1)], fill=(192, 200, 210), width=4)
             dr.rectangle([wx0 + 5, fy + 5, wx1 - 5, wy1 - 5], fill=24)
             stamp_rect_normal(n, (wx0, fy, wx1, wy1), depth=36, flat_center=True)
     save_set("facade_hospital_modern", d, n, r)
@@ -336,24 +347,24 @@ def build_all():
     # 7. SIDEWALK & MEDIAN CURB PBR (baked directly on real Poly Haven precast_stone_paving!)
     pd, pn, pr = tile_pbr("ibb_paving", repeat=2)
     pd = tint_rgb(pd, (0.94, 0.90, 0.84), sat=0.78, bright=0.95)
-    # Sidewalk with weathered black/white Yemeni curb on right edge (u = 0.84..1.0)
+    # Sidewalk with weathered Yemeni Yellow & Black curbs on right edge (u = 0.84..1.0)
     sd, sn, sr = pd.copy(), pn.copy(), pr.copy()
     sdd = ImageDraw.Draw(sd)
     for y in range(0, SZ, 128):
-        is_w = ((y // 128) % 2 == 0)
-        c = (218, 214, 202) if is_w else (34, 34, 36)
+        is_y = ((y // 128) % 2 == 0)
+        c = (212, 170, 34) if is_y else (30, 30, 32)
         curb_crop = sd.crop((864, y, SZ, min(SZ, y + 128)))
         paint_blk = Image.new("RGB", curb_crop.size, c)
         sd.paste(Image.blend(curb_crop, paint_blk, 0.84), (864, y))
     sdd.line([(864, 0), (864, SZ)], fill=(54, 50, 46), width=5)
     save_set("ibb_sidewalk_pbr", sd, sn, sr)
 
-    # Median with weathered black/white Yemeni curbs on BOTH edges + stone paver center
+    # Median with weathered Yemeni Yellow & Black curbs on BOTH edges + dusty stone paver center
     md, mn, mr = pd.copy(), pn.copy(), pr.copy()
     for y in range(0, SZ, 128):
-        is_w = ((y // 128) % 2 == 0)
-        c = (220, 216, 204) if is_w else (32, 32, 35)
-        for x0, x1 in [(0, 148), (SZ - 148, SZ)]:
+        is_y = ((y // 128) % 2 == 0)
+        c = (216, 174, 34) if is_y else (28, 28, 30)
+        for x0, x1 in [(0, 152), (SZ - 152, SZ)]:
             curb_crop = md.crop((x0, y, x1, min(SZ, y + 128)))
             paint_blk = Image.new("RGB", curb_crop.size, c)
             md.paste(Image.blend(curb_crop, paint_blk, 0.86), (x0, y))

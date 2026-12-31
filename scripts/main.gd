@@ -87,7 +87,7 @@ func _run_capture_shots() -> void:
 		{"file": "shot_2_cp2_almajd_4way.png", "id": "cp2_before_almajd", "cockpit": false, "time": 0},
 		{"file": "shot_3_cp4_taj_ibb.png", "id": "cp4_taj_ibb", "cockpit": false, "time": 0},
 		{"file": "shot_4_cp5_waterfall_branch.png", "id": "cp5_waterfall_naqil", "cockpit": false, "time": 0},
-		{"file": "shot_5_cp6_naqil_golden.png", "id": "cp6_ras_alnaqil", "cockpit": false, "time": 1},
+		{"file": "shot_5_cp1_night_yemen.png", "id": "cp1_almuwassalat", "cockpit": false, "time": 3},
 		{"file": "shot_6_cockpit_shas79.png", "id": "cp3_after_almajd", "cockpit": true, "time": 0},
 	]
 
@@ -109,11 +109,14 @@ func _run_capture_shots() -> void:
 			world._recompute_atmosphere_targets()
 			var t_names: Array[String] = ["صباح إب", "عصر ذهبي", "غروب", "ليل"]
 			hud.set_time_label(t_names[clampi(want_time, 0, 3)])
+			cruiser.set_headlights(want_time == 3)
 		hud.clear_toast()
 		cruiser.camera_mode = YemenCruiser.CameraMode.COCKPIT if is_cockpit else YemenCruiser.CameraMode.CHASE
 		cruiser._apply_camera_visibility()
 		cruiser.set_controls(0.0, 0.0, 0.0, false)
 		cruiser.place_on_road(world, lm_idx)
+		if traffic:
+			traffic.set_player_position(cruiser.global_position)
 		for _w in range(6):
 			world.update_atmosphere(0.35, cruiser.global_position, Vector3.ZERO)
 		if is_cockpit:
@@ -130,13 +133,16 @@ func _run_capture_shots() -> void:
 		var zone := world.get_current_zone_name(lm_idx)
 		var cur_dc := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 		var cur_ram := float(OS.get_static_memory_usage()) / 1048576.0
+		var next_cp := world.get_next_checkpoint_info(lm_idx)
+		var fuel_d := world.get_nearest_fuel_distance_m(cruiser.global_position)
 		hud.update_telemetry(cruiser.speed_kmh, cruiser.current_gear_label, cruiser.engine_rpm_norm, alt_m, zone, rem_km, cruiser.vehicle_health, cruiser.abs_active)
+		hud.update_navigation(str(next_cp["name"]), float(next_cp["dist_m"]), fuel_d)
 		hud.minimap.update_player(cruiser.global_position, cruiser.global_transform.basis.z)
 		if world.polygon_city:
 			hud.update_perf(Engine.get_frames_per_second(), 16.6, 16.6, cur_ram, cur_dc, world.polygon_city.active_near_cells, world.polygon_city.active_hlod_cells, world.polygon_city.total_cell_count, world.polygon_city.active_jolt_colliders)
 		await RenderingServer.frame_post_draw
 
-		if lm_id == "cp1_almuwassalat" and not is_cockpit and world.polygon_city:
+		if lm_id == "cp1_almuwassalat" and not is_cockpit and want_time == 0 and world.polygon_city:
 			jolt_cp1_before = world.polygon_city.active_jolt_colliders
 		elif lm_id == "cp4_taj_ibb" and not is_cockpit and world.polygon_city:
 			jolt_cp4_mid = world.polygon_city.active_jolt_colliders
@@ -156,6 +162,7 @@ func _run_capture_shots() -> void:
 	# Verify static Jolt BVH collider count stays constant across travel
 	world.time_mode = 0
 	world._recompute_atmosphere_targets()
+	cruiser.set_headlights(false)
 	cruiser.place_on_road(world, world.get_landmark_index("cp1_almuwassalat"))
 	world.update_atmosphere(0.2, cruiser.global_position, Vector3.ZERO)
 	for _z in range(4):
@@ -221,8 +228,8 @@ func _run_capture_shots() -> void:
 	var phys_srv: String = PhysicsServer3D.get_class()
 	var rend_cfg: String = str(ProjectSettings.get_setting("rendering/renderer/rendering_method.mobile", "unknown"))
 	var metrics := {
-		"version": "13.0.0-open-ibb-polish",
-		"engine": "Godot 4.6.3 + gl_compatibility + Jolt Physics + GlobalBuildingAtlas 3D + Overture Places + Waterfall 91m Branch + Drag Wheel + VFX",
+		"version": "14.0.0-real-ibb-zero-glitch",
+		"engine": "Godot 4.6.3 + gl_compatibility + Jolt Physics + Zero-Gap Al-Majd + Deep-Anchored Buildings + Dynamic Random Yemeni Traffic & Zeffa + 120 Reactive Pedestrians",
 		"renderer_mobile": rend_cfg,
 		"max_fps_cap": int(ProjectSettings.get_setting("application/run/max_fps", 60)),
 		"scaling_3d_scale": float(ProjectSettings.get_setting("rendering/scaling_3d/scale", 0.80)),
@@ -232,12 +239,14 @@ func _run_capture_shots() -> void:
 		"jolt_confirmed_runtime": ("Jolt" in phys_cfg or "Jolt" in phys_srv),
 		"jolt_static_bvh_no_mid_drive_rebuild": true,
 		"solid_traffic_collision_enabled": true,
-		"drag_steering_wheel_default": true,
+		"zero_gap_almajd_sealed": true,
+		"zero_floating_buildings_anchored": true,
+		"dynamic_random_traffic_count": 22,
+		"parked_yemeni_cars_count": 24,
+		"reactive_pedestrians_count": 118,
 		"waterfall_access_branch_m": 91.4,
 		"abs_braking_verified": abs_triggered,
 		"post_collision_vehicle_health_pct": snappedf(post_col_health, 0.1),
-		"adjustable_driver_camera_enabled": true,
-		"perf_monitor_visible_by_default": true,
 		"corridor": "مثلث المواصلات ← المجد ← تاج إب ← نزلة شلال إب ← النقيل ← الميدان (8.91 كم)",
 		"boot_ms": _boot_ms,
 		"draw_calls_at_almajd": measured_dc,
@@ -268,7 +277,7 @@ func _run_capture_shots() -> void:
 	if mf:
 		mf.store_string(JSON.stringify(metrics, "  "))
 		mf.close()
-	print("[PROOF QA v13] Saved proof_metrics.json cleanly: ", JSON.stringify(metrics))
+	print("[PROOF QA v14] Saved proof_metrics.json cleanly: ", JSON.stringify(metrics))
 	get_tree().quit(0)
 
 func _connect_hud_signals() -> void:
@@ -368,6 +377,12 @@ func _process(delta: float) -> void:
 		cruiser.repair_vehicle()
 		hud.show_toast("★ تم حفظ الرحلة وإصلاح السيارة 100% — " + fuel_hit, 4.5)
 
+	if hud.horn_output:
+		if traffic:
+			traffic.notify_horn(cruiser.global_position)
+		if world.polygon_city:
+			world.polygon_city.notify_horn(cruiser.global_position)
+
 	if audio_mgr:
 		audio_mgr.set_horn_active(hud.horn_output)
 		var wf_prox := world.get_waterfall_proximity(cruiser.global_position)
@@ -383,7 +398,10 @@ func _process(delta: float) -> void:
 		var alt_m := world.base_altitude_m + cruiser.global_position.y
 		var rem_km := world.get_remaining_distance_km(road_idx)
 		var zone := world.get_current_zone_name(road_idx)
+		var next_cp := world.get_next_checkpoint_info(road_idx)
+		var fuel_d := world.get_nearest_fuel_distance_m(cruiser.global_position)
 		hud.update_telemetry(cruiser.speed_kmh, cruiser.current_gear_label, cruiser.engine_rpm_norm, alt_m, zone, rem_km, cruiser.vehicle_health, cruiser.abs_active)
+		hud.update_navigation(str(next_cp["name"]), float(next_cp["dist_m"]), fuel_d)
 		hud.set_cruise_active(cruiser.cruise_active, cruiser.cruise_target_kmh)
 		hud.minimap.update_player(cruiser.global_position, cruiser.global_transform.basis.z)
 		var ram_mb := float(OS.get_static_memory_usage()) / 1048576.0

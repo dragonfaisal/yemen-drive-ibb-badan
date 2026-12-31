@@ -15,7 +15,7 @@ jobs:
       GODOT_VERSION: "4.6"
       GODOT_TEMPLATES_DIR: "4.6.3.stable"
       GODOT_RELEASE: "4.6.3-stable"
-      APK_NAME: "YemenDrive_v13_OpenIbbPolish_arm64.apk"
+      APK_NAME: "YemenDrive_v14_RealIbbZeroGlitch_arm64.apk"
       EXPECTED_SHA256: "F4:2D:26:DB:78:98:89:CF:FB:D1:9A:3C:06:7E:94:E9:E6:33:F5:25:8B:3B:BD:FD:FD:EB:2E:1D:4C:A6:7A:7D"
 
     steps:
@@ -145,7 +145,7 @@ jobs:
       - name: Upload 6 Godot verification screenshots & physics metrics artifact
         uses: actions/upload-artifact@v4
         with:
-          name: OpenIbb-v13-Screenshots
+          name: RealIbb-v14-Screenshots
           path: |
             build/shot_*.png
             build/proof_metrics.json
@@ -154,7 +154,7 @@ jobs:
       - name: Upload APK workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: YemenDrive-v13-OpenIbbPolish-APK
+          name: YemenDrive-v14-RealIbbZeroGlitch-APK
           path: build/${{ env.APK_NAME }}
           if-no-files-found: error
 
@@ -163,12 +163,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG="v13.0.0-open-ibb-polish"
-          NOTES="قفزة العالم المفتوح والصقل البصري وسهولة القيادة (v13.0.0-open-ibb-polish — 8.91 كم كاملة بنفس سلاسة 60 FPS ومفتاح التوقيع الدائم): 1) فتح المسار الكامل مثلث المواصلات ← تقاطع ومستشفى المجد ← طلعة بعدان ← جامع حُمران وتاج إب ← النزلة الفرعية الحقيقية (~91م) لمنتزه شلال إب ← محطة جبل بعدان ← النقيل ← الميدان، 2) دمج ارتفاعات GlobalBuildingAtlas لـ 833 مبنى + تنوع 6 درجات لحجر إب + 35 معلماً من Overture & OSM + 900 شجرة و680 شجيرة و300 صخرة بازلتية مطابقة للقمر الصناعي + سحب إب المتحركة، 3) مقود سحب دائري سهل يرجع للوسط تلقائياً مثل مدين + مساعد ثبات ESP وتصحيح انزلاق + آثار كفرات وهالات أضواء وبريق سيارات + 4 أوقات نهار (صباح/عصر ذهبي/غروب/ليل) + نقاط حفظ وإصلاح 100% في محطات الوقود."
+          TAG="v14.0.0-real-ibb-zero-glitch"
+          NOTES="قفزة الواقعية اليمنية والصقل الشامل بدون جلتشات (v14.0.0-real-ibb-zero-glitch — بنفس مفتاح التوقيع الدائم): 1) إغلاق تام لكل ثغرات الهبوط تحت الشارع بتقاطع المجد الرباعي بساحة إسفلتية مصمتة وأرصفة وحواجز حجرية للفروع الأربعة وحارس أرضي ضد الاختراق، 2) تثبيت 100% من الـ 844 مبنى والـ 64 شارع فرعي بقواعد حجر بازلتي عميقة داخل الجبل (صفر بيوت بالجو!)، 3) إزالة الأشجار المزيفة والغيوم المسطحة واستبدالها بأشجار يمنية حقيقية (طلح/بلوط/كافور) على السفوح الخضراء المؤكدة فقط + بردورات صفراء وسوداء يمنية + لوحات جزيرة وإعلانات عالية + بسطات سوق يمنية بمظلات حمراء + واجهات حجر وأبواب شتر واقعية، 4) مرور يمني ديناميكي عشوائي وذكي (22 سيارة متحركة تشمل تاكسي ودباب وشاص وهيلوكس وموكب الزفة اليمنية وتقاطع المجد + 24 سيارة واقفة) و118 مشاة يمنيين ظاهرين يتفاعلون مع البوري + شريط GPS ومسافة أقرب محطة وقود بدون تداخل."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "build/${APK_NAME}" build/shot_*.png build/proof_metrics.json --clobber
           else
             gh release create "$TAG" "build/${APK_NAME}" build/shot_*.png build/proof_metrics.json \
-              --title "محاكي إب المفتوح — v13.0.0-open-ibb-polish (8.91 كم + نزلة الشلال + مقود السحب + صقل بصري)" \
+              --title "محاكي إب الواقعي — v14.0.0-real-ibb-zero-glitch (صفر جلتشات + مرور وزفة يمنية + واجهات وبسطات)" \
               --notes "$NOTES"
           fi

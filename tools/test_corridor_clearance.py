@@ -121,13 +121,16 @@ def main():
                 b_violations.append((b["id"], f"corridor_overlap ({d:.2f}m < {req:.2f}m)"))
                 break
 
-    # 3. Verify ZERO Terrain Poke-Through Above Asphalt
+    # 3. Verify ZERO Terrain Poke-Through Above Asphalt AND ZERO Under-Road Fall-Through Voids in Urban/Al-Majd!
     t = data["terrain"]
     gs = int(t["gridSize"])
     heights = t["heights"]
     min_x, max_x = float(t["minX"]), float(t["maxX"])
     min_z, max_z = float(t["minZ"]), float(t["maxZ"])
+    dual_end = int(meta.get("dualEndIndex", 609))
     poke_count = 0
+    urban_void_count = 0
+    max_urban_gap = 0.0
     for i in range(0, len(road), 2):
         rp = road[i]
         u = max(0.0, min(1.0, (rp["x"] - min_x) / (max_x - min_x))) * (gs - 1)
@@ -138,9 +141,14 @@ def main():
              (heights[(z0 + 1) * gs + x0] * (1 - fx) + heights[(z0 + 1) * gs + x0 + 1] * fx) * fz
         if th > rp["y"] + 0.10:
             poke_count += 1
+        if i <= dual_end:
+            gap = rp["y"] - th
+            max_urban_gap = max(max_urban_gap, gap)
+            if gap > 0.65:
+                urban_void_count += 1
 
     print(f"[QUALITY GATE] Checked {len(buildings)} OSM polygons across {len(segs)} spline segments (max step {max_step:.2f}m).")
-    print(f"[QUALITY GATE] Grade violations: {len(grade_violations)} | Building overlaps: {len(b_violations)} | Terrain poke points: {poke_count}")
+    print(f"[QUALITY GATE] Grade violations: {len(grade_violations)} | Building overlaps: {len(b_violations)} | Terrain poke: {poke_count} | Urban under-road voids: {urban_void_count} (max gap {max_urban_gap:.2f}m)")
 
     if grade_violations:
         print(f"[QUALITY GATE FAILED] Grade cap violations: {grade_violations[:5]}")
@@ -151,8 +159,11 @@ def main():
     if poke_count > 0:
         print(f"[QUALITY GATE FAILED] {poke_count} terrain points poke above asphalt!")
         sys.exit(1)
+    if urban_void_count > 0:
+        print(f"[QUALITY GATE FAILED] {urban_void_count} urban road points have >0.65m under-road fall-through void!")
+        sys.exit(1)
 
-    print("[QUALITY GATE] PASSED 100% — 0 grade violations, 0 building overlaps, 0 terrain pokes!")
+    print("[QUALITY GATE] PASSED 100% — 0 grade violations, 0 building overlaps, 0 terrain pokes, 0 under-road voids!")
 
 
 if __name__ == "__main__":

@@ -134,51 +134,56 @@ func _build_ui() -> void:
 	_hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hud_root)
 
-	# 1. SLEEK TOP-LEFT COMPACT TELEMETRY + MINIMAP (Zero bloated clutter!)
+	# 1. SLEEK TOP-LEFT STACK (Speedometer Card + GPS Radar strictly stacked in VBox -> ZERO overlap!)
+	var left_stack := VBoxContainer.new()
+	left_stack.position = Vector2(14, 12)
+	left_stack.add_theme_constant_override("separation", 6)
+	left_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_root.add_child(left_stack)
+
 	var telem := PanelContainer.new()
-	telem.position = Vector2(16, 14)
-	telem.add_theme_stylebox_override("panel", _make_glass(Color(0.04, 0.07, 0.12, 0.68), 20, Color(1.0, 1.0, 1.0, 0.20), 2))
+	telem.add_theme_stylebox_override("panel", _make_glass(Color(0.04, 0.07, 0.12, 0.74), 18, Color(0.96, 0.80, 0.30, 0.32), 2))
 	telem.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud_root.add_child(telem)
+	left_stack.add_child(telem)
 
 	var tv := VBoxContainer.new()
 	tv.add_theme_constant_override("separation", 3)
 	telem.add_child(tv)
 
 	var row1 := HBoxContainer.new()
-	row1.add_theme_constant_override("separation", 10)
+	row1.add_theme_constant_override("separation", 9)
 	tv.add_child(row1)
 
 	_speed_lbl = Label.new()
 	_speed_lbl.text = "0"
-	_speed_lbl.add_theme_font_size_override("font_size", 32)
+	_speed_lbl.add_theme_font_size_override("font_size", 30)
 	_speed_lbl.add_theme_color_override("font_color", Color(1.0, 0.99, 0.96))
 	row1.add_child(_speed_lbl)
 
 	var unit_lbl := Label.new()
 	unit_lbl.text = "كم/س"
 	unit_lbl.size_flags_vertical = Control.SIZE_SHRINK_END
-	unit_lbl.add_theme_font_size_override("font_size", 13)
+	unit_lbl.add_theme_font_size_override("font_size", 12)
 	unit_lbl.add_theme_color_override("font_color", Color(0.76, 0.84, 0.92, 0.86))
 	row1.add_child(unit_lbl)
 
 	_gear_lbl = Label.new()
 	_gear_lbl.text = "D1"
-	_gear_lbl.add_theme_font_size_override("font_size", 22)
+	_gear_lbl.add_theme_font_size_override("font_size", 21)
 	_gear_lbl.add_theme_color_override("font_color", Color(0.28, 0.95, 0.62))
 	row1.add_child(_gear_lbl)
 
 	_abs_lbl = Label.new()
 	_abs_lbl.text = "ABS"
-	_abs_lbl.add_theme_font_size_override("font_size", 13)
+	_abs_lbl.add_theme_font_size_override("font_size", 12)
 	_abs_lbl.add_theme_color_override("font_color", Color(1.0, 0.78, 0.16))
 	_abs_lbl.visible = false
 	row1.add_child(_abs_lbl)
 
 	# Sleek slim RPM bar
 	var rpm_bg := ColorRect.new()
-	rpm_bg.custom_minimum_size = Vector2(182, 5)
-	rpm_bg.color = Color(1, 1, 1, 0.15)
+	rpm_bg.custom_minimum_size = Vector2(174, 5)
+	rpm_bg.color = Color(1, 1, 1, 0.16)
 	tv.add_child(rpm_bg)
 
 	_rpm_fill = ColorRect.new()
@@ -199,41 +204,59 @@ func _build_ui() -> void:
 	_health_row.add_child(_health_lbl)
 
 	var h_bg := ColorRect.new()
-	h_bg.custom_minimum_size = Vector2(128, 5)
+	h_bg.custom_minimum_size = Vector2(124, 5)
 	h_bg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h_bg.color = Color(1, 1, 1, 0.16)
 	_health_row.add_child(h_bg)
 
 	_health_fill = ColorRect.new()
-	_health_fill.size = Vector2(128, 5)
+	_health_fill.size = Vector2(124, 5)
 	_health_fill.color = Color(0.26, 0.90, 0.52)
 	h_bg.add_child(_health_fill)
 
 	_zone_lbl = Label.new()
 	_zone_lbl.text = "مثلث المواصلات"
-	_zone_lbl.add_theme_font_size_override("font_size", 13)
+	_zone_lbl.add_theme_font_size_override("font_size", 12)
 	_zone_lbl.add_theme_color_override("font_color", Color(0.98, 0.86, 0.42))
 	tv.add_child(_zone_lbl)
 
 	_alt_dist_lbl = Label.new()
 	_alt_dist_lbl.text = "1,903 م • 8.9 كم"
-	_alt_dist_lbl.add_theme_font_size_override("font_size", 12)
+	_alt_dist_lbl.add_theme_font_size_override("font_size", 11)
 	_alt_dist_lbl.add_theme_color_override("font_color", Color(0.84, 0.92, 0.98, 0.90))
 	tv.add_child(_alt_dist_lbl)
 
-	# Compact GPS Radar cleanly tucked below speed card
+	# Compact GPS Radar cleanly stacked BELOW speed card with zero overlap!
 	minimap = MinimapControl.new()
-	minimap.position = Vector2(16, 134)
-	minimap.size = Vector2(150, 82)
+	minimap.custom_minimum_size = Vector2(146, 76)
 	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud_root.add_child(minimap)
+	left_stack.add_child(minimap)
 
-	# Subtle non-intrusive toast pill (appears briefly ONLY on fuel station save or steer toggle!)
+	# 1B. MADYAN-STYLE COMPACT DARK-GOLD TOP GPS + FUEL DISTANCE PILL (sleek, never blocks the sky!)
+	var nav_pill := PanelContainer.new()
+	nav_pill.name = "TopNavFuelPill"
+	nav_pill.anchor_left = 0.5; nav_pill.anchor_right = 0.5
+	nav_pill.offset_left = -168; nav_pill.offset_right = 128
+	nav_pill.offset_top = 12; nav_pill.offset_bottom = 48
+	nav_pill.add_theme_stylebox_override("panel", _make_glass(Color(0.05, 0.08, 0.13, 0.76), 18, Color(0.96, 0.78, 0.24, 0.56), 2))
+	nav_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_root.add_child(nav_pill)
+
+	var nav_lbl := Label.new()
+	nav_lbl.name = "NavFuelLabel"
+	nav_lbl.text = "↱ 880 م تقاطع المجد   |   ⛽ 95 م"
+	nav_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nav_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	nav_lbl.add_theme_font_size_override("font_size", 13)
+	nav_lbl.add_theme_color_override("font_color", Color(1.0, 0.95, 0.74))
+	nav_pill.add_child(nav_lbl)
+
+	# Subtle non-intrusive toast pill (appears below nav pill ONLY on fuel save or steer toggle!)
 	_toast_panel = PanelContainer.new()
 	_toast_panel.anchor_left = 0.5; _toast_panel.anchor_right = 0.5
 	_toast_panel.offset_left = -220; _toast_panel.offset_right = 220
-	_toast_panel.offset_top = 18; _toast_panel.offset_bottom = 56
-	_toast_panel.add_theme_stylebox_override("panel", _make_glass(Color(0.05, 0.34, 0.20, 0.90), 18, Color(0.98, 0.84, 0.32, 0.82), 2))
+	_toast_panel.offset_top = 54; _toast_panel.offset_bottom = 92
+	_toast_panel.add_theme_stylebox_override("panel", _make_glass(Color(0.05, 0.34, 0.20, 0.92), 18, Color(0.98, 0.84, 0.32, 0.82), 2))
 	_toast_panel.visible = false
 	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(_toast_panel)
@@ -755,6 +778,17 @@ func update_telemetry(speed_kmh: float, gear: String, rpm_norm: float, altitude_
 	if _alt_dist_lbl:
 		var dist_txt := "وصلت الميدان ★" if remain_km <= 0.15 else ("%.1f كم" % remain_km)
 		_alt_dist_lbl.text = "%d م • %s" % [int(round(altitude_m)), dist_txt]
+
+func update_navigation(next_name: String, next_dist_m: float, fuel_dist_m: float) -> void:
+	var nl := _hud_root.get_node_or_null("TopNavFuelPill/NavFuelLabel") as Label
+	if nl == null:
+		return
+	var nd_txt := ("%d م" % int(round(next_dist_m))) if next_dist_m < 1000.0 else ("%.1f كم" % (next_dist_m / 1000.0))
+	var fd_txt := ("%d م" % int(round(fuel_dist_m))) if fuel_dist_m < 1000.0 else ("%.1f كم" % (fuel_dist_m / 1000.0))
+	var short_n := next_name
+	if short_n.length() > 18:
+		short_n = short_n.substr(0, 18)
+	nl.text = "↱ %s %s   |   ⛽ %s" % [nd_txt, short_n, fd_txt]
 
 func update_perf(fps: int, avg_ms: float, p95_ms: float, ram_mb: float, draw_calls: int, near_cells: int, hlod_cells: int, tot_cells: int, jolt_cols: int) -> void:
 	if _perf_lbl and _perf_lbl.visible:

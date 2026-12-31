@@ -19,16 +19,20 @@ class Pedestrian:
 	var mm_idx: int
 	var base_pos: Vector3
 	var walk_dir: Vector3
+	var inward_dir: Vector3
 	var phase: float
 	var speed: float
 	var walk_range: float
 	var scale_f: float
 	var y_offset: float
+	var dodge_amt: float = 0.0
+	var is_standing: bool = false
 
 const STREAM_CELL_SIZE := 250.0
 const CELL_NEAR_RADIUS := 230.0
 const CELL_HLOD_RADIUS := 620.0
 
+var _world_ref: YemenWorld = null
 var _pedestrians: Array[Pedestrian] = []
 var _ped_man_mm: MultiMesh = null
 var _ped_woman_mm: MultiMesh = null
@@ -38,6 +42,8 @@ var _chunk_nodes: Dictionary = {}   # int -> Node3D (POIs & hero landmarks)
 var _chunk_centers: Dictionary = {} # int -> Vector3
 var _stream_cells: Dictionary = {}  # Vector2i -> StreamCell (250m spatial visual cells + static Jolt colliders)
 var _bldg_grid: Dictionary = {}     # Vector2i (50m cell) -> Array[Dictionary] (poly, minx, maxx, minz, maxz)
+var _last_horn_pos: Vector3 = Vector3(99999.0, 0.0, 99999.0)
+var _horn_react_timer: float = 0.0
 var active_chunk_count: int = 0
 var total_chunk_count: int = 0
 var total_cell_count: int = 0
@@ -46,6 +52,7 @@ var active_hlod_cells: int = 0
 var active_jolt_colliders: int = 0
 
 func build_segment1(world: YemenWorld, parsed: Dictionary) -> void:
+	_world_ref = world
 	_lamp_bulb_mat = StandardMaterial3D.new()
 	_lamp_bulb_mat.albedo_color = Color(1.0, 0.94, 0.78)
 	_lamp_bulb_mat.emission_enabled = true
@@ -53,13 +60,18 @@ func build_segment1(world: YemenWorld, parsed: Dictionary) -> void:
 	_lamp_bulb_mat.emission_energy_multiplier = 0.55
 
 	_init_streaming_chunks(world)
-	_build_side_streets(parsed.get("sideStreets", []))
+	_build_side_streets(world, parsed.get("sideStreets", []))
 	_build_continuous_sidewalks_and_lamps(world)
-	_build_chunked_osm_buildings(parsed.get("buildings", []))
+	_build_chunked_osm_buildings(world, parsed.get("buildings", []))
 	_build_hero_landmarks(world)
 	_build_handcrafted_ibb_landmarks(world, parsed)
 	_build_real_named_pois(world, parsed.get("pois", []))
+	_build_yemeni_median_ads_and_market_stalls(world)
 	_build_yemeni_pedestrians(world)
+
+func notify_horn(pos: Vector3) -> void:
+	_last_horn_pos = pos
+	_horn_react_timer = 2.4
 
 func resolve_building_collision(pos: Vector3, radius: float) -> Dictionary:
 	# 100% mathematically impenetrable 2D polygon push-out against ALL buildings (ZERO ghosting!)
@@ -153,7 +165,7 @@ func _load_pbr_facade(atlas_name: String, normal_strength: float = 0.85, base_ro
 	_facade_mats.append(mat)
 	return mat
 
-func _build_chunked_osm_buildings(buildings: Array) -> void:
+func _build_chunked_osm_buildings(world: YemenWorld, buildings: Array) -> void:
 	_bldg_grid.clear()
 	_facade_mats.clear()
 	var f_mat := StandardMaterial3D.new()
@@ -161,7 +173,7 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 	f_mat.normal_enabled = true
 	f_mat.normal_texture = load("res://assets/textures/pbr_yemen/ibb_basalt_nor.jpg")
 	f_mat.normal_scale = 0.90
-	f_mat.albedo_color = Color(0.62, 0.58, 0.52); f_mat.roughness = 0.94; f_mat.metallic_specular = 0.08; f_mat.cull_mode = BaseMaterial3D.CULL_BACK
+	f_mat.albedo_color = Color(0.58, 0.54, 0.48); f_mat.roughness = 0.94; f_mat.metallic_specular = 0.08; f_mat.cull_mode = BaseMaterial3D.CULL_BACK
 
 	var r_mat := StandardMaterial3D.new()
 	r_mat.albedo_texture = load("res://assets/textures/pbr_yemen/ibb_paving_diff.jpg")
@@ -173,13 +185,13 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 	parapet_mat.albedo_texture = load("res://assets/textures/pbr_yemen/ibb_yellow_stone_diff.jpg")
 	parapet_mat.normal_enabled = true
 	parapet_mat.normal_texture = load("res://assets/textures/pbr_yemen/ibb_yellow_stone_nor.jpg")
-	parapet_mat.albedo_color = Color(0.92, 0.88, 0.80); parapet_mat.roughness = 0.92; parapet_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	parapet_mat.albedo_color = Color(0.90, 0.86, 0.78); parapet_mat.roughness = 0.92; parapet_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 
-	# 5 Lightweight Native StandardMaterial3D Yemeni Facades (zero custom shader overhead on S22 Ultra!)
+	# 5 Lightweight Native StandardMaterial3D Yemeni Facades (with subtle warm night emission on dusk/night!)
 	var wall_mats: Array[StandardMaterial3D] = [
-		_load_pbr_facade("facade_ibb_shop_a", 0.85, 0.88),     # 0: Yellow Ibb Stone + Qamariyat + Arabic Shops A
-		_load_pbr_facade("facade_ibb_shop_b", 0.85, 0.88),     # 1: Cream Sandstone + Basalt Ablaq + Arabic Shops B
-		_load_pbr_facade("facade_ibb_stone_res", 0.88, 0.90),  # 2: Classic Multi-Story Ibb Limestone + Qamariyat
+		_load_pbr_facade("facade_ibb_shop_a", 0.85, 0.88),     # 0: Yellow Ibb Stone + Corrugated Metal Shutters
+		_load_pbr_facade("facade_ibb_shop_b", 0.85, 0.88),     # 1: Modern Concrete-Plaster & Basalt Commercial Block
+		_load_pbr_facade("facade_ibb_stone_res", 0.88, 0.90),  # 2: Classic Multi-Story Ibb Stone Residential
 		_load_pbr_facade("facade_hospital_modern", 0.70, 0.82),# 3: Modern Ibb Medical / Commercial Complex
 		_load_pbr_facade("facade_ibb_rural", 0.90, 0.94),      # 4: Ba'dan Mountain Basalt & Limestone House
 	]
@@ -193,7 +205,7 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 
 	var hlod_mat := StandardMaterial3D.new()
 	hlod_mat.albedo_texture = load("res://assets/textures/pbr_yemen/ibb_yellow_stone_diff.jpg")
-	hlod_mat.albedo_color = Color(0.86, 0.80, 0.68)
+	hlod_mat.albedo_color = Color(0.84, 0.78, 0.66)
 	hlod_mat.roughness = 0.94
 	hlod_mat.metallic = 0.0
 	hlod_mat.cull_mode = BaseMaterial3D.CULL_BACK
@@ -262,14 +274,26 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 						_bldg_grid[gk] = []
 					_bldg_grid[gk].append(b_entry)
 
-			var c_y: float = float(b.get("cY", b["maxY"]))
-			sum_c += Vector3(cx, c_y, cz)
+			# EXACT LIVE TERRAIN SAMPLING across ALL corners + edge midpoints -> 0/844 FLOATING BUILDINGS GUARANTEED!
+			var true_cy := world.sample_terrain_height(cx, cz)
+			var true_min_y := true_cy
+			var true_max_y := true_cy
+			var n := poly2.size()
+			for i in range(n):
+				var p0 := poly2[i]; var p1 := poly2[(i + 1) % n]
+				var hy0 := world.sample_terrain_height(p0.x, p0.y)
+				var hym := world.sample_terrain_height(0.5 * (p0.x + p1.x), 0.5 * (p0.y + p1.y))
+				true_min_y = minf(true_min_y, minf(hy0, hym))
+				true_max_y = maxf(true_max_y, maxf(hy0, hym))
+
+			sum_c += Vector3(cx, true_cy, cz)
 			cnt_c += 1
-			var f_top: float = maxf(c_y + 0.35, float(b["maxY"]) - 1.2)
-			var f_bot: float = maxf(float(b["minY"]) - 1.4, f_top - 4.8)
+			# Seat main floor cleanly along natural terrace grade & anchor dressed basalt retaining basement -4.5m BELOW lowest corner!
+			var f_top: float = lerpf(true_min_y, true_max_y, 0.52) + 0.30
+			var f_bot: float = minf(true_min_y - 4.5, f_top - 3.6)
 			var h: float = float(b["h"])
 			var r_top := f_top + h
-			var p_top := r_top + 0.78
+			var p_top := r_top + 0.76
 			var bkind: String = str(b["k"])
 			var style_idx: int = int(b["s"]) % 5
 			var rd: float = float(b["rd"])
@@ -277,11 +301,11 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 			var tint_idx: int = int(b.get("tint", int(b["id"]) % 6)) % 6
 			var ibb_tints: Array[Color] = [
 				Color(1.00, 0.96, 0.88), # Warm Ibb golden sandstone
-				Color(0.95, 0.95, 0.93), # Crisp white-cream limestone
-				Color(0.92, 0.85, 0.72), # Honey ochre traditional stone
-				Color(0.82, 0.80, 0.78), # Cool basalt-grey highland stone
-				Color(0.96, 0.88, 0.78), # Warm sand plaster
-				Color(0.88, 0.84, 0.76), # Weathered Ibb stone
+				Color(0.94, 0.94, 0.92), # Modern Yemeni cream-grey plaster
+				Color(0.92, 0.85, 0.74), # Honey ochre traditional stone
+				Color(0.80, 0.79, 0.77), # Cool basalt-grey highland stone
+				Color(0.95, 0.89, 0.80), # Warm sand plaster
+				Color(0.87, 0.84, 0.78), # Weathered Ibb stone
 			]
 			var b_tint: Color = ibb_tints[tint_idx]
 
@@ -295,7 +319,6 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 			else:
 				base_bucket = 2 if (style_idx % 3 != 0) else 1
 
-			var n := poly2.size()
 			for i in range(n):
 				var p0 := poly2[i]; var p1 := poly2[(i + 1) % n]
 				var edge_len := p0.distance_to(p1)
@@ -312,7 +335,7 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 
 				var fb0 := Vector3(p0.x, f_bot, p0.y); var fb1 := Vector3(p1.x, f_bot, p1.y)
 				var ft0 := Vector3(p0.x, f_top, p0.y); var ft1 := Vector3(p1.x, f_top, p1.y)
-				var vf := maxf(0.35, (f_top - f_bot) / 4.2)
+				var vf := maxf(0.5, (f_top - f_bot) / 4.2)
 
 				st_found.set_uv(Vector2(u_span, vf)); st_found.add_vertex(fb0); st_found.set_uv(Vector2(0, vf)); st_found.add_vertex(fb1); st_found.set_uv(Vector2(u_span, 0)); st_found.add_vertex(ft0)
 				st_found.set_uv(Vector2(0, vf)); st_found.add_vertex(fb1); st_found.set_uv(Vector2(0, 0)); st_found.add_vertex(ft1); st_found.set_uv(Vector2(u_span, 0)); st_found.add_vertex(ft0)
@@ -362,7 +385,7 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 		st_parapet.generate_normals(); var pm := st_parapet.commit()
 		if pm.get_surface_count() > 0:
 			pm.surface_set_material(0, parapet_mat)
-			var pmi := MeshInstance3D.new(); pmi.mesh = pm; pmi.visibility_range_end = 260.0; pmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lod0_root.add_child(pmi)
+			var pmi := MeshInstance3D.new(); pmi.mesh = pm; pmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lod0_root.add_child(pmi)
 		st_roof.generate_normals(); var rm := st_roof.commit()
 		if rm.get_surface_count() > 0:
 			rm.surface_set_material(0, r_mat)
@@ -370,7 +393,7 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 		if not tank_xfs.is_empty():
 			var tmm := MultiMesh.new(); tmm.transform_format = MultiMesh.TRANSFORM_3D; tmm.mesh = tank_m; tmm.instance_count = tank_xfs.size()
 			for ti in range(tank_xfs.size()): tmm.set_instance_transform(ti, tank_xfs[ti])
-			var tmmi := MultiMeshInstance3D.new(); tmmi.multimesh = tmm; tmmi.visibility_range_end = 240.0; tmmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lod0_root.add_child(tmmi)
+			var tmmi := MultiMeshInstance3D.new(); tmmi.multimesh = tmm; tmmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lod0_root.add_child(tmmi)
 
 		# Commit single-draw-call HLOD mid-range silhouette proxy
 		st_hlod.generate_normals(); var hm := st_hlod.commit()
@@ -384,7 +407,7 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 			hlod_mi.visible = false
 			cell_root.add_child(hlod_mi)
 
-		# Detachable per-cell Jolt StaticBody3D (active ONLY in ACTIVE_NEAR -> ZERO physics leaks!)
+		# Detachable per-cell Jolt StaticBody3D
 		var cbody: StaticBody3D = null
 		var cs: CollisionShape3D = null
 		if has_col:
@@ -405,36 +428,63 @@ func _build_chunked_osm_buildings(buildings: Array) -> void:
 		scell.state = -1
 		_stream_cells[ckey] = scell
 
-func _build_side_streets(side_streets: Array) -> void:
+func _build_side_streets(world: YemenWorld, side_streets: Array) -> void:
 	if side_streets.is_empty(): return
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ap_st := SurfaceTool.new(); ap_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var has_ap := false
 	for ss in side_streets:
 		var pts: Array = ss["points"]
 		if pts.size() < 2: continue
-		# Keep clean urban side streets (<=135m); skip steep mountain switchback spurs that hover over coarse cliff grids!
-		if float(pts[0]["y"]) > 135.0 or float(pts[pts.size() - 1]["y"]) > 135.0:
+		if float(pts[0]["y"]) > 110.0 or float(pts[pts.size() - 1]["y"]) > 110.0:
 			continue
 		var hw: float = float(ss.get("width", 5.6)) * 0.5
 		for i in range(pts.size() - 1):
-			var p0 := Vector3(float(pts[i]["x"]), float(pts[i]["y"]), float(pts[i]["z"]))
-			var p1 := Vector3(float(pts[i + 1]["x"]), float(pts[i + 1]["y"]), float(pts[i + 1]["z"]))
+			var p0 := Vector3(float(pts[i]["x"]), world.sample_terrain_height(float(pts[i]["x"]), float(pts[i]["z"])) + 0.14, float(pts[i]["z"]))
+			var p1 := Vector3(float(pts[i + 1]["x"]), world.sample_terrain_height(float(pts[i + 1]["x"]), float(pts[i + 1]["z"])) + 0.14, float(pts[i + 1]["z"]))
 			var dir := Vector3(p1.x - p0.x, 0.0, p1.z - p0.z)
-			if dir.length_squared() < 0.01: continue
+			if dir.length_squared() < 0.04: continue
+			# Skip steep cliff spurs so NO side-street ever floats diagonally across a hillside!
+			if absf(p1.y - p0.y) / maxf(0.5, dir.length()) > 0.18:
+				continue
 			var r := dir.normalized().cross(Vector3.UP).normalized()
 			var l0 := p0 - r * hw; var ri0 := p0 + r * hw; var l1 := p1 - r * hw; var ri1 := p1 + r * hw
 			st.set_uv(Vector2(0, 0)); st.add_vertex(l0); st.set_uv(Vector2(0, 1)); st.add_vertex(l1); st.set_uv(Vector2(1, 0)); st.add_vertex(ri0)
 			st.set_uv(Vector2(1, 0)); st.add_vertex(ri0); st.set_uv(Vector2(0, 1)); st.add_vertex(l1); st.set_uv(Vector2(1, 1)); st.add_vertex(ri1)
+			# Solid basalt curb/apron skirt anchoring every side-street edge into terrain!
+			var al0 := p0 - r * (hw + 2.2); var al1 := p1 - r * (hw + 2.2)
+			var ar0 := p0 + r * (hw + 2.2); var ar1 := p1 + r * (hw + 2.2)
+			var alb0 := Vector3(al0.x, world.sample_terrain_height(al0.x, al0.z) - 2.4, al0.z)
+			var alb1 := Vector3(al1.x, world.sample_terrain_height(al1.x, al1.z) - 2.4, al1.z)
+			var arb0 := Vector3(ar0.x, world.sample_terrain_height(ar0.x, ar0.z) - 2.4, ar0.z)
+			var arb1 := Vector3(ar1.x, world.sample_terrain_height(ar1.x, ar1.z) - 2.4, ar1.z)
+			ap_st.set_uv(Vector2(0, 0)); ap_st.add_vertex(alb0); ap_st.set_uv(Vector2(0, 1)); ap_st.add_vertex(alb1); ap_st.set_uv(Vector2(1, 0)); ap_st.add_vertex(l0)
+			ap_st.set_uv(Vector2(1, 0)); ap_st.add_vertex(l0); ap_st.set_uv(Vector2(0, 1)); ap_st.add_vertex(alb1); ap_st.set_uv(Vector2(1, 1)); ap_st.add_vertex(l1)
+			ap_st.set_uv(Vector2(0, 0)); ap_st.add_vertex(ri0); ap_st.set_uv(Vector2(0, 1)); ap_st.add_vertex(ri1); ap_st.set_uv(Vector2(1, 0)); ap_st.add_vertex(arb0)
+			ap_st.set_uv(Vector2(1, 0)); ap_st.add_vertex(arb0); ap_st.set_uv(Vector2(0, 1)); ap_st.add_vertex(ri1); ap_st.set_uv(Vector2(1, 1)); ap_st.add_vertex(arb1)
+			has_ap = true
 	st.generate_normals()
 	var m := st.commit()
 	if m.get_surface_count() > 0:
 		var mat := StandardMaterial3D.new()
 		mat.albedo_texture = load("res://assets/textures/pbr_yemen/yemen_asphalt_diff.jpg")
 		mat.normal_enabled = true; mat.normal_texture = load("res://assets/textures/pbr_yemen/yemen_asphalt_nor.jpg")
-		mat.albedo_color = Color(0.76, 0.77, 0.80); mat.roughness = 0.90; mat.metallic_specular = 0.08
+		mat.albedo_color = Color(0.74, 0.75, 0.78); mat.roughness = 0.90; mat.metallic_specular = 0.08
 		mat.uv1_triplanar = true; mat.uv1_scale = Vector3(0.14, 0.14, 0.14)
 		m.surface_set_material(0, mat)
 		var mi := MeshInstance3D.new(); mi.name = "RealOSMSideStreets"; mi.mesh = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.create_trimesh_collision(); add_child(mi)
+	if has_ap:
+		ap_st.generate_normals()
+		var am := ap_st.commit()
+		var amat := StandardMaterial3D.new()
+		amat.albedo_texture = load("res://assets/textures/pbr_yemen/ibb_basalt_diff.jpg")
+		amat.albedo_color = Color(0.55, 0.52, 0.46); amat.roughness = 0.94; amat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		am.surface_set_material(0, amat)
+		var ami := MeshInstance3D.new(); ami.name = "RealOSMSideStreetAprons"; ami.mesh = am
+		ami.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ami.create_trimesh_collision(); add_child(ami)
 
 func _build_continuous_sidewalks_and_lamps(world: YemenWorld) -> void:
 	var count := world.road_points.size()
@@ -633,35 +683,35 @@ func _build_overhead_gantry(world: YemenWorld, road_idx: int, title_txt: String,
 	var rp := world.road_points[idx]; var fwd := world.road_tangents[idx]
 	var g_root := Node3D.new(); g_root.position = rp; add_child(g_root); g_root.look_at(rp + fwd, Vector3.UP)
 
-	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.58, 0.62, 0.66); steel.metallic = 0.65; steel.roughness = 0.42
+	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.56, 0.60, 0.64); steel.metallic = 0.65; steel.roughness = 0.42
 	var board_m := StandardMaterial3D.new(); board_m.albedo_color = Color(0.03, 0.28, 0.16); board_m.roughness = 0.55
 	var trim_gold := StandardMaterial3D.new(); trim_gold.albedo_color = Color(0.92, 0.76, 0.26); trim_gold.roughness = 0.40
 
-	# Stand BOTH gantry legs cleanly outside the sidewalk curb (never in lane or on edge line!)
-	var span := world.get_road_half_width(idx) + 2.85
+	# High-clearance wide gantry seated cleanly outside sidewalks (9.4m tall, crisp highway scale!)
+	var span := world.get_road_half_width(idx) + 3.0
 	var pxs: Array[float] = [-span, span]
 	for sx in pxs:
-		var pil := MeshInstance3D.new(); var pm := CylinderMesh.new(); pm.top_radius = 0.18; pm.bottom_radius = 0.22; pm.height = 8.6; pm.radial_segments = 10; pm.material = steel
-		pil.mesh = pm; pil.position = Vector3(sx, 4.3, 0); g_root.add_child(pil)
+		var pil := MeshInstance3D.new(); var pm := CylinderMesh.new(); pm.top_radius = 0.18; pm.bottom_radius = 0.24; pm.height = 10.6; pm.radial_segments = 10; pm.material = steel
+		pil.mesh = pm; pil.position = Vector3(sx, 4.7, 0); g_root.add_child(pil)
 
-	var beam := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(span * 2.0 + 0.5, 0.32, 0.32); bm.material = steel
-	beam.mesh = bm; beam.position = Vector3(0, 8.10, -0.22); g_root.add_child(beam)
+	var beam := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(span * 2.0 + 0.5, 0.34, 0.34); bm.material = steel
+	beam.mesh = bm; beam.position = Vector3(0, 9.25, -0.22); g_root.add_child(beam)
 
-	var sign_w := minf(16.0, span * 1.56)
-	var sign_b := MeshInstance3D.new(); var sbm := BoxMesh.new(); sbm.size = Vector3(sign_w, 2.85, 0.22); sbm.material = board_m
-	sign_b.mesh = sbm; sign_b.position = Vector3(0, 7.15, 0); g_root.add_child(sign_b)
+	var sign_w := minf(15.2, span * 1.44)
+	var sign_b := MeshInstance3D.new(); var sbm := BoxMesh.new(); sbm.size = Vector3(sign_w, 2.55, 0.22); sbm.material = board_m
+	sign_b.mesh = sbm; sign_b.position = Vector3(0, 8.35, 0); g_root.add_child(sign_b)
 
 	var border_top := MeshInstance3D.new(); var btm := BoxMesh.new(); btm.size = Vector3(sign_w + 0.2, 0.14, 0.26); btm.material = trim_gold
-	border_top.mesh = btm; border_top.position = Vector3(0, 8.60, 0); g_root.add_child(border_top)
+	border_top.mesh = btm; border_top.position = Vector3(0, 9.65, 0); g_root.add_child(border_top)
 
 	var sign_font: Font = load("res://assets/fonts/Cairo.ttf")
 	var szs: Array[float] = [1.0, -1.0]
 	for sz in szs:
 		var lbl := Label3D.new()
 		lbl.text = title_txt + "\n" + sub_txt
-		lbl.font = sign_font; lbl.font_size = 44; lbl.pixel_size = 0.0112
+		lbl.font = sign_font; lbl.font_size = 44; lbl.pixel_size = 0.0110
 		lbl.modulate = Color(1.0, 0.99, 0.94); lbl.outline_size = 8; lbl.outline_modulate = Color(0.01, 0.10, 0.06)
-		lbl.position = Vector3(0, 7.15, sz * 0.15)
+		lbl.position = Vector3(0, 8.35, sz * 0.15)
 		if sz < 0.0: lbl.rotation_degrees = Vector3(0, 180.0, 0)
 		g_root.add_child(lbl)
 
@@ -683,8 +733,8 @@ func _build_roadside_scenic_sign(world: YemenWorld, road_idx: int, title_txt: St
 
 	var pxs: Array[float] = [-1.4, 1.4]
 	for px in pxs:
-		var pil := MeshInstance3D.new(); var pm := CylinderMesh.new(); pm.top_radius = 0.10; pm.bottom_radius = 0.12; pm.height = 4.6; pm.radial_segments = 8; pm.material = steel
-		pil.mesh = pm; pil.position = Vector3(px, 2.3, 0); s_root.add_child(pil)
+		var pil := MeshInstance3D.new(); var pm := CylinderMesh.new(); pm.top_radius = 0.10; pm.bottom_radius = 0.12; pm.height = 5.4; pm.radial_segments = 8; pm.material = steel
+		pil.mesh = pm; pil.position = Vector3(px, 2.0, 0); s_root.add_child(pil)
 
 	var sb := MeshInstance3D.new(); var sbm := BoxMesh.new(); sbm.size = Vector3(5.6, 1.85, 0.18); sbm.material = board_m
 	sb.mesh = sbm; sb.position = Vector3(0, 4.15, 0); s_root.add_child(sb)
@@ -709,10 +759,13 @@ func _build_real_named_pois(world: YemenWorld, raw_pois: Array) -> void:
 	post_mat.albedo_color = Color(0.24, 0.27, 0.30); post_mat.metallic = 0.62; post_mat.roughness = 0.42
 	var trim_gold := StandardMaterial3D.new()
 	trim_gold.albedo_color = Color(0.92, 0.76, 0.26); trim_gold.roughness = 0.36
+	var plinth_mat := StandardMaterial3D.new()
+	plinth_mat.albedo_texture = load("res://assets/textures/pbr_yemen/ibb_basalt_diff.jpg")
+	plinth_mat.albedo_color = Color(0.58, 0.54, 0.48); plinth_mat.roughness = 0.94
 
 	for p in raw_pois:
 		var pname: String = str(p["name"]); var kind: String = str(p["kind"])
-		var px: float = float(p["x"]); var py: float = float(p["y"]); var pz: float = float(p["z"])
+		var px: float = float(p["x"]); var pz: float = float(p["z"])
 		var rd: float = float(p["rd"]); var ri: int = clampi(int(p["ri"]), 0, world.road_points.size() - 1)
 		var ch: int = int(p.get("ch", 0))
 
@@ -720,8 +773,10 @@ func _build_real_named_pois(world: YemenWorld, raw_pois: Array) -> void:
 		var right := fwd.cross(Vector3.UP).normalized()
 		var side_sign := 1.0 if Vector3(px - rp.x, 0.0, pz - rp.z).dot(right) >= 0.0 else -1.0
 		var min_clear := world.get_road_half_width(ri) + 4.4
-		var pos := Vector3(px, py, pz)
-		if rd < min_clear: pos = rp + right * (side_sign * (min_clear + 1.8))
+		var pos := Vector3(px, world.sample_terrain_height(px, pz), pz)
+		if rd < min_clear:
+			pos = rp + right * (side_sign * (min_clear + 1.8))
+			pos.y = maxf(rp.y, world.sample_terrain_height(pos.x, pos.z))
 		if pos.distance_to(world.junction_center) < 22.0: continue
 
 		var poi_root := Node3D.new(); poi_root.position = pos
@@ -736,6 +791,8 @@ func _build_real_named_pois(world: YemenWorld, raw_pois: Array) -> void:
 				m_inst.scale = Vector3(9.4, 9.4, 9.4)
 				m_inst.position = Vector3(0.0, 0.745 * 9.4, 0.0)
 				poi_root.add_child(m_inst)
+				var mp := MeshInstance3D.new(); var mpm := BoxMesh.new(); mpm.size = Vector3(17.0, 7.0, 17.0); mpm.material = plinth_mat
+				mp.mesh = mpm; mp.position = Vector3(0.0, -3.5, 0.0); poi_root.add_child(mp)
 				has_hd_landmark = true
 		elif kind == "fuel" or "محطة" in pname or "مارح" in pname:
 			label_y = 8.4
@@ -745,11 +802,13 @@ func _build_real_named_pois(world: YemenWorld, raw_pois: Array) -> void:
 				f_inst.position = Vector3(0.0, 0.553 * 6.6, 0.0)
 				f_inst.rotation.y = atan2(fwd.x, fwd.z)
 				poi_root.add_child(f_inst)
+				var fp := MeshInstance3D.new(); var fpm := BoxMesh.new(); fpm.size = Vector3(15.0, 6.0, 15.0); fpm.material = plinth_mat
+				fp.mesh = fpm; fp.position = Vector3(0.0, -3.0, 0.0); poi_root.add_child(fp)
 				var fhalo := MeshInstance3D.new()
 				var fh_m := QuadMesh.new(); fh_m.size = Vector2(5.2, 5.2)
 				var fh_mat := StandardMaterial3D.new()
 				fh_mat.albedo_texture = YemenWorld.get_glow_texture()
-				fh_mat.albedo_color = Color(1.0, 0.88, 0.52, 0.32)
+				fh_mat.albedo_color = Color(1.0, 0.88, 0.52, 0.34)
 				fh_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 				fh_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 				fh_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -761,7 +820,7 @@ func _build_real_named_pois(world: YemenWorld, raw_pois: Array) -> void:
 				has_hd_landmark = true
 
 		# Authentic Yemeni color-coded signboard palette per real business category
-		var board_col := Color(0.04, 0.30, 0.18) # Emerald green (supermarket / convenience)
+		var board_col := Color(0.04, 0.30, 0.18)
 		var text_col := Color(1.0, 0.99, 0.92)
 		var out_col := Color(0.02, 0.10, 0.06)
 		var sub_tag := "إب • طريق إب – بعدان"
@@ -780,7 +839,6 @@ func _build_real_named_pois(world: YemenWorld, raw_pois: Array) -> void:
 		elif kind == "clothes":
 			board_col = Color(0.32, 0.12, 0.34); text_col = Color(1.0, 0.95, 0.86); out_col = Color(0.12, 0.04, 0.14); sub_tag = "أزياء وتسوق"
 
-		# Grounded roadside 3D commercial signboard (always placed cleanly along boulevard sidewalk edge so driver reads real shop names!)
 		var sign_pos := pos
 		if rd > 24.0 and not has_hd_landmark:
 			var curb_pos := rp + right * (side_sign * (world.get_road_half_width(ri) + 3.2))
@@ -792,12 +850,11 @@ func _build_real_named_pois(world: YemenWorld, raw_pois: Array) -> void:
 		var s_node := Node3D.new()
 		s_node.position = sign_pos
 		_get_chunk(ch).add_child(s_node)
-		# Face signboard cleanly toward oncoming traffic along the boulevard
 		s_node.look_at(sign_pos + fwd, Vector3.UP)
 
 		var b_mat := StandardMaterial3D.new()
 		b_mat.albedo_color = board_col; b_mat.roughness = 0.52
-		b_mat.emission_enabled = true; b_mat.emission = board_col * 0.65; b_mat.emission_energy_multiplier = 0.38
+		b_mat.emission_enabled = true; b_mat.emission = board_col * 0.65; b_mat.emission_energy_multiplier = 0.48
 
 		var bw := clampf(float(pname.length()) * 0.22 + 1.8, 3.8, 6.4)
 		var bh := 1.48
@@ -807,24 +864,21 @@ func _build_real_named_pois(world: YemenWorld, raw_pois: Array) -> void:
 			var pxs: Array[float] = [-bw * 0.34, bw * 0.34]
 			for spx in pxs:
 				var post := MeshInstance3D.new()
-				var pm := CylinderMesh.new(); pm.top_radius = 0.065; pm.bottom_radius = 0.08; pm.height = by + 0.4; pm.radial_segments = 6; pm.material = post_mat
-				post.mesh = pm; post.position = Vector3(spx, (by + 0.4) * 0.5, 0.0)
+				var pm := CylinderMesh.new(); pm.top_radius = 0.065; pm.bottom_radius = 0.08; pm.height = by + 1.0; pm.radial_segments = 6; pm.material = post_mat
+				post.mesh = pm; post.position = Vector3(spx, (by - 0.2) * 0.5, 0.0)
 				post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				post.visibility_range_end = 260.0
 				s_node.add_child(post)
 
 		var board := MeshInstance3D.new()
 		var bm := BoxMesh.new(); bm.size = Vector3(bw, bh, 0.16); bm.material = b_mat
 		board.mesh = bm; board.position = Vector3(0.0, by, 0.0)
 		board.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		board.visibility_range_end = 300.0
 		s_node.add_child(board)
 
 		var trim := MeshInstance3D.new()
 		var tm := BoxMesh.new(); tm.size = Vector3(bw + 0.12, 0.10, 0.20); tm.material = trim_gold
 		trim.mesh = tm; trim.position = Vector3(0.0, by + bh * 0.5 + 0.05, 0.0)
 		trim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		trim.visibility_range_end = 300.0
 		s_node.add_child(trim)
 
 		var szs: Array[float] = [1.0, -1.0]
@@ -837,9 +891,110 @@ func _build_real_named_pois(world: YemenWorld, raw_pois: Array) -> void:
 			if sz < 0.0: lbl.rotation_degrees = Vector3(0.0, 180.0, 0.0)
 			s_node.add_child(lbl)
 
+func _build_yemeni_median_ads_and_market_stalls(world: YemenWorld) -> void:
+	# Authentic Yemeni Street Atmosphere (inspired directly by real Yemen boulevards):
+	# 1. Vertical illuminated median advertising signs (صيدلية / بصريات / مطاعم / فنادق) + Tall Highway Billboards
+	# 2. Red-Canopy Yemeni Roadside Market Stalls (بسطات خضار وفواكه يمنية بمظلات حمراء) along clear urban sidewalk bays!
+	var sign_font: Font = load("res://assets/fonts/Cairo.ttf")
+	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.22, 0.25, 0.28); steel.metallic = 0.65; steel.roughness = 0.42
+	var median_ads: Array[Dictionary] = [
+		{"title": "صيدلية المجد", "sub": "خدمة 24 ساعة  +", "bg": Color(0.06, 0.42, 0.24), "txt": Color(0.98, 1.0, 0.96)},
+		{"title": "الرؤية للبصريات", "sub": "فحص نظر • إب", "bg": Color(0.90, 0.92, 0.90), "txt": Color(0.08, 0.28, 0.22)},
+		{"title": "مطاعم حضرموت", "sub": "مندي • زربيان • فحسة", "bg": Color(0.56, 0.12, 0.10), "txt": Color(1.0, 0.94, 0.72)},
+		{"title": "مركز التوفير مول", "sub": "تسوق العائلة • إب", "bg": Color(0.10, 0.26, 0.50), "txt": Color(1.0, 0.98, 0.92)},
+		{"title": "محطة مارح للوقود", "sub": "بترول • ديزل • صيانة", "bg": Color(0.68, 0.30, 0.06), "txt": Color(1.0, 0.96, 0.78)},
+		{"title": "فندق تاج إب", "sub": "إطلالة جبل بعدان", "bg": Color(0.14, 0.22, 0.36), "txt": Color(1.0, 0.88, 0.48)},
+	]
+
+	var ad_idx := 0
+	var max_city_i := mini(world.road_points.size() - 12, world.dual_end_index - 12)
+	for i in range(28, max_city_i, 42):
+		if absi(i - world.junction_index) <= 10: continue
+		if absi(i - 34) <= 6 or absi(i - (world.junction_index + 42)) <= 6: continue
+		var rp := world.road_points[i]; var fwd := world.road_tangents[i]
+		var ch := int(world.road_cum_dist[i] / 350.0)
+		var ad: Dictionary = median_ads[ad_idx % median_ads.size()]
+		var is_tall_billboard := (ad_idx % 3 == 2)
+		ad_idx += 1
+
+		var n := Node3D.new(); n.position = rp + Vector3(0.0, 0.54, 0.0)
+		n.look_at(n.position + fwd, Vector3.UP)
+		_get_chunk(ch).add_child(n)
+
+		var bm_col: Color = ad["bg"]
+		var b_mat := StandardMaterial3D.new()
+		b_mat.albedo_color = bm_col; b_mat.roughness = 0.46
+		b_mat.emission_enabled = true; b_mat.emission = bm_col * 0.75; b_mat.emission_energy_multiplier = 0.65
+
+		if is_tall_billboard:
+			# Iconic Tall Lit Yemeni Median Highway Billboard (لوحة إعلانية عالية مضيئة في الجزيرة الوسطية!)
+			var pole := MeshInstance3D.new(); var pm := CylinderMesh.new(); pm.top_radius = 0.22; pm.bottom_radius = 0.28; pm.height = 9.2; pm.radial_segments = 8; pm.material = steel
+			pole.mesh = pm; pole.position = Vector3(0.0, 4.6, 0.0); pole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(pole)
+			var bb := MeshInstance3D.new(); var bbm := BoxMesh.new(); bbm.size = Vector3(6.6, 2.9, 0.28); bbm.material = b_mat
+			bb.mesh = bbm; bb.position = Vector3(0.0, 9.6, 0.0); bb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(bb)
+			for sz in [1.0, -1.0]:
+				var lbl := Label3D.new()
+				lbl.text = str(ad["title"]) + "\n" + str(ad["sub"])
+				lbl.font = sign_font; lbl.font_size = 46; lbl.pixel_size = 0.0102
+				lbl.modulate = ad["txt"]; lbl.outline_size = 6; lbl.outline_modulate = Color(0.04, 0.06, 0.08)
+				lbl.position = Vector3(0.0, 9.6, sz * 0.17)
+				if sz < 0.0: lbl.rotation_degrees = Vector3(0, 180.0, 0)
+				n.add_child(lbl)
+		else:
+			# Crisp Vertical Median Pole Ad Sign (لوحة عمودية بالجزيرة مثل صيدلية / بصريات!)
+			var pole := MeshInstance3D.new(); var pm := CylinderMesh.new(); pm.top_radius = 0.07; pm.bottom_radius = 0.09; pm.height = 3.9; pm.radial_segments = 6; pm.material = steel
+			pole.mesh = pm; pole.position = Vector3(0.0, 1.95, 0.0); pole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(pole)
+			var sb := MeshInstance3D.new(); var sbm := BoxMesh.new(); sbm.size = Vector3(1.55, 2.10, 0.14); sbm.material = b_mat
+			sb.mesh = sbm; sb.position = Vector3(0.0, 3.25, 0.0); sb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(sb)
+			for sz in [1.0, -1.0]:
+				var lbl := Label3D.new()
+				lbl.text = str(ad["title"]) + "\n" + str(ad["sub"])
+				lbl.font = sign_font; lbl.font_size = 30; lbl.pixel_size = 0.0062
+				lbl.modulate = ad["txt"]; lbl.outline_size = 5; lbl.outline_modulate = Color(0.04, 0.06, 0.08)
+				lbl.position = Vector3(0.0, 3.25, sz * 0.09)
+				if sz < 0.0: lbl.rotation_degrees = Vector3(0, 180.0, 0)
+				n.add_child(lbl)
+
+	# Red-Canopy Yemeni Roadside Market Stalls (بسطات يمنية بمظلات حمراء — ONLY 3 MultiMesh Draw Calls total!)
+	var canopy_xfs: Array[Transform3D] = []
+	var stall_table_xfs: Array[Transform3D] = []
+	var stall_pole_xfs: Array[Transform3D] = []
+	for i in range(44, max_city_i, 48):
+		if absi(i - world.junction_index) <= 14: continue
+		var rp := world.road_points[i]; var fwd := world.road_tangents[i]
+		var right := fwd.cross(Vector3.UP).normalized()
+		var side := 1.0 if ((i / 48) % 2 == 0) else -1.0
+		var base_p := rp + right * (side * (world.get_road_half_width(i) + 3.45)) + Vector3(0.0, 0.42, 0.0)
+		var b_chk := resolve_building_collision(base_p, 2.4)
+		if bool(b_chk["hit"]): continue
+		var yaw := atan2(fwd.x, fwd.z)
+		var b_rot := Basis(Vector3.UP, yaw)
+		# Cluster of 2 adjacent red-canopy market stalls (just like real Yemen street fruit/veg stalls!)
+		for k in range(2):
+			var sp := base_p + fwd * (float(k) * 3.8)
+			canopy_xfs.append(Transform3D(b_rot, sp + Vector3(0.0, 2.55, 0.0)))
+			stall_table_xfs.append(Transform3D(b_rot, sp + Vector3(0.0, 0.55, 0.0)))
+			for cx in [-1.1, 1.1]:
+				for cz in [-1.4, 1.4]:
+					stall_pole_xfs.append(Transform3D(b_rot, sp + b_rot * Vector3(cx, 1.25, cz)))
+
+	if not canopy_xfs.is_empty():
+		var c_mat := StandardMaterial3D.new()
+		c_mat.albedo_color = Color(0.76, 0.12, 0.12); c_mat.roughness = 0.72
+		c_mat.emission_enabled = true; c_mat.emission = Color(0.42, 0.08, 0.04); c_mat.emission_energy_multiplier = 0.25
+		var cm := BoxMesh.new(); cm.size = Vector3(2.6, 0.14, 3.4); cm.material = c_mat
+		_spawn_mm("YemeniRedMarketCanopies", cm, canopy_xfs)
+
+		var t_mat := StandardMaterial3D.new(); t_mat.albedo_color = Color(0.48, 0.34, 0.18); t_mat.roughness = 0.90
+		var tm := BoxMesh.new(); tm.size = Vector3(1.5, 0.95, 2.8); tm.material = t_mat
+		_spawn_mm("YemeniMarketTables", tm, stall_table_xfs)
+
+		var pm := CylinderMesh.new(); pm.top_radius = 0.04; pm.bottom_radius = 0.045; pm.height = 2.5; pm.radial_segments = 6; pm.material = steel
+		_spawn_mm("YemeniMarketPoles", pm, stall_pole_xfs)
+
 func _build_yemeni_pedestrians(world: YemenWorld) -> void:
-	# Replaces 230-draw-call Minecraft box pedestrians with 2-DRAW-CALL MultiMesh HD Yemeni Men (Thobe & Shemagh) & Women (Abaya)!
-	var rng := RandomNumberGenerator.new(); rng.seed = 96744
+	# 120 Smart, Randomized Yemeni Men (Thobe & Shemagh) & Women (Abaya) visible across ALL 8.91 km (vis_end = 0.0!)
+	var rng := RandomNumberGenerator.new(); rng.randomize()
 	var man_mesh := YemenWorld.extract_glb_mesh("res://assets/models/hd/world/arab_man_thobe_hd.glb")
 	var woman_mesh := YemenWorld.extract_glb_mesh("res://assets/models/hd/world/arab_woman_abaya_hd.glb")
 	var kiosk_mesh := YemenWorld.extract_glb_mesh("res://assets/models/hd/world/kiosk_hd.glb")
@@ -849,27 +1004,39 @@ func _build_yemeni_pedestrians(world: YemenWorld) -> void:
 	var kiosk_xfs: Array[Transform3D] = []
 	_pedestrians.clear()
 
-	var count := 0
-	var max_i := mini(world.road_points.size() - 6, world.dual_end_index)
-	for i in range(10, max_i, 10):
-		if absi(i - world.junction_index) <= 9: continue
-		if count >= 44: break
-		count += 1
-		var rp := world.road_points[i]; var fwd := world.road_tangents[i]
-		var right := fwd.cross(Vector3.UP).normalized()
-		var side := 1.0 if (count % 2 == 0) else -1.0
-		var base := rp + right * (side * (world.get_road_half_width(i) + 1.35)) + Vector3(0, 0.42, 0)
+	# Spawn pedestrians across ALL urban stretches AND key mountain hubs (Taj Ibb, Waterfall Plaza, Fuel Station, Al-Maydan!)
+	var max_city := mini(world.road_points.size() - 6, world.dual_end_index + 16)
+	var candidate_indices: Array[int] = []
+	for i in range(8, max_city, 6):
+		if absi(i - world.junction_index) <= 6: continue
+		candidate_indices.append(i)
+	# Also add lively clusters near Waterfall turnoff, Fuel Station, and Al-Maydan village!
+	for extra_i in [954, 958, 962, 1060, 1066, 1072, 2218, 2224, 2230, 2236]:
+		if extra_i < world.road_points.size() - 4:
+			candidate_indices.append(extra_i)
 
-		var is_w := (count % 3 == 0)
-		var sc := 0.87 if is_w else 0.93
+	var count := 0
+	for ci in candidate_indices:
+		if count >= 118: break
+		var rp := world.road_points[ci]; var fwd := world.road_tangents[ci]
+		var right := fwd.cross(Vector3.UP).normalized()
+		var side := 1.0 if (rng.randf() > 0.45) else -1.0
+		var lateral := world.get_road_half_width(ci) + rng.randf_range(1.15, 2.25)
+		var base := rp + right * (side * lateral)
+		base.y = (rp.y + 0.42) if ci <= world.dual_end_index + 16 else (world.sample_terrain_height(base.x, base.z) + 0.05)
+
+		var is_w := (rng.randf() < 0.34)
+		var sc := rng.randf_range(0.84, 0.91) if is_w else rng.randf_range(0.90, 0.98)
 		var y_off := (0.956 if is_w else 0.948) * sc
 		var ped := Pedestrian.new()
 		ped.is_woman = is_w
 		ped.base_pos = base
-		ped.walk_dir = fwd * (1.0 if count % 4 != 0 else -1.0)
+		ped.walk_dir = fwd * (1.0 if rng.randf() > 0.48 else -1.0)
+		ped.inward_dir = right * side
 		ped.phase = rng.randf_range(0.0, TAU)
-		ped.speed = rng.randf_range(0.85, 1.35)
-		ped.walk_range = rng.randf_range(3.5, 8.5)
+		ped.is_standing = (rng.randf() < 0.28)
+		ped.speed = 0.0 if ped.is_standing else rng.randf_range(0.80, 1.55)
+		ped.walk_range = 0.0 if ped.is_standing else rng.randf_range(4.5, 13.0)
 		ped.scale_f = sc
 		ped.y_offset = y_off
 
@@ -882,22 +1049,23 @@ func _build_yemeni_pedestrians(world: YemenWorld) -> void:
 			ped.mm_idx = man_xfs.size()
 			man_xfs.append(xf)
 		_pedestrians.append(ped)
+		count += 1
 
-		# Place authentic roadside Yemeni kiosks cleanly along outer sidewalk apron (only if clear of buildings!)
-		if count % 7 == 2 and kiosk_mesh != null:
-			var k_pos := rp + right * (side * (world.get_road_half_width(i) + 3.4)) + Vector3(0, 0.42, 0)
+		if count % 13 == 4 and ci <= world.dual_end_index and kiosk_mesh != null:
+			var k_pos := rp + right * (side * (world.get_road_half_width(ci) + 3.4)) + Vector3(0, 0.42, 0)
 			var chk := resolve_building_collision(k_pos, 2.2)
 			if not bool(chk["hit"]):
 				var k_sc := 1.62
 				var k_yaw := atan2(-side * right.x, -side * right.z)
 				kiosk_xfs.append(Transform3D(Basis(Vector3.UP, k_yaw).scaled(Vector3(k_sc, k_sc, k_sc)), k_pos + Vector3(0.0, 0.916 * k_sc, 0.0)))
 
+	# Note: visibility_range_end = 0.0 ensures pedestrians NEVER vanish when player drives >260m from origin!
 	if man_mesh != null and not man_xfs.is_empty():
 		_ped_man_mm = MultiMesh.new(); _ped_man_mm.transform_format = MultiMesh.TRANSFORM_3D
 		_ped_man_mm.mesh = man_mesh; _ped_man_mm.instance_count = man_xfs.size()
 		for idx in range(man_xfs.size()): _ped_man_mm.set_instance_transform(idx, man_xfs[idx])
 		var mmi := MultiMeshInstance3D.new(); mmi.name = "YemeniMenThobeHD"; mmi.multimesh = _ped_man_mm
-		mmi.visibility_range_end = 260.0; mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mmi)
 
 	if woman_mesh != null and not woman_xfs.is_empty():
@@ -905,7 +1073,7 @@ func _build_yemeni_pedestrians(world: YemenWorld) -> void:
 		_ped_woman_mm.mesh = woman_mesh; _ped_woman_mm.instance_count = woman_xfs.size()
 		for idx in range(woman_xfs.size()): _ped_woman_mm.set_instance_transform(idx, woman_xfs[idx])
 		var wmi := MultiMeshInstance3D.new(); wmi.name = "YemeniWomenAbayaHD"; wmi.multimesh = _ped_woman_mm
-		wmi.visibility_range_end = 260.0; wmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(wmi)
 
 	if kiosk_mesh != null and not kiosk_xfs.is_empty():
@@ -913,7 +1081,6 @@ func _build_yemeni_pedestrians(world: YemenWorld) -> void:
 
 func update_city(dt: float, player_pos: Vector3, time_mode: int, player_vel: Vector3 = Vector3.ZERO) -> void:
 	# 1. Velocity-Predictive 250m Cellular Visual Streaming (LOD0 <-> 1-DC HLOD <-> Culled)
-	# All 20 static Jolt building colliders stay in Jolt's static BVH (built ONCE at startup -> ZERO mid-drive BVH rebuild hitches!)
 	var lead := Vector3(player_vel.x, 0.0, player_vel.z) * 2.0
 	if lead.length() > 115.0:
 		lead = lead.normalized() * 115.0
@@ -930,9 +1097,9 @@ func update_city(dt: float, player_pos: Vector3, time_mode: int, player_vel: Vec
 		var d2 := minf(sc.center.distance_squared_to(player_pos), sc.center.distance_squared_to(focus))
 		var desired_state := 0
 		if d2 <= near_r2:
-			desired_state = 2 # ACTIVE_NEAR: Full PBR LOD0
+			desired_state = 2
 		elif d2 <= hlod_r2:
-			desired_state = 1 # HLOD_MID: 1-Draw-Call Merged Silhouette
+			desired_state = 1
 
 		if sc.state != desired_state:
 			sc.state = desired_state
@@ -952,28 +1119,51 @@ func update_city(dt: float, player_pos: Vector3, time_mode: int, player_vel: Vec
 	active_hlod_cells = n_hlod
 	active_jolt_colliders = n_jolt
 
-	# POI / Hero Landmark chunks visibility (tight 360m radius keeps Draw Calls low!)
+	# POI / Hero Landmark chunks visibility
 	var act := 0
 	for ch_key in _chunk_nodes.keys():
 		var cnode: Node3D = _chunk_nodes[ch_key]
 		var cpos: Vector3 = _chunk_centers[ch_key]
-		var vis := (minf(cpos.distance_squared_to(player_pos), cpos.distance_squared_to(focus)) <= 360.0 * 360.0)
+		var vis := (minf(cpos.distance_squared_to(player_pos), cpos.distance_squared_to(focus)) <= 380.0 * 380.0)
 		cnode.visible = vis
 		if vis: act += 1
 	active_chunk_count = act
 
+	# Warm nighttime/sunset city glow on Yemeni facades & streetlamps
 	if _lamp_bulb_mat:
 		var glow := 4.8 if time_mode == 3 else (2.6 if time_mode == 2 else (1.4 if time_mode == 1 else 0.45))
 		_lamp_bulb_mat.emission_energy_multiplier = lerpf(_lamp_bulb_mat.emission_energy_multiplier, glow, 1.0 - exp(-3.0 * dt))
+	var want_night_emit := (time_mode >= 2)
+	for fm in _facade_mats:
+		if fm.emission_enabled != want_night_emit:
+			fm.emission_enabled = want_night_emit
+			if want_night_emit:
+				fm.emission = Color(0.24, 0.19, 0.11)
+				fm.emission_energy_multiplier = 0.42 if time_mode == 3 else 0.18
 
+	# Smart Reactive Pedestrians (walk naturally + step back & look when player approaches or honks!)
+	_horn_react_timer = maxf(0.0, _horn_react_timer - dt)
 	for ped in _pedestrians:
-		if ped.base_pos.distance_squared_to(player_pos) > 32000.0: continue
-		ped.phase += dt * ped.speed
-		var offset := sin(ped.phase * 0.35) * ped.walk_range
+		var d2_p := ped.base_pos.distance_squared_to(player_pos)
+		if d2_p > 52000.0: continue
+		if not ped.is_standing:
+			ped.phase += dt * ped.speed
+		var offset := 0.0 if ped.is_standing else sin(ped.phase * 0.35) * ped.walk_range
 		var move_sign := 1.0 if cos(ped.phase * 0.35) >= 0.0 else -1.0
-		var bob := absf(sin(ped.phase * 3.8)) * 0.045
-		var pos := ped.base_pos + ped.walk_dir * offset + Vector3(0.0, ped.y_offset + bob, 0.0)
+		var bob := 0.0 if ped.is_standing else absf(sin(ped.phase * 3.8)) * 0.048
+		var cur_pos := ped.base_pos + ped.walk_dir * offset
+
+		var alert := (d2_p < 110.0) or (_horn_react_timer > 0.0 and cur_pos.distance_squared_to(_last_horn_pos) < 580.0)
+		ped.dodge_amt = move_toward(ped.dodge_amt, 1.15 if alert else 0.0, dt * (3.6 if alert else 1.4))
+		var pos := cur_pos + ped.inward_dir * ped.dodge_amt + Vector3(0.0, ped.y_offset + bob, 0.0)
+
 		var look_d := ped.walk_dir * move_sign
+		if alert:
+			var to_car := Vector3(player_pos.x - pos.x, 0.0, player_pos.z - pos.z)
+			if to_car.length_squared() > 0.01:
+				look_d = to_car.normalized()
+		elif ped.is_standing:
+			look_d = -ped.inward_dir
 		var yaw := atan2(look_d.x, look_d.z)
 		var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(ped.scale_f, ped.scale_f, ped.scale_f)), pos)
 		if ped.is_woman and _ped_woman_mm != null:

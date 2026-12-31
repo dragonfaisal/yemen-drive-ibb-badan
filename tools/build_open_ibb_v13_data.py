@@ -410,6 +410,175 @@ def bake_satellite_vegetation_full(d: dict) -> dict:
     }
 
 
+def seal_terrain_and_snap_all(d: dict) -> dict:
+    """
+    Airtight Zero-Gap Terrain Sealing (v14):
+      1. Brings the 301x301 terrain height grid cleanly up to road_y - 0.08m underneath:
+         - Entire urban dual carriageway (ri 0..dualEndIndex+15)
+         - Entire Al-Majd 4-Way Intersection plaza (radius 36m)
+         - Both Al-Majd cross-branches (hospitalRight & maytamNorth)
+         -> ELIMINATES the 1.9m under-road cave at Al-Majd forever!
+      2. Snaps every urban sideStreet vertex cleanly onto the sealed terrain (+0.12m) so ZERO side-streets float!
+      3. Recomputes exact building minY, maxY, cY across all vertices & edge midpoints on the sealed terrain.
+    """
+    t = d["terrain"]
+    gs = int(t["gridSize"])
+    min_x, max_x = float(t["minX"]), float(t["maxX"])
+    min_z, max_z = float(t["minZ"]), float(t["maxZ"])
+    dx_g = (max_x - min_x) / (gs - 1)
+    dz_g = (max_z - min_z) / (gs - 1)
+    heights = list(t["heights"])
+    road = d["road"]
+    dual_end = int(d["meta"].get("dualEndIndex", 609))
+    jc = d["meta"]["junctionCenter"]
+
+    # Exact nearest-road-point distance & elevation accumulator (prevents downhill points dragging uphill vertices!)
+    best_d = [1e9] * (gs * gs)
+    best_y = [0.0] * (gs * gs)
+    best_inner = [0.0] * (gs * gs)
+    best_outer = [0.0] * (gs * gs)
+
+    def register_support(wx: float, wy: float, wz: float, inner_r: float, outer_r: float):
+        ix0 = max(0, int((wx - outer_r - min_x) / dx_g))
+        ix1 = min(gs - 1, int((wx + outer_r - min_x) / dx_g) + 1)
+        iz0 = max(0, int((wz - outer_r - min_z) / dz_g))
+        iz1 = min(gs - 1, int((wz + outer_r - min_z) / dz_g) + 1)
+        for iz in range(iz0, iz1 + 1):
+            gz = min_z + iz * dz_g
+            for ix in range(ix0, ix1 + 1):
+                gx = min_x + ix * dx_g
+                dist = math.hypot(gx - wx, gz - wz)
+                if dist >= outer_r:
+                    continue
+                idx = iz * gs + ix
+                if dist < best_d[idx]:
+                    best_d[idx] = dist
+                    best_y[idx] = wy - 0.04
+                    best_inner[idx] = inner_r
+                    best_outer[idx] = outer_r
+
+    # A) Urban dual carriageway (Al-Muwassalat -> Al-Majd -> Tal'at Ba'dan -> Taj Ibb)
+    for i in range(0, min(len(road), dual_end + 18)):
+        rp = road[i]
+        hw = float(rp.get("w", 7.6))
+        register_support(rp["x"], rp["y"], rp["z"], hw + 10.0, hw + 26.0)
+
+    # B) Al-Majd 4-Way Intersection solid graded plaza (ZERO gap at all 4 corners!)
+    register_support(jc[0], jc[1], jc[2], 26.0, 46.0)
+
+    # C) Both Al-Majd cross-branches (hospitalRight & maytamNorth)
+    for bk in ("hospitalRight", "maytamNorth"):
+        for bp in d.get("almajdBranches", {}).get(bk, []):
+            register_support(bp["x"], bp["y"], bp["z"], 13.0, 28.0)
+
+    sealed_cells = 0
+    for idx in range(gs * gs):
+        d_m = best_d[idx]
+        if d_m < 1e8:
+            inner_r = best_inner[idx]
+            outer_r = best_outer[idx]
+            if d_m <= inner_r:
+                blend = 1.0
+            else:
+                u = (d_m - inner_r) / max(0.5, outer_r - inner_r)
+                blend = 1.0 - (u * u * (3.0 - 2.0 * u))
+            heights[idx] = round(heights[idx] * (1.0 - blend) + best_y[idx] * blend, 2)
+            sealed_cells += 1
+
+    # D) Enforce strict ceiling across ALL 8.91km road points using NEAREST road point so ZERO vertex pokes above asphalt!
+    ceil_d = [1e9] * (gs * gs)
+    ceil_val = [1e9] * (gs * gs)
+    for rp in road:
+        wx, wy, wz = rp["x"], rp["y"], rp["z"]
+        hw = float(rp.get("w", 4.8)) + 3.5
+        ix0 = max(0, int((wx - hw - min_x) / dx_g))
+        ix1 = min(gs - 1, int((wx + hw - min_x) / dx_g) + 1)
+        iz0 = max(0, int((wz - hw - min_z) / dz_g))
+        iz1 = min(gs - 1, int((wz + hw - min_z) / dz_g) + 1)
+        for iz in range(iz0, iz1 + 1):
+            gz = min_z + iz * dz_g
+            for ix in range(ix0, ix1 + 1):
+                gx = min_x + ix * dx_g
+                dist = math.hypot(gx - wx, gz - wz)
+                if dist <= hw:
+                    idx = iz * gs + ix
+                    if dist < ceil_d[idx]:
+                        ceil_d[idx] = dist
+                        ceil_val[idx] = wy - 0.06
+    for idx in range(gs * gs):
+        if ceil_d[idx] < 1e8 and heights[idx] > ceil_val[idx]:
+            heights[idx] = round(ceil_val[idx], 2)
+
+    # Bilinear zero-poke guarantee across every road point (fixes concave mountain/urban crests!)
+    for _pass in range(3):
+        for rp in road:
+            u = max(0.0, min(1.0, (rp["x"] - min_x) / (max_x - min_x))) * (gs - 1)
+            v = max(0.0, min(1.0, (rp["z"] - min_z) / (max_z - min_z))) * (gs - 1)
+            x0, z0 = min(gs - 2, int(u)), min(gs - 2, int(v))
+            fx, fz = u - x0, v - z0
+            th = (heights[z0 * gs + x0] * (1.0 - fx) + heights[z0 * gs + x0 + 1] * fx) * (1.0 - fz) + \
+                 (heights[(z0 + 1) * gs + x0] * (1.0 - fx) + heights[(z0 + 1) * gs + x0 + 1] * fx) * fz
+            if th > rp["y"] + 0.03:
+                drop = (th - (rp["y"] - 0.01))
+                for dz_i in (0, 1):
+                    for dx_i in (0, 1):
+                        idx_c = (z0 + dz_i) * gs + (x0 + dx_i)
+                        if heights[idx_c] > rp["y"] - 0.01:
+                            heights[idx_c] = round(heights[idx_c] - drop * 0.45, 2)
+
+    t["heights"] = heights
+
+    # E) Snap every sideStreet vertex directly onto the sealed terrain (+0.10m) and trim steep mountain spurs
+    cleaned_ss = []
+    for ss in d.get("sideStreets", []):
+        pts = ss.get("points", [])
+        if len(pts) < 2:
+            continue
+        new_pts = []
+        too_high = False
+        for pt in pts:
+            sy = sample_terrain_height(t, pt["x"], pt["z"])
+            if sy > 115.0:
+                too_high = True
+                break
+            # If close to main road, blend cleanly toward road elevation
+            new_pts.append({"x": pt["x"], "y": round(sy + 0.14, 2), "z": pt["z"]})
+        if not too_high and len(new_pts) >= 2:
+            cleaned_ss.append({"width": ss.get("width", 5.6), "points": new_pts})
+    d["sideStreets"] = cleaned_ss
+
+    # F) Recompute exact building minY / maxY / cY from the final sealed terrain (including edge midpoints!)
+    for b in d.get("buildings", []):
+        poly = b["poly"]
+        n = len(poly)
+        ys = []
+        cx = sum(p[0] for p in poly) / n
+        cz = sum(p[1] for p in poly) / n
+        cy = sample_terrain_height(t, cx, cz)
+        ys.append(cy)
+        for i in range(n):
+            p0 = poly[i]
+            p1 = poly[(i + 1) % n]
+            ys.append(sample_terrain_height(t, p0[0], p0[1]))
+            ys.append(sample_terrain_height(t, 0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1])))
+        b["minY"] = round(min(ys), 2)
+        b["maxY"] = round(max(ys), 2)
+        b["cY"] = round(cy, 2)
+
+    # Measure max urban under-road gap after sealing
+    max_urban_gap = 0.0
+    for i in range(0, min(len(road), dual_end)):
+        rp = road[i]
+        th = sample_terrain_height(t, rp["x"], rp["z"])
+        max_urban_gap = max(max_urban_gap, rp["y"] - th)
+
+    return {
+        "sealed_cells": sealed_cells,
+        "max_urban_gap_m": round(max_urban_gap, 3),
+        "kept_side_streets": len(cleaned_ss),
+    }
+
+
 def main():
     d = json.loads(DATA_PATH.read_text(encoding="utf-8"))
 
@@ -429,7 +598,14 @@ def main():
         f"to plaza {wf_access['plazaCenter']} (removed {wf_access['removedOverlappingBuildings']} overlapping bldgs)."
     )
 
-    # 4. Real Esri Z15 satellite greenness & forest baking across entire 301x301 grid
+    # 4. Airtight Zero-Gap Terrain Sealing under urban boulevard, Al-Majd 4-way plaza, branches & side-streets!
+    seal_stats = seal_terrain_and_snap_all(d)
+    print(
+        f"[ZERO-GAP SEAL] Sealed {seal_stats['sealed_cells']} terrain cells | "
+        f"max_urban_road_gap={seal_stats['max_urban_gap_m']}m | kept_side_streets={seal_stats['kept_side_streets']}"
+    )
+
+    # 5. Real Esri Z15 satellite greenness & forest baking across entire 301x301 grid
     sat_stats = bake_satellite_vegetation_full(d)
     total_cells = int(d["terrain"]["gridSize"]) ** 2
     print(
@@ -439,7 +615,7 @@ def main():
         f"urban={sat_stats['urban_cells']}"
     )
 
-    # 5. Update checkpoints & metadata for Open World v13 (8.91 km)
+    # 6. Update checkpoints & metadata for Open World v14 (8.91 km)
     d["checkpoints"] = [
         {"id": "cp1_almuwassalat", "name": "1. مثلث المواصلات ومحطة مارح (0.0 كم)", "index": 18},
         {"id": "cp2_before_almajd", "name": "2. تقاطع المجد الرباعي ومستشفى المجد (0.9 كم)", "index": 229},
@@ -451,7 +627,7 @@ def main():
     ]
 
     meta = d["meta"]
-    meta["routeName"] = "محاكي إب المفتوح: مثلث المواصلات ← المجد ← تاج إب ← شلال إب ← النقيل ← الميدان (8.91 كم)"
+    meta["routeName"] = "محاكي إب المفتوح v14: مثلث المواصلات ← المجد ← تاج إب ← شلال إب ← النقيل ← الميدان (8.91 كم)"
     meta["source"] = (
         "OpenStreetMap (ODbL) + Overture Maps Places (CDLA-Permissive-2.0) + "
         "GlobalBuildingAtlas LoD1 (TUM) + Mapzen Terrarium DEM + Esri World Imagery"
@@ -465,9 +641,10 @@ def main():
     meta["gbaMatchedBuildings"] = gba_stats["matched"]
     meta["overtureAddedPois"] = ov_added
     meta["waterfallAccessLengthM"] = wf_access["lengthMeters"]
+    meta["maxUrbanUnderRoadGapM"] = seal_stats["max_urban_gap_m"]
 
     DATA_PATH.write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"[DONE] Saved fused open-world dataset: {DATA_PATH} ({DATA_PATH.stat().st_size / 1024.0:.1f} KB)")
+    print(f"[DONE] Saved fused zero-gap open-world dataset: {DATA_PATH} ({DATA_PATH.stat().st_size / 1024.0:.1f} KB)")
 
 
 if __name__ == "__main__":
