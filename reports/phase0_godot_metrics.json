@@ -1,0 +1,22 @@
+{
+  "abs_braking_verified": true,
+  "accel_2s_distance_m": 16.7,
+  "accel_2s_peak_kmh": 55.1,
+  "boot_ms": 106,
+  "brake_after_1_5s_kmh": 2.3,
+  "brake_from_kmh": 55.1,
+  "building_collision_blocked": true,
+  "chunk_glb_sha256": "5ca9cf7f4baa200869352e601cb20d49933e4efb6c82e7e0c86542f1f93c8d91",
+  "chunk_id": "chunk_000",
+  "chunk_load_ms": 45.4,
+  "chunk_load_under_50ms_pass": true,
+  "draw_calls_budget_120_pass": true,
+  "engine": "Godot 4.6.3 + gl_compatibility + Jolt Physics",
+  "host_static_ram_mb": 85.3,
+  "max_building_penetration_m": 0.0,
+  "max_draw_calls": 100,
+  "max_rendered_primitives": 40877,
+  "phase": "Phase 0 — 500m Real Slice (Godot 4.6.3 APK)",
+  "real_device_fps_and_30min_thermal": "UNMEASURED — pending Samsung Galaxy S22 Ultra test by Faisal",
+  "triangles_budget_350k_pass": true
+}
